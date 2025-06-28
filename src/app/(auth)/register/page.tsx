@@ -45,14 +45,14 @@ export default function RegisterPage() {
     <div className="h-full flex w-full">
       {/* Left side - Form */}
       <div className="flex-1 flex items-center justify-center px-8 sm:px-12 lg:px-16 xl:px-24">
-        <div className="w-full max-w-lg space-y-8">
+        <div className="w-full max-w-lg grid gap-6">
           {/* Logo */}
           <div className="text-center">
             <div className="text-2xl font-bold text-gray-900">Clinic</div>
           </div>
 
           {/* Form */}
-          <div className="space-y-6">
+          <div className="grid gap-6">
             <div>
               <h2 className="text-3xl font-bold text-gray-900">
                 Create account
@@ -65,7 +65,7 @@ export default function RegisterPage() {
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}
-                className="space-y-6"
+                className="grid gap-6"
               >
                 {/* Name Fields */}
                 <div className="grid grid-cols-2 gap-4">

@@ -1,5 +1,7 @@
-const AppointmentsPage: React.FC = () => {
-  return <div>AppointmentsPage</div>;
-};
+import { redirect } from "next/navigation";
+
+function AppointmentsPage() {
+  redirect("/dashboard/appointments/consultation");
+}
 
 export default AppointmentsPage;
