@@ -39,10 +39,6 @@ import {
 } from "@/components/ui/sidebar";
 
 const data = {
-  user: {
-    name: "Dr. Sarah Johnson",
-    email: "sarah.johnson@clinic.com",
-  },
   clinics: [
     {
       name: "Main Clinic",
@@ -64,60 +60,60 @@ const data = {
   navMain: [
     {
       title: "Dashboard",
-      url: "/dashboard",
+      url: "/doctor/dashboard",
       icon: LayoutDashboard,
       iconClass: "sidebar-icon-dashboard",
       items: [
         {
           title: "Overview",
-          url: "/dashboard/overview",
+          url: "/doctor/dashboard/overview",
           isActive: true,
         },
         {
           title: "Analytics",
-          url: "/dashboard/analytics",
+          url: "/doctor/dashboard/analytics",
         },
       ],
     },
     {
       title: "Patient Management",
-      url: "/dashboard/patients",
+      url: "/doctor/dashboard/patients",
       icon: Users,
       iconClass: "sidebar-icon-patients",
       items: [
         {
           title: "All Patients",
-          url: "/dashboard/patients",
+          url: "/doctor/dashboard/patients",
         },
         {
           title: "Patient Records",
-          url: "/dashboard/patients/records",
+          url: "/doctor/dashboard/patients/records",
         },
       ],
     },
     {
       title: "Appointments",
-      url: "/dashboard/appointments",
+      url: "/doctor/dashboard/appointments",
       icon: Calendar,
       iconClass: "sidebar-icon-appointments",
     },
     {
       title: "Medical Records",
-      url: "/dashboard/records",
+      url: "/doctor/dashboard/records",
       icon: FileText,
       iconClass: "sidebar-icon-records",
       items: [
         {
           title: "Patient History",
-          url: "/dashboard/records/history",
+          url: "/doctor/dashboard/records/history",
         },
         {
           title: "Lab Reports",
-          url: "/dashboard/records/lab",
+          url: "/doctor/dashboard/records/lab",
         },
         {
           title: "Prescriptions",
-          url: "/dashboard/records/prescriptions",
+          url: "/doctor/dashboard/records/prescriptions",
         },
       ],
     },
@@ -125,31 +121,31 @@ const data = {
   clinicModules: [
     {
       name: "Billing & Payments",
-      url: "/dashboard/billing",
+      url: "/doctor/dashboard/billing",
       icon: CreditCard,
       iconClass: "sidebar-icon-billing",
     },
     {
       name: "Tasks & Reminders",
-      url: "/dashboard/tasks",
+      url: "/doctor/dashboard/tasks",
       icon: Clock,
       iconClass: "sidebar-icon-tasks",
     },
     {
       name: "Pharmacy",
-      url: "/dashboard/pharmacy",
+      url: "/doctor/dashboard/pharmacy",
       icon: Pill,
       iconClass: "sidebar-icon-pharmacy",
     },
     {
       name: "Reports",
-      url: "/dashboard/reports",
+      url: "/doctor/dashboard/reports",
       icon: BookOpen,
       iconClass: "sidebar-icon-reports",
     },
     {
       name: "Staff Management",
-      url: "/dashboard/staff",
+      url: "/doctor/dashboard/staff",
       icon: UserCog,
       iconClass: "sidebar-icon-staff",
     },
@@ -202,8 +198,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher teams={data.clinics} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
-        <NavProjects projects={data.clinicModules} />
+        <motion.div
+          initial={{ opacity: 0, x: -30 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+          className="h-full"
+        >
+          <NavMain items={data.navMain} />
+          <NavProjects projects={data.clinicModules} />
+        </motion.div>
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
@@ -308,9 +311,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             </>
           )}
         </SidebarMenu>
-        <NavUser user={data.user} />
+        <NavUser />
       </SidebarFooter>
       <SidebarRail />
+      <style jsx global>{`
+        .sidebar, .Sidebar, .sidebar-content, .SidebarContent {
+          background: rgba(255, 255, 255, 0.75) !important;
+          backdrop-filter: blur(16px) !important;
+          box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07) !important;
+        }
+      `}</style>
     </Sidebar>
   );
 }

@@ -15,19 +15,45 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { ReactNode, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { generateBreadcrumbs } from "@/lib/utils";
 import { BreadcrumbItemType } from "@/lib/types";
 import { SearchForm } from "@/components/search-form";
+import { useUser } from '@clerk/nextjs';
 
 const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, isLoaded } = useUser();
   const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbItemType[]>([]);
 
   useEffect(() => {
     setBreadcrumbs(generateBreadcrumbs(pathname));
   }, [pathname]);
 
+  // Role validation - redirect if not doctor
+  useEffect(() => {
+    if (isLoaded && user) {
+      const userRole = user.unsafeMetadata?.role as string
+      if (userRole && userRole !== 'doctor') {
+        if (userRole === 'patient') {
+          router.push('/patient/dashboard')
+        } else {
+          router.push('/select-role')
+        }
+      }
+    }
+  }, [isLoaded, user, router]);
+
+  if (!isLoaded) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-lg">Loading...</div>
+      </div>
+    )
+  }
+
+  console.log(breadcrumbs)
   return (
     <div className="p-2">
       <SidebarProvider>
