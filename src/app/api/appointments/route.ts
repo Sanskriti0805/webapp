@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoService } from '@/lib/db/mongoService'
 import { AppointmentStatus, AppointmentType, PaymentStatus } from '@/lib/db/schema'
+import type { Appointment } from '@/lib/db/schema'
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
     const doctorId = searchParams.get('doctorId')
     const date = searchParams.get('date')
 
-    let appointments: any[]
+    let appointments: Appointment[]
     if (patientId) {
       appointments = await MongoService.getAppointmentsByPatient(patientId)
     } else if (doctorId) {
@@ -84,8 +85,8 @@ export async function POST(request: NextRequest) {
       if (existingWithSession) {
         console.log(`Appointment with session ${stripeSessionId} already exists`)
         return NextResponse.json(
-          { error: 'Appointment already exists for this payment session.' },
-          { status: 409 }
+          { success: true, data: existingWithSession },
+          { status: 200 }
         )
       }
     }

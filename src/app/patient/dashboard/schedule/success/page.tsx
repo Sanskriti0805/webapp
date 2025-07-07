@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { Button } from '@/components/ui/button'
@@ -34,9 +34,15 @@ export default function AppointmentSuccess() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [processing, setProcessing] = useState(false)
+  const hasRunForSession = useRef<string | null>(null)
 
   useEffect(() => {
     if (sessionId && user) {
+      if (hasRunForSession.current === sessionId) {
+        console.warn('verifyPaymentAndCreateAppointment called more than once for session:', sessionId)
+        return
+      }
+      hasRunForSession.current = sessionId
       verifyPaymentAndCreateAppointment()
     } else if (!sessionId) {
       setError('No payment session found')
