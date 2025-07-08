@@ -28,11 +28,11 @@ export async function generateTimeSlots(
     }
     
     // Get existing appointments for this doctor on this date
-    let existingAppointments: any[] = []
+    let existingAppointments: Array<{ date: Date; startTime: string }> = []
     try {
       existingAppointments = await MongoService.getAppointmentsByDoctor(doctor.id)
         .then(appointments => appointments.filter(apt => formatDate(apt.date) === dateStr))
-    } catch (error) {
+    } catch {
       console.log('MongoDB failed, falling back to mock data for appointments...')
       existingAppointments = MockDatabase.getAppointmentsByDoctor(doctor.id)
         .filter(apt => formatDate(apt.date) === dateStr)

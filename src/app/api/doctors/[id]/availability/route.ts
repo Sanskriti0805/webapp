@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { MongoService } from '@/lib/db/mongoService'
 import { MockDatabase } from '@/lib/db/mockData'
 import { generateTimeSlots } from '@/lib/utils/timeSlots'
+import { Doctor } from '@/lib/db/schema'
 
 export async function GET(
   request: NextRequest,
@@ -15,12 +16,12 @@ export async function GET(
     const { id } = await params
     
     // Try MongoDB first, fallback to mock data
-    let doctor: any
+    let doctor: Doctor | null
     try {
-      doctor = await MongoService.getDoctorById(id)
+      doctor = await MongoService.getDoctorById(id) as Doctor | null
     } catch {
       console.log('MongoDB failed, falling back to mock data...')
-      doctor = MockDatabase.getDoctorById(id)
+      doctor = MockDatabase.getDoctorById(id) as Doctor | null
     }
 
     if (!doctor) {

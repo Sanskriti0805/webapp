@@ -119,6 +119,12 @@ export default function Home() {
                         Sign In
                       </Button>
                     </Link>
+                    <Link href="/patient/dashboard/schedule" className="block">
+                      <Button variant="secondary" className="w-full border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100 mt-2 font-semibold">
+                        Book as Guest
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    </Link>
                   </div>
                 </CardContent>
               </Card>

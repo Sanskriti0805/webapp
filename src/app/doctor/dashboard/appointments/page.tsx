@@ -17,12 +17,15 @@ import {
   Settings
 } from 'lucide-react'
 import { useUser } from '@clerk/nextjs'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { User as UserIcon } from 'lucide-react'
 
 // Types for appointment data
 interface Patient {
   name: string
   email: string
   phone: string
+  gender?: string
 }
 
 interface Appointment {
@@ -72,6 +75,8 @@ export default function DoctorAppointments() {
   const [view, setView] = useState<'week' | 'month' | 'day'>('week')
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
 
   // Fetch doctor ID and appointments
   useEffect(() => {
@@ -198,6 +203,36 @@ export default function DoctorAppointments() {
     return getAppointmentsForDate(currentDate)
   }
 
+  // Helper to open modal with patient info
+  const handlePatientClick = (patient: Patient) => {
+    setSelectedPatient(patient)
+    setModalOpen(true)
+  }
+
+  // Patient Details Modal
+  const PatientDetailsModal = (
+    <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Patient Details</DialogTitle>
+        </DialogHeader>
+        {selectedPatient && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <UserIcon className="h-6 w-6 text-emerald-600" />
+              <span className="font-semibold text-lg">{selectedPatient.name}</span>
+            </div>
+            <div><span className="font-medium">Email:</span> {selectedPatient.email}</div>
+            <div><span className="font-medium">Phone:</span> {selectedPatient.phone}</div>
+            {selectedPatient.gender && (
+              <div><span className="font-medium">Gender:</span> {selectedPatient.gender}</div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+
   if (loading) {
     return (
       <div className="p-6 space-y-6">
@@ -210,6 +245,7 @@ export default function DoctorAppointments() {
 
   return (
     <div className="p-6 space-y-6">
+      {PatientDetailsModal}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -355,7 +391,6 @@ export default function DoctorAppointments() {
                     const timeAppointments = getDayAppointments().filter(apt => 
                       apt.startTime.startsWith(time.split(':')[0])
                     )
-                    
                     return (
                       <div key={time} className="flex border-b border-gray-100">
                         <div className="w-20 py-4 text-sm text-gray-500 text-right pr-4">
@@ -369,7 +404,12 @@ export default function DoctorAppointments() {
                             >
                               <div className="flex items-center justify-between">
                                 <div>
-                                  <div className="font-medium">{appointment.patient?.name || 'Unknown Patient'}</div>
+                                  <div className="font-medium flex items-center gap-1">
+                                    <span onClick={() => handlePatientClick(appointment.patient!)} className="flex items-center gap-1 cursor-pointer hover:underline">
+                                      <UserIcon className="h-4 w-4 text-emerald-600" />
+                                      {appointment.patient?.name || 'Unknown Patient'}
+                                    </span>
+                                  </div>
                                   <div className="text-sm opacity-75">{appointment.reason}</div>
                                   <div className="flex items-center text-xs opacity-75 mt-1">
                                     <Clock className="mr-1 h-3 w-3" />
@@ -432,7 +472,7 @@ export default function DoctorAppointments() {
                     {timeSlotsHour.filter((_, i) => i >= 8 && i <= 18).map((time, timeIndex) => {
                       const dayAppointments = getAppointmentsForDate(day).filter(apt => 
                         apt.startTime.startsWith(time.split(':')[0])
-                      )                      
+                      )
                       return (
                         <div key={timeIndex} className="h-24 p-1">
                           {dayAppointments.map((appointment) => (
@@ -440,7 +480,12 @@ export default function DoctorAppointments() {
                               key={appointment.id}
                               className={`text-xs p-1 rounded border border-l-4 cursor-pointer hover:shadow-sm ${getAppointmentColor(appointment.type)}`}
                             >
-                              <div className="font-medium truncate">{appointment.patient?.name || 'Unknown Patient'}</div>
+                              <div className="font-medium truncate flex items-center gap-1">
+                                <span onClick={() => handlePatientClick(appointment.patient!)} className="flex items-center gap-1 cursor-pointer hover:underline">
+                                  <UserIcon className="h-4 w-4 text-emerald-600" />
+                                  {appointment.patient?.name || 'Unknown Patient'}
+                                </span>
+                              </div>
                               <div className="flex items-center text-xs opacity-75">
                                 <Clock className="mr-1 h-3 w-3" />
                                 {appointment.startTime}
@@ -490,7 +535,12 @@ export default function DoctorAppointments() {
                             key={appointment.id}
                             className={`text-xs p-1 rounded border-l-2 cursor-pointer ${getAppointmentColor(appointment.type)}`}
                           >
-                            <div className="font-medium truncate">{appointment.patient?.name || 'Unknown Patient'}</div>
+                            <div className="font-medium truncate flex items-center gap-1">
+                              <span onClick={() => handlePatientClick(appointment.patient!)} className="flex items-center gap-1 cursor-pointer hover:underline">
+                                <UserIcon className="h-4 w-4 text-emerald-600" />
+                                {appointment.patient?.name || 'Unknown Patient'}
+                              </span>
+                            </div>
                             <div className="truncate">{appointment.startTime}</div>
                           </div>
                         ))}
@@ -521,7 +571,12 @@ export default function DoctorAppointments() {
                 <div className={`w-3 h-3 rounded-full ${getAppointmentColor(appointment.type).includes('emerald') ? 'bg-emerald-500' : getAppointmentColor(appointment.type).includes('blue') ? 'bg-blue-500' : getAppointmentColor(appointment.type).includes('purple') ? 'bg-purple-500' : 'bg-red-500'}`} />
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
-                    <h3 className="font-medium text-gray-900">{appointment.patient?.name || 'Unknown Patient'}</h3>
+                    <h3 className="font-medium text-gray-900 flex items-center gap-1">
+                      <span onClick={() => handlePatientClick(appointment.patient!)} className="flex items-center gap-1 cursor-pointer hover:underline">
+                        <UserIcon className="h-4 w-4 text-emerald-600" />
+                        {appointment.patient?.name || 'Unknown Patient'}
+                      </span>
+                    </h3>
                     <Badge className={getStatusColor(appointment.status)}>
                       {appointment.status}
                     </Badge>

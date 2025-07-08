@@ -68,7 +68,7 @@ export interface Patient {
 
 export interface Appointment {
   id: string
-  patientId: string
+  patientId?: string
   doctorId: string
   date: Date
   startTime: string
@@ -87,6 +87,9 @@ export interface Appointment {
   stripePaymentIntentId?: string
   stripeSessionId?: string
   reminderSent: boolean
+  guestName?: string
+  guestEmail?: string
+  guestPhone?: string
   createdAt: Date
   updatedAt: Date
 }

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { UserButton } from '@clerk/nextjs'
+import { BookingProvider } from './schedule/BookingContext'
 
 export default function PatientDashboardLayout({
   children,
@@ -140,7 +141,9 @@ export default function PatientDashboardLayout({
 
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto">
-          {children}
+          <BookingProvider>
+            {children}
+          </BookingProvider>
         </main>
       </div>
     </div>

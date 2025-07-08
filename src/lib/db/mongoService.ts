@@ -2,6 +2,27 @@ import dbConnect from './mongodb'
 import Doctor from './models/Doctor'
 import Patient from './models/Patient'
 import Appointment from './models/Appointment'
+import { Doctor as DoctorType, Patient as PatientType, Appointment as AppointmentType } from './schema'
+
+// Type definitions for function parameters
+type CreateDoctorData = Omit<DoctorType, 'id' | 'createdAt' | 'updatedAt'>
+type UpdateDoctorData = Partial<Omit<DoctorType, 'id' | 'createdAt' | 'updatedAt'>>
+type CreatePatientData = Omit<PatientType, 'id' | 'createdAt' | 'updatedAt'>
+type UpdatePatientData = Partial<Omit<PatientType, 'id' | 'createdAt' | 'updatedAt'>>
+type CreateAppointmentData = Omit<AppointmentType, 'id' | 'createdAt' | 'updatedAt'>
+type UpdateAppointmentData = Partial<Omit<AppointmentType, 'id' | 'createdAt' | 'updatedAt'>>
+
+// MongoDB query type
+interface MongoQuery {
+  doctorId: string
+  date: { $gte: Date; $lte: Date }
+  status: { $nin: string[] }
+  $or: Array<{
+    startTime: { $lt: string }
+    endTime: { $gt: string }
+  }>
+  _id?: { $ne: string }
+}
 
 export class MongoService {
   // Doctor operations
@@ -44,20 +65,20 @@ export class MongoService {
     }))
   }
 
-  static async createDoctor(doctorData: any) {
+  static async createDoctor(doctorData: CreateDoctorData) {
     await dbConnect()
     const doctor = new Doctor(doctorData)
     const savedDoctor = await doctor.save()
     
     return {
       ...savedDoctor.toObject(),
-      id: savedDoctor._id.toString(),
+      id: (savedDoctor._id as { toString(): string }).toString(),
       _id: undefined,
       __v: undefined
     }
   }
 
-  static async updateDoctor(id: string, updates: any) {
+  static async updateDoctor(id: string, updates: UpdateDoctorData) {
     await dbConnect()
     const doctor = await Doctor.findByIdAndUpdate(
       id,
@@ -95,20 +116,20 @@ export class MongoService {
     }
   }
 
-  static async createPatient(patientData: any) {
+  static async createPatient(patientData: CreatePatientData) {
     await dbConnect()
     const patient = new Patient(patientData)
     const savedPatient = await patient.save()
     
     return {
       ...savedPatient.toObject(),
-      id: savedPatient._id.toString(),
+      id: (savedPatient._id as { toString(): string }).toString(),
       _id: undefined,
       __v: undefined
     }
   }
 
-  static async updatePatient(id: string, updates: any) {
+  static async updatePatient(id: string, updates: UpdatePatientData) {
     await dbConnect()
     const patient = await Patient.findByIdAndUpdate(
       id,
@@ -183,20 +204,20 @@ export class MongoService {
     }))
   }
 
-  static async createAppointment(appointmentData: any) {
+  static async createAppointment(appointmentData: CreateAppointmentData) {
     await dbConnect()
     const appointment = new Appointment(appointmentData)
     const savedAppointment = await appointment.save()
     
     return {
       ...savedAppointment.toObject(),
-      id: savedAppointment._id.toString(),
+      id: (savedAppointment._id as { toString(): string }).toString(),
       _id: undefined,
       __v: undefined
     }
   }
 
-  static async updateAppointment(id: string, updates: any) {
+  static async updateAppointment(id: string, updates: UpdateAppointmentData) {
     await dbConnect()
     const appointment = await Appointment.findByIdAndUpdate(
       id,
@@ -236,7 +257,7 @@ export class MongoService {
     const endOfDay = new Date(date)
     endOfDay.setHours(23, 59, 59, 999)
     
-    const query: any = {
+    const query: MongoQuery = {
       doctorId,
       date: { $gte: startOfDay, $lte: endOfDay },
       status: { $nin: ['cancelled', 'no-show'] },

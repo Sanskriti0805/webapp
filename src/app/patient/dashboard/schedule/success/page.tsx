@@ -1,8 +1,7 @@
 "use client"
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useUser } from '@clerk/nextjs'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { 
@@ -23,11 +22,13 @@ interface AppointmentDetails {
   time?: string
   amount?: number
   sessionId?: string
+  guestName?: string
+  guestEmail?: string
+  guestPhone?: string
 }
 
 export default function AppointmentSuccess() {
   const searchParams = useSearchParams()
-  const { user } = useUser()
   const sessionId = searchParams.get('session_id')
   
   const [appointmentDetails, setAppointmentDetails] = useState<AppointmentDetails | null>(null)
@@ -36,21 +37,7 @@ export default function AppointmentSuccess() {
   const [processing, setProcessing] = useState(false)
   const hasRunForSession = useRef<string | null>(null)
 
-  useEffect(() => {
-    if (sessionId && user) {
-      if (hasRunForSession.current === sessionId) {
-        console.warn('verifyPaymentAndCreateAppointment called more than once for session:', sessionId)
-        return
-      }
-      hasRunForSession.current = sessionId
-      verifyPaymentAndCreateAppointment()
-    } else if (!sessionId) {
-      setError('No payment session found')
-      setLoading(false)
-    }
-  }, [sessionId, user])
-
-  const verifyPaymentAndCreateAppointment = async () => {
+  const verifyPaymentAndCreateAppointment = useCallback(async () => {
     if (processing) return // Prevent multiple simultaneous requests
     
     try {
@@ -71,40 +58,58 @@ export default function AppointmentSuccess() {
 
       const { appointmentDetails: details } = verifyData
 
-      // Get patient ID from user data
-      const patientResponse = await fetch('/api/auth/get-patient')
-      let patientId = 'patient-1' // fallback
-      
-      if (patientResponse.ok) {
-        const patientData = await patientResponse.json()
-        patientId = patientData.data?.id || 'patient-1'
+      // If guest info is present in details, use it
+      let guestInfo = null
+      if (!(details.guestName && details.guestEmail && details.guestPhone)) {
+        // Try to get guest info from sessionStorage
+        const stored = sessionStorage.getItem('guestInfo')
+        if (stored) {
+          guestInfo = JSON.parse(stored)
+          // Clear after use
+          sessionStorage.removeItem('guestInfo')
+        }
+      }
+      const isGuest = !!(details.guestName && details.guestEmail && details.guestPhone) || !!guestInfo
+      let patientId = undefined
+      if (!isGuest) {
+        // Get patient ID from user data
+        const patientResponse = await fetch('/api/auth/get-patient')
+        if (patientResponse.ok) {
+          const patientData = await patientResponse.json()
+          patientId = patientData.data?.id || undefined
+        }
       }
 
       // Check if appointment already exists for this session to prevent duplicates
-      const existingAppointmentResponse = await fetch(`/api/appointments?patientId=${patientId}`)
-      if (existingAppointmentResponse.ok) {
-        const existingData = await existingAppointmentResponse.json()
-        const existingAppointment = existingData.data?.find((apt: { stripeSessionId?: string }) => 
-          apt.stripeSessionId === sessionId
-        )
-        
-        if (existingAppointment) {
-          // Appointment already exists, just display it
-          const doctorResponse = await fetch(`/api/doctors/${details.doctorId}`)
-          const doctorData = await doctorResponse.json()
-          
-          setAppointmentDetails({
-            id: existingAppointment.id,
-            doctorId: details.doctorId,
-            doctorName: doctorData.success ? doctorData.data.name : 'Unknown Doctor',
-            date: details.date,
-            time: details.time,
-            amount: details.amount,
-            sessionId: sessionId || undefined,
-          })
-          setLoading(false)
-          return
+      let existingAppointment = null
+      if (!isGuest && patientId) {
+        const existingAppointmentResponse = await fetch(`/api/appointments?patientId=${patientId}`)
+        if (existingAppointmentResponse.ok) {
+          const existingData = await existingAppointmentResponse.json()
+          existingAppointment = existingData.data?.find((apt: { stripeSessionId?: string }) => 
+            apt.stripeSessionId === sessionId
+          )
         }
+      }
+
+      // For guests, skip patient check
+      if (existingAppointment) {
+        const doctorResponse = await fetch(`/api/doctors/${details.doctorId}`)
+        const doctorData = await doctorResponse.json()
+        setAppointmentDetails({
+          id: existingAppointment.id,
+          doctorId: details.doctorId,
+          doctorName: doctorData.success ? doctorData.data.name : 'Unknown Doctor',
+          date: details.date,
+          time: details.time,
+          amount: details.amount,
+          sessionId: sessionId || undefined,
+          guestName: existingAppointment.guestName,
+          guestEmail: existingAppointment.guestEmail,
+          guestPhone: existingAppointment.guestPhone,
+        })
+        setLoading(false)
+        return
       }
 
       // Create the appointment in our database
@@ -114,14 +119,17 @@ export default function AppointmentSuccess() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          patientId: patientId,
+          patientId: isGuest ? undefined : patientId,
           doctorId: details.doctorId,
           date: details.date,
           startTime: details.time,
-          endTime: calculateEndTime(details.time), // Assume 30-minute appointments
+          endTime: calculateEndTime(details.time),
           reason: 'General consultation',
           paymentAmount: details.amount,
           stripeSessionId: sessionId || undefined,
+          guestName: isGuest ? (details.guestName || guestInfo?.guestName) : undefined,
+          guestEmail: isGuest ? (details.guestEmail || guestInfo?.guestEmail) : undefined,
+          guestPhone: isGuest ? (details.guestPhone || guestInfo?.guestPhone) : undefined,
         }),
       })
 
@@ -144,6 +152,9 @@ export default function AppointmentSuccess() {
         time: details.time,
         amount: details.amount,
         sessionId: sessionId || undefined,
+        guestName: appointmentData.data.guestName,
+        guestEmail: appointmentData.data.guestEmail,
+        guestPhone: appointmentData.data.guestPhone,
       })
 
     } catch (error) {
@@ -153,7 +164,21 @@ export default function AppointmentSuccess() {
       setLoading(false)
       setProcessing(false)
     }
-  }
+  }, [sessionId, processing])
+
+  useEffect(() => {
+    if (sessionId) {
+      if (hasRunForSession.current === sessionId) {
+        console.warn('verifyPaymentAndCreateAppointment called more than once for session:', sessionId)
+        return
+      }
+      hasRunForSession.current = sessionId
+      verifyPaymentAndCreateAppointment()
+    } else {
+      setError('No payment session found')
+      setLoading(false)
+    }
+  }, [sessionId, verifyPaymentAndCreateAppointment])
 
   const calculateEndTime = (startTime: string): string => {
     const [hours, minutes] = startTime.split(':').map(Number)
@@ -228,11 +253,21 @@ export default function AppointmentSuccess() {
                 <Stethoscope className="h-8 w-8 text-blue-600" />
               </div>
               <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 text-lg">{appointmentDetails?.doctorName}</h3>
+                <h3 className="font-semibold text-gray-900">{appointmentDetails?.doctorName}</h3>
                 <p className="text-blue-600">Medical Consultation</p>
                 <p className="text-gray-600 text-sm">Professional Healthcare Provider</p>
               </div>
             </div>
+
+            {/* Guest Info (if present) */}
+            {appointmentDetails?.guestName && (
+              <div className="p-4 bg-yellow-50 rounded-lg">
+                <div className="font-semibold text-gray-900">Guest Information</div>
+                <div className="text-gray-700">Name: {appointmentDetails.guestName}</div>
+                <div className="text-gray-700">Email: {appointmentDetails.guestEmail}</div>
+                <div className="text-gray-700">Phone: {appointmentDetails.guestPhone}</div>
+              </div>
+            )}
 
             {/* Date and Time */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

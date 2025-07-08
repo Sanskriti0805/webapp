@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document, Model } from 'mongoose'
 
 export interface IAppointment extends Document {
-  patientId: string
+  patientId?: string
   doctorId: string
   date: Date
   startTime: string
@@ -22,10 +22,13 @@ export interface IAppointment extends Document {
   reminderSent: boolean
   createdAt: Date
   updatedAt: Date
+  guestName?: string
+  guestEmail?: string
+  guestPhone?: string
 }
 
 const AppointmentSchema = new Schema<IAppointment>({
-  patientId: { type: String, required: true },
+  patientId: { type: String, required: false },
   doctorId: { type: String, required: true },
   date: { type: Date, required: true },
   startTime: { type: String, required: true },
@@ -57,7 +60,10 @@ const AppointmentSchema = new Schema<IAppointment>({
   stripeSessionId: { type: String },
   reminderSent: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
-  updatedAt: { type: Date, default: Date.now }
+  updatedAt: { type: Date, default: Date.now },
+  guestName: { type: String },
+  guestEmail: { type: String },
+  guestPhone: { type: String },
 })
 
 // Update the updatedAt field before saving

@@ -1,11 +1,19 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
-const isProtectedRoute = createRouteMatcher([
-  '/dashboard(.*)',
-  '/patient/dashboard(.*)',
-  '/doctor/dashboard(.*)',
-])
+const isProtectedRoute = (req: NextRequest) => {
+  const url = req.nextUrl.pathname
+  // Exclude /patient/dashboard/schedule and its subpages from protection
+  if (url.startsWith('/patient/dashboard/schedule')) {
+    return false
+  }
+  // Default protected routes
+  return (
+    url.startsWith('/dashboard') ||
+    (url.startsWith('/patient/dashboard') && !url.startsWith('/patient/dashboard/schedule')) ||
+    url.startsWith('/doctor/dashboard')
+  )
+}
 
 const isPublicRoute = createRouteMatcher([
   '/sign-in(.*)',

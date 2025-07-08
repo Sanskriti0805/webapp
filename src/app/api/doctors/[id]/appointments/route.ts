@@ -45,9 +45,9 @@ export async function GET(
             email: patient.email,
             phone: patient.phone
           } : {
-            name: 'Unknown Patient',
-            email: 'N/A',
-            phone: 'N/A'
+            name: appointment.guestName ?? 'Unknown Patient',
+            email: appointment.guestEmail ?? 'N/A',
+            phone: appointment.guestPhone ?? 'N/A'
           }
         }
       })

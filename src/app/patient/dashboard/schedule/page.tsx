@@ -16,6 +16,9 @@ import {
 } from 'lucide-react'
 import { Doctor, DaySchedule } from '@/lib/db/schema'
 import { formatDisplayDate, formatDisplayTime } from '@/lib/utils/timeSlots'
+import { Input } from '@/components/ui/input'
+import { useUser } from '@clerk/nextjs'
+import { useBookingContext } from './BookingContext'
 
 interface ScheduleStep {
   step: number
@@ -38,7 +41,12 @@ export default function ScheduleAppointment() {
   const [selectedTime, setSelectedTime] = useState<string>("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
+  const [isGuest, setIsGuest] = useState(false)
+  const [guestName, setGuestName] = useState('')
+  const [guestEmail, setGuestEmail] = useState('')
+  const [guestPhone, setGuestPhone] = useState('')
+  const { isSignedIn } = useUser()
+  const { state: bookingState, dispatch } = useBookingContext()
 
   console.log('availability', availability)
 
@@ -46,6 +54,13 @@ export default function ScheduleAppointment() {
   useEffect(() => {
     fetchDoctors()
   }, [])
+
+  // Set guest mode automatically for unauthenticated users
+  useEffect(() => {
+    if (!isSignedIn) {
+      setIsGuest(true)
+    }
+  }, [isSignedIn])
 
   const fetchDoctors = async () => {
     setLoading(true)
@@ -117,23 +132,31 @@ export default function ScheduleAppointment() {
   const handlePayment = async () => {
     if (!selectedDoctor || !selectedDate || !selectedTime) return
 
+    if (isGuest && (!guestName || !guestEmail || !guestPhone)) {
+      setError('Please fill in all guest information fields.')
+      return
+    }
+
+    // Save guest info to sessionStorage before redirecting to payment
+    if (isGuest) {
+      sessionStorage.setItem('guestInfo', JSON.stringify({
+        guestName,
+        guestEmail,
+        guestPhone
+      }))
+    }
+
     setLoading(true)
-    
     try {
-      // Double-check availability before proceeding to payment
       await fetchDoctorAvailability(selectedDoctor.id)
-      
-      // Verify the selected slot is still available
       const dayAvailability = availability.find(day => day.date === selectedDate)
       const slot = dayAvailability?.slots.find(s => s.time === selectedTime)
-      
       if (!slot?.isAvailable) {
         setError('This time slot is no longer available. Please select another time.')
-        setCurrentStep(2) // Go back to time selection
+        setCurrentStep(2)
         setLoading(false)
         return
       }
-
       const response = await fetch('/api/create-checkout-session', {
         method: 'POST',
         headers: {
@@ -145,26 +168,25 @@ export default function ScheduleAppointment() {
           doctorName: selectedDoctor.name,
           date: selectedDate,
           time: selectedTime,
-          patientEmail: 'patient@example.com',
+          patientEmail: isGuest ? guestEmail : 'patient@example.com',
+          guestName: isGuest ? bookingState.guestName : undefined,
+          guestEmail: isGuest ? bookingState.guestEmail : undefined,
+          guestPhone: isGuest ? bookingState.guestPhone : undefined,
+          isGuest,
         }),
       })
-
       if (!response.ok) {
         throw new Error(`Server error: ${response.status}`)
       }
-
       const data = await response.json()
-      
       if (data.error) {
         throw new Error(data.error)
       }
-      
       if (data.url) {
         window.location.href = data.url
       } else {
         throw new Error('No checkout URL received')
       }
-      
     } catch (error) {
       console.error('Payment error:', error)
       setError(`Payment failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
@@ -397,7 +419,57 @@ export default function ScheduleAppointment() {
           <p className="text-gray-600">Review your appointment details and complete payment</p>
         </div>
       </div>
-
+      {/* Only show guest toggle for authenticated users */}
+      {isSignedIn ? (
+        <div className="flex items-center mb-4">
+          <input
+            type="checkbox"
+            id="guest-toggle"
+            checked={isGuest}
+            onChange={e => setIsGuest(e.target.checked)}
+            className="mr-2"
+          />
+          <label htmlFor="guest-toggle" className="text-gray-700">Book as Guest (no account required)</label>
+        </div>
+      ) : null}
+      {isGuest && (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle>Guest Information</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Input
+              placeholder="Full Name"
+              value={guestName}
+              onChange={e => {
+                setGuestName(e.target.value)
+                dispatch({ type: 'SET_GUEST_INFO', payload: { guestName: e.target.value, guestEmail, guestPhone } })
+              }}
+              className="w-full"
+            />
+            <Input
+              placeholder="Email Address"
+              value={guestEmail}
+              onChange={e => {
+                setGuestEmail(e.target.value)
+                dispatch({ type: 'SET_GUEST_INFO', payload: { guestName, guestEmail: e.target.value, guestPhone } })
+              }}
+              className="w-full"
+              type="email"
+            />
+            <Input
+              placeholder="Phone Number"
+              value={guestPhone}
+              onChange={e => {
+                setGuestPhone(e.target.value)
+                dispatch({ type: 'SET_GUEST_INFO', payload: { guestName, guestEmail, guestPhone: e.target.value } })
+              }}
+              className="w-full"
+              type="tel"
+            />
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Appointment Summary</CardTitle>
@@ -413,7 +485,6 @@ export default function ScheduleAppointment() {
               <p className="text-gray-600 text-sm">{selectedDoctor?.location}</p>
             </div>
           </div>
-
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="flex items-center space-x-3">
               <Calendar className="h-6 w-6 text-blue-600" />
@@ -435,7 +506,6 @@ export default function ScheduleAppointment() {
               </div>
             </div>
           </div>
-
           <div className="border-t pt-4">
             <div className="flex justify-between items-center text-lg">
               <span className="font-semibold text-gray-900">Total Amount</span>
@@ -444,7 +514,6 @@ export default function ScheduleAppointment() {
               </span>
             </div>
           </div>
-
           <Button 
             className="w-full bg-blue-600 hover:bg-blue-700" 
             size="lg"

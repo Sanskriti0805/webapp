@@ -49,13 +49,23 @@ export async function POST(request: NextRequest) {
       symptoms,
       paymentAmount,
       stripeSessionId,
-      stripePaymentIntentId
+      stripePaymentIntentId,
+      guestName,
+      guestEmail,
+      guestPhone
     } = body
 
     // Validate required fields
-    if (!patientId || !doctorId || !date || !startTime || !endTime || !reason) {
+    if (!doctorId || !date || !startTime || !endTime || !reason) {
       return NextResponse.json(
         { error: 'Missing required fields' },
+        { status: 400 }
+      )
+    }
+    // Require either patientId or all guest fields
+    if (!patientId && !(guestName && guestEmail && guestPhone)) {
+      return NextResponse.json(
+        { error: 'Either patientId or guestName, guestEmail, and guestPhone are required.' },
         { status: 400 }
       )
     }
@@ -107,7 +117,10 @@ export async function POST(request: NextRequest) {
       stripeSessionId,
       stripePaymentIntentId,
       reminderSent: false,
-      followUpRequired: false
+      followUpRequired: false,
+      guestName,
+      guestEmail,
+      guestPhone
     })
 
     console.log(`Created appointment: ${appointment.id} for patient ${patientId} with doctor ${doctorId}`)
@@ -118,7 +131,7 @@ export async function POST(request: NextRequest) {
     }, { status: 201 })
 
   } catch (error) {
-    console.error('Error creating appointment:', error)
+    console.log('Error creating appointment:', error)
     return NextResponse.json(
       { error: 'Failed to create appointment' },
       { status: 500 }
