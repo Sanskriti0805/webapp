@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
+import { paymentSchema } from '@/lib/validation/schemas'
+import { GuestSessionManager } from '@/lib/session/guestSession'
 
 // Check if Stripe secret key is available
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -22,14 +24,45 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { amount, doctorId, doctorName, date, time, patientEmail } = await request.json()
+    const body = await request.json()
 
-    // Validate required fields
-    if (!amount || !doctorId || !doctorName || !date || !time) {
+    // Server-side validation
+    const validationResult = paymentSchema.safeParse(body)
+    if (!validationResult.success) {
       return NextResponse.json(
-        { error: 'Missing required fields' },
+        { 
+          error: 'Validation failed',
+          details: validationResult.error.errors 
+        },
         { status: 400 }
       )
+    }
+
+    const { 
+      amount, 
+      doctorId, 
+      doctorName, 
+      date, 
+      time, 
+      patientEmail,
+      guestName,
+      guestEmail,
+      guestPhone,
+      isGuest,
+      reason
+    } = validationResult.data
+
+    // Create guest session if this is a guest booking
+    let guestSessionId: string | undefined
+    if (isGuest && guestName && guestEmail && guestPhone) {
+      guestSessionId = GuestSessionManager.createGuestSession({
+        guestName,
+        guestEmail,
+        guestPhone,
+        doctorId,
+        date,
+        time
+      })
     }
 
     const session = await stripe.checkout.sessions.create({
@@ -40,7 +73,7 @@ export async function POST(request: NextRequest) {
             currency: 'usd',
             product_data: {
               name: `Medical Consultation - ${doctorName}`,
-              description: `Appointment on ${date} at ${time}`,
+              description: `Appointment on ${date} at ${time} - ${reason}`,
             },
             unit_amount: amount, // Amount in cents
           },
@@ -48,20 +81,24 @@ export async function POST(request: NextRequest) {
         },
       ],
       mode: 'payment',
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/patient/dashboard/schedule/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/patient/dashboard/schedule?canceled=true`,
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/book/success?session_id={CHECKOUT_SESSION_ID}${guestSessionId ? `&guest_session_id=${guestSessionId}` : ''}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/book?canceled=true`,
       metadata: {
         doctorId: doctorId.toString(),
         appointmentDate: date,
         appointmentTime: time,
-        patientEmail: patientEmail || '',
+        patientEmail: patientEmail || guestEmail || '',
+        guestSessionId: guestSessionId || '',
+        reason: reason,
+        isGuest: isGuest ? 'true' : 'false',
       },
-      customer_email: patientEmail,
+      customer_email: patientEmail || guestEmail,
     })
 
     return NextResponse.json({
       sessionId: session.id,
       url: session.url,
+      guestSessionId
     })
   } catch (error) {
     console.error('Error creating checkout session:', error)
@@ -96,10 +133,11 @@ export async function GET(request: NextRequest) {
     const session = await stripe.checkout.sessions.retrieve(sessionId)
 
     if (session.payment_status === 'paid') {
-      // Here you would typically:
-      // 1. Save the appointment to your database
-      // 2. Send confirmation emails
-      // 3. Update doctor's availability
+      // Get guest session data if available
+      let guestInfo = null
+      if (session.metadata?.guestSessionId) {
+        guestInfo = GuestSessionManager.getGuestSession(session.metadata.guestSessionId)
+      }
       
       return NextResponse.json({
         success: true,
@@ -108,6 +146,13 @@ export async function GET(request: NextRequest) {
           date: session.metadata?.appointmentDate,
           time: session.metadata?.appointmentTime,
           amount: session.amount_total ? session.amount_total / 100 : 0,
+          reason: session.metadata?.reason || 'General consultation',
+          isGuest: session.metadata?.isGuest === 'true',
+          guestInfo: guestInfo ? {
+            name: guestInfo.guestName,
+            email: guestInfo.guestEmail,
+            phone: guestInfo.guestPhone
+          } : null
         }
       })
     }

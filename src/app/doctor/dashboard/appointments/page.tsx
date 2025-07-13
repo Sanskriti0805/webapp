@@ -472,7 +472,7 @@ export default function DoctorAppointments() {
                     {timeSlotsHour.filter((_, i) => i >= 8 && i <= 18).map((time, timeIndex) => {
                       const dayAppointments = getAppointmentsForDate(day).filter(apt => 
                         apt.startTime.startsWith(time.split(':')[0])
-                      )
+                      )                      
                       return (
                         <div key={timeIndex} className="h-24 p-1">
                           {dayAppointments.map((appointment) => (

@@ -3,16 +3,12 @@ import { NextRequest, NextResponse } from 'next/server'
 
 const isProtectedRoute = (req: NextRequest) => {
   const url = req.nextUrl.pathname
-  // Exclude /patient/dashboard/schedule and its subpages from protection
-  if (url.startsWith('/patient/dashboard/schedule')) {
+  // Exclude booking and patient routes from protection
+  if (url.startsWith('/book') || url.startsWith('/patient/dashboard/schedule')) {
     return false
   }
-  // Default protected routes
-  return (
-    url.startsWith('/dashboard') ||
-    (url.startsWith('/patient/dashboard') && !url.startsWith('/patient/dashboard/schedule')) ||
-    url.startsWith('/doctor/dashboard')
-  )
+  // Only protect doctor dashboard routes
+  return url.startsWith('/doctor/dashboard')
 }
 
 const isPublicRoute = createRouteMatcher([
@@ -22,6 +18,7 @@ const isPublicRoute = createRouteMatcher([
   '/patient/sign-up(.*)',
   '/doctor/sign-in(.*)',
   '/doctor/sign-up(.*)',
+  '/book(.*)',
 ])
 
 export default clerkMiddleware(async (auth, req) => {
@@ -32,7 +29,7 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL('/dashboard', req.url))
   }
   
-  // Protect all dashboard routes - role-based routing will be handled in layouts
+  // Protect only doctor dashboard routes
   if (isProtectedRoute(req)) {
     await auth.protect()
   }

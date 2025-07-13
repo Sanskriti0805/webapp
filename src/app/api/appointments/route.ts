@@ -1,14 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoService } from '@/lib/db/mongoService'
 import { AppointmentStatus, AppointmentType, PaymentStatus } from '@/lib/db/schema'
+import { appointmentQuerySchema, appointmentBookingSchema, guestAppointmentSchema } from '@/lib/validation/schemas'
 import type { Appointment } from '@/lib/db/schema'
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    const patientId = searchParams.get('patientId')
-    const doctorId = searchParams.get('doctorId')
-    const date = searchParams.get('date')
+    
+    // Server-side validation of query parameters
+    const queryData = {
+      patientId: searchParams.get('patientId'),
+      doctorId: searchParams.get('doctorId'),
+      date: searchParams.get('date'),
+      status: searchParams.get('status') as 'scheduled' | 'completed' | 'cancelled' | 'no-show' | undefined
+    }
+    
+    const validationResult = appointmentQuerySchema.safeParse(queryData)
+    if (!validationResult.success) {
+      return NextResponse.json(
+        { 
+          error: 'Invalid query parameters',
+          details: validationResult.error.errors 
+        },
+        { status: 400 }
+      )
+    }
+
+    const { patientId, doctorId, date, status } = validationResult.data
 
     let appointments: Appointment[]
     if (patientId) {
@@ -21,6 +40,12 @@ export async function GET(request: NextRequest) {
       // Return all appointments (you might want to limit this in production)
       appointments = []
     }
+
+    // Filter by status if provided
+    if (status) {
+      appointments = appointments.filter(apt => apt.status === status)
+    }
+
     console.log('appointments', appointments)
     return NextResponse.json({
       success: true,
@@ -38,6 +63,29 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
+    
+    // Determine if this is a guest or regular appointment
+    const isGuestAppointment = body.guestName && body.guestEmail && body.guestPhone
+    
+    // Server-side validation
+    let validationResult
+    if (isGuestAppointment) {
+      validationResult = guestAppointmentSchema.safeParse(body)
+    } else {
+      validationResult = appointmentBookingSchema.safeParse(body)
+    }
+    
+    if (!validationResult.success) {
+      return NextResponse.json(
+        { 
+          error: 'Validation failed',
+          details: validationResult.error.errors 
+        },
+        { status: 400 }
+      )
+    }
+
+    const validatedData = validationResult.data
     const {
       patientId,
       doctorId,
@@ -47,31 +95,29 @@ export async function POST(request: NextRequest) {
       type = AppointmentType.CONSULTATION,
       reason,
       symptoms,
-      paymentAmount,
+      paymentAmount = 0,
       stripeSessionId,
       stripePaymentIntentId,
-      guestName,
-      guestEmail,
-      guestPhone
-    } = body
+    } = validatedData
 
-    // Validate required fields
-    if (!doctorId || !date || !startTime || !endTime || !reason) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      )
-    }
-    // Require either patientId or all guest fields
-    if (!patientId && !(guestName && guestEmail && guestPhone)) {
-      return NextResponse.json(
-        { error: 'Either patientId or guestName, guestEmail, and guestPhone are required.' },
-        { status: 400 }
-      )
+    // Extract guest fields if this is a guest appointment
+    let guestName: string | undefined
+    let guestEmail: string | undefined
+    let guestPhone: string | undefined
+
+    if (isGuestAppointment && 'guestName' in validatedData) {
+      const guestData = validatedData as typeof validatedData & { guestName: string; guestEmail: string; guestPhone: string }
+      guestName = guestData.guestName
+      guestEmail = guestData.guestEmail
+      guestPhone = guestData.guestPhone
     }
 
     // Check for time slot conflicts using MongoDB
-    const appointmentDate = new Date(date)
+    // Create date in local timezone to avoid timezone issues
+    const [year, month, day] = date.split('-').map(Number)
+    const appointmentDate = new Date(year, month - 1, day)
+    console.log(`Checking conflict for doctor ${doctorId} on ${date} (${appointmentDate.toDateString()}) at ${startTime}-${endTime}`)
+    
     const hasConflict = await MongoService.checkAppointmentConflict(
       doctorId,
       appointmentDate,
@@ -81,15 +127,27 @@ export async function POST(request: NextRequest) {
 
     if (hasConflict) {
       console.log(`Conflict detected for doctor ${doctorId} on ${date} at ${startTime}-${endTime}`)
+      
+      // Get existing appointments for debugging
+      const existingAppointments = await MongoService.getAppointmentsByDoctorAndDate(doctorId, appointmentDate)
+      console.log('Existing appointments on this date:', existingAppointments.map(apt => ({
+        id: apt.id,
+        startTime: apt.startTime,
+        endTime: apt.endTime,
+        status: apt.status
+      })))
+      
       return NextResponse.json(
         { error: 'This time slot is already booked. Please select a different time.' },
         { status: 409 }
       )
     }
 
+    console.log(`No conflict detected, proceeding with appointment creation`)
+
     // Additional check: Verify no existing appointment with same Stripe session
     if (stripeSessionId) {
-      const existingAppointments = await MongoService.getAppointmentsByPatient(patientId)
+      const existingAppointments = await MongoService.getAppointmentsByDoctor(doctorId)
       const existingWithSession = existingAppointments.find(apt => apt.stripeSessionId === stripeSessionId)
       
       if (existingWithSession) {
@@ -101,37 +159,38 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Create the appointment
-    const appointment = await MongoService.createAppointment({
-      patientId,
+    // Create appointment data
+    const appointmentData = {
+      patientId: isGuestAppointment ? undefined : patientId,
       doctorId,
-      date: new Date(date),
+      date: appointmentDate,
       startTime,
       endTime,
-      status: AppointmentStatus.SCHEDULED,
       type,
       reason,
-      symptoms: symptoms || [],
+      symptoms: symptoms ? [symptoms] : [],
+      status: AppointmentStatus.SCHEDULED,
       paymentStatus: stripeSessionId ? PaymentStatus.PAID : PaymentStatus.PENDING,
-      paymentAmount: paymentAmount || 0,
+      paymentAmount,
       stripeSessionId,
       stripePaymentIntentId,
-      reminderSent: false,
-      followUpRequired: false,
       guestName,
       guestEmail,
-      guestPhone
-    })
+      guestPhone,
+      reminderSent: false,
+      followUpRequired: false,
+    }
 
-    console.log(`Created appointment: ${appointment.id} for patient ${patientId} with doctor ${doctorId}`)
+    // Create the appointment
+    const newAppointment = await MongoService.createAppointment(appointmentData)
 
     return NextResponse.json({
       success: true,
-      data: appointment
+      data: newAppointment
     }, { status: 201 })
 
   } catch (error) {
-    console.log('Error creating appointment:', error)
+    console.error('Error creating appointment:', error)
     return NextResponse.json(
       { error: 'Failed to create appointment' },
       { status: 500 }

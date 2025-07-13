@@ -12,18 +12,6 @@ type UpdatePatientData = Partial<Omit<PatientType, 'id' | 'createdAt' | 'updated
 type CreateAppointmentData = Omit<AppointmentType, 'id' | 'createdAt' | 'updatedAt'>
 type UpdateAppointmentData = Partial<Omit<AppointmentType, 'id' | 'createdAt' | 'updatedAt'>>
 
-// MongoDB query type
-interface MongoQuery {
-  doctorId: string
-  date: { $gte: Date; $lte: Date }
-  status: { $nin: string[] }
-  $or: Array<{
-    startTime: { $lt: string }
-    endTime: { $gt: string }
-  }>
-  _id?: { $ne: string }
-}
-
 export class MongoService {
   // Doctor operations
   static async getDoctors() {
@@ -172,6 +160,28 @@ export class MongoService {
     }))
   }
 
+  static async getAppointmentsByDoctorAndDate(doctorId: string, date: Date) {
+    await dbConnect()
+    // Create date range in local timezone to avoid timezone issues
+    const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0)
+    const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999)
+    
+    console.log(`Querying appointments for ${date.toDateString()}: ${startOfDay.toISOString()} to ${endOfDay.toISOString()}`)
+    
+    const appointments = await Appointment.find({
+      doctorId,
+      date: { $gte: startOfDay, $lte: endOfDay },
+      status: { $nin: ['cancelled', 'no-show'] }
+    }).lean()
+    
+    return appointments.map(apt => ({
+      ...apt,
+      id: apt._id?.toString() || '',
+      _id: undefined,
+      __v: undefined
+    }))
+  }
+
   static async getAppointmentsByDate(date: Date) {
     await dbConnect()
     const startOfDay = new Date(date)
@@ -250,45 +260,35 @@ export class MongoService {
     excludeAppointmentId?: string
   ) {
     await dbConnect()
-    
-    const startOfDay = new Date(date)
-    startOfDay.setHours(0, 0, 0, 0)
-    
-    const endOfDay = new Date(date)
-    endOfDay.setHours(23, 59, 59, 999)
-    
-    const query: MongoQuery = {
+    // Create date range in local timezone to avoid timezone issues
+    const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0)
+    const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999)
+    // Fetch all appointments for the doctor on that date (excluding cancelled/no-show)
+    const query: Record<string, unknown> = {
       doctorId,
       date: { $gte: startOfDay, $lte: endOfDay },
       status: { $nin: ['cancelled', 'no-show'] },
-      $or: [
-        // Check for overlapping time slots
-        {
-          startTime: { $lt: endTime },
-          endTime: { $gt: startTime }
-        }
-      ]
     }
-    
     if (excludeAppointmentId) {
       query._id = { $ne: excludeAppointmentId }
     }
-    
-    const conflictingAppointments = await Appointment.find(query).lean()
-    console.log('conflictingAppointments', doctorId,  conflictingAppointments)
-    
-    if (conflictingAppointments.length > 0) {
-      console.log(`Found ${conflictingAppointments.length} conflicting appointments:`, 
-        conflictingAppointments.map(apt => ({
-          id: apt._id,
-          startTime: apt.startTime,
-          endTime: apt.endTime,
-          status: apt.status
-        }))
-      )
+    const appointments = await Appointment.find(query).lean()
+    // Convert time to minutes for robust comparison
+    const toMinutes = (t: string) => {
+      const [h, m] = t.split(':').map(Number)
+      return h * 60 + m
+    }
+    const reqStart = toMinutes(startTime)
+    const reqEnd = toMinutes(endTime)
+    const hasConflict = appointments.some(apt => {
+      const aptStart = toMinutes(apt.startTime)
+      const aptEnd = toMinutes(apt.endTime)
+      // Overlap if start < aptEnd and end > aptStart
+      return reqStart < aptEnd && reqEnd > aptStart
+    })
+    if (hasConflict) {
       return true
     }
-    
     return false
   }
 } 
