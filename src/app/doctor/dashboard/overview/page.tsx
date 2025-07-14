@@ -10,7 +10,7 @@ import AnimatedNumber from "@/components/ui/animated-number";
 
 const OverviewPage: React.FC = () => {
   return (
-    <div className="space-y-6 dashboard-content min-h-full p-6 -m-6">
+    <div className="grid gap-6 dashboard-content min-h-full">
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
@@ -142,10 +142,10 @@ const OverviewPage: React.FC = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-6">
+            <div className="grid gap-6">
               <div className="flex items-center">
                 <div className="w-3 h-3 bg-blue-500 rounded-full mr-3"></div>
-                <div className="ml-4 space-y-1">
+                <div className="ml-4 grid gap-1">
                   <p className="text-sm font-medium leading-none">John Smith</p>
                   <p className="text-sm text-muted-foreground">
                     General Checkup
@@ -157,7 +157,7 @@ const OverviewPage: React.FC = () => {
               </div>
               <div className="flex items-center">
                 <div className="w-3 h-3 bg-green-500 rounded-full mr-3"></div>
-                <div className="ml-4 space-y-1">
+                <div className="ml-4 grid gap-1">
                   <p className="text-sm font-medium leading-none">
                     Sarah Johnson
                   </p>
@@ -171,7 +171,7 @@ const OverviewPage: React.FC = () => {
               </div>
               <div className="flex items-center">
                 <div className="w-3 h-3 bg-purple-500 rounded-full mr-3"></div>
-                <div className="ml-4 space-y-1">
+                <div className="ml-4 grid gap-1">
                   <p className="text-sm font-medium leading-none">
                     Michael Brown
                   </p>
@@ -183,7 +183,7 @@ const OverviewPage: React.FC = () => {
               </div>
               <div className="flex items-center">
                 <div className="w-3 h-3 bg-orange-500 rounded-full mr-3"></div>
-                <div className="ml-4 space-y-1">
+                <div className="ml-4 grid gap-1">
                   <p className="text-sm font-medium leading-none">
                     Emily Davis
                   </p>

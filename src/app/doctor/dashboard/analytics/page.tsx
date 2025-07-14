@@ -70,9 +70,9 @@ const AnalyticsPage: React.FC = () => {
             </SheetHeader>
 
             <div className="flex-1 overflow-y-auto px-6">
-              <div className="space-y-6 py-6">
+              <div className="grid gap-6 py-6">
                 {/* Personal Information Section */}
-                <div className="space-y-4">
+                <div className="grid gap-4">
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-muted-foreground" />
                     <h3 className="text-sm font-medium text-foreground/80 uppercase tracking-wide">
@@ -81,7 +81,7 @@ const AnalyticsPage: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
+                    <div className="grid gap-2">
                       <Label
                         htmlFor="firstName"
                         className="text-sm font-medium"
@@ -95,7 +95,7 @@ const AnalyticsPage: React.FC = () => {
                       />
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="grid gap-2">
                       <Label htmlFor="lastName" className="text-sm font-medium">
                         Last Name *
                       </Label>
@@ -103,7 +103,7 @@ const AnalyticsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="grid gap-2">
                     <Label
                       htmlFor="dateOfBirth"
                       className="text-sm font-medium"
@@ -148,7 +148,7 @@ const AnalyticsPage: React.FC = () => {
                 </div>
 
                 {/* Contact Information Section */}
-                <div className="space-y-4">
+                <div className="grid gap-4">
                   <div className="flex items-center gap-2">
                     <Mail className="h-4 w-4 text-muted-foreground" />
                     <h3 className="text-sm font-medium text-foreground/80 uppercase tracking-wide">
@@ -156,7 +156,7 @@ const AnalyticsPage: React.FC = () => {
                     </h3>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="grid gap-2">
                     <Label htmlFor="email" className="text-sm font-medium">
                       Email Address *
                     </Label>
@@ -169,7 +169,7 @@ const AnalyticsPage: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-4 gap-4">
-                    <div className="space-y-2">
+                    <div className="grid gap-2">
                       <Label
                         htmlFor="countryCode"
                         className="text-sm font-medium"
@@ -185,7 +185,7 @@ const AnalyticsPage: React.FC = () => {
                       />
                     </div>
 
-                    <div className="space-y-2 col-span-3">
+                    <div className="grid gap-2 col-span-3">
                       <Label
                         htmlFor="phoneNumber"
                         className="text-sm font-medium"
@@ -201,11 +201,11 @@ const AnalyticsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="grid gap-4">
                     <Label className="text-sm font-medium">Address</Label>
 
-                    <div className="space-y-3">
-                      <div className="space-y-2">
+                    <div className="grid gap-3">
+                      <div className="grid gap-2">
                         <Label
                           htmlFor="addressLine1"
                           className="text-xs text-muted-foreground"
@@ -219,7 +219,7 @@ const AnalyticsPage: React.FC = () => {
                         />
                       </div>
 
-                      <div className="space-y-2">
+                      <div className="grid gap-2">
                         <Label
                           htmlFor="addressLine2"
                           className="text-xs text-muted-foreground"
@@ -234,7 +234,7 @@ const AnalyticsPage: React.FC = () => {
                       </div>
 
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-2">
+                        <div className="grid gap-2">
                           <Label
                             htmlFor="city"
                             className="text-xs text-muted-foreground"
@@ -248,7 +248,7 @@ const AnalyticsPage: React.FC = () => {
                           />
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="grid gap-2">
                           <Label
                             htmlFor="state"
                             className="text-xs text-muted-foreground"
@@ -260,7 +260,7 @@ const AnalyticsPage: React.FC = () => {
                       </div>
 
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-2">
+                        <div className="grid gap-2">
                           <Label
                             htmlFor="postalCode"
                             className="text-xs text-muted-foreground"
@@ -274,7 +274,7 @@ const AnalyticsPage: React.FC = () => {
                           />
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="grid gap-2">
                           <Label
                             htmlFor="country"
                             className="text-xs text-muted-foreground"
@@ -293,7 +293,7 @@ const AnalyticsPage: React.FC = () => {
                 </div>
 
                 {/* Emergency Contact Section */}
-                <div className="space-y-4">
+                <div className="grid gap-4">
                   <div className="flex items-center gap-2">
                     <Contact className="h-4 w-4 text-muted-foreground" />
                     <h3 className="text-sm font-medium text-foreground/80 uppercase tracking-wide">
@@ -301,8 +301,8 @@ const AnalyticsPage: React.FC = () => {
                     </h3>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="space-y-2">
+                  <div className="grid gap-4">
+                    <div className="grid gap-2">
                       <Label
                         htmlFor="emergencyName"
                         className="text-sm font-medium"
@@ -317,7 +317,7 @@ const AnalyticsPage: React.FC = () => {
                     </div>
 
                     <div className="grid grid-cols-4 gap-4">
-                      <div className="space-y-2">
+                      <div className="grid gap-2">
                         <Label
                           htmlFor="emergencyCountryCode"
                           className="text-sm font-medium"
@@ -333,7 +333,7 @@ const AnalyticsPage: React.FC = () => {
                         />
                       </div>
 
-                      <div className="space-y-2 col-span-3">
+                      <div className="grid gap-2 col-span-3">
                         <Label
                           htmlFor="emergencyPhone"
                           className="text-sm font-medium"

@@ -96,6 +96,16 @@ const data = {
       url: "/doctor/dashboard/appointments",
       icon: Calendar,
       iconClass: "sidebar-icon-appointments",
+      items: [
+        {
+          title: "Consultation",
+          url: "/dashboard/appointments/consultation",
+        },
+        {
+          title: "Calendar",
+          url: "/dashboard/appointments/calendar",
+        },
+      ],
     },
     {
       title: "Medical Records",
