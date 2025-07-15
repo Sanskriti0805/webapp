@@ -36,11 +36,7 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
     if (isLoaded && user) {
       const userRole = user.unsafeMetadata?.role as string
       if (userRole && userRole !== 'doctor') {
-        if (userRole === 'patient') {
-          router.push('/patient/dashboard')
-        } else {
-          router.push('/select-role')
-        }
+        router.push('/doctor/dashboard')
       }
     }
   }, [isLoaded, user, router]);
@@ -59,10 +55,6 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
       <AppSidebar />
       <SidebarInset className="bg-sidebar">
         <div className="flex flex-col min-h-full w-full">
-          <div className="mb-2 flex justify-center shrink-0">
-            <SearchForm className="w-full max-w-full bg-white rounded-sm" />
-          </div>
-
           <div className="bg-white rounded-sm shadow-md overflow-hidden flex-1 flex flex-col min-h-0">
             <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 bg-white border-b border-gray-100">
               <div className="flex items-center gap-2 px-4">

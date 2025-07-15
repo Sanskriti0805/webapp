@@ -99,7 +99,7 @@ const data = {
       items: [
         {
           title: "Consultation",
-          url: "/dashboard/appointments/consultation",
+          url: "/doctor/dashboard/appointments/consultation",
         },
         {
           title: "Calendar",
@@ -250,13 +250,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   </SidebarMenuItem>
                 </motion.div>
                 <motion.div variants={footerItemVariants}>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild>
-                      <Link href="/search">
-                        <Search className="sidebar-icon-search" />
-                        Search
-                      </Link>
-                    </SidebarMenuButton>
+                  <SidebarMenuItem className="hidden">
+                    
                   </SidebarMenuItem>
                 </motion.div>
               </motion.div>

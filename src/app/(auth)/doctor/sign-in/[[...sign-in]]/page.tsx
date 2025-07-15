@@ -1,4 +1,4 @@
-import { SignIn } from '@clerk/nextjs'
+import { RedirectToSignIn, SignIn } from '@clerk/nextjs'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { UserPlus } from 'lucide-react'
@@ -11,8 +11,9 @@ export default function DoctorSignInPage() {
         <p className="text-gray-600">Access your practice management dashboard</p>
       </div>
       
-      <SignIn 
-        afterSignInUrl="/doctor/dashboard"
+      < SignIn
+        forceRedirectUrl="/doctor/dashboard"
+        fallbackRedirectUrl="/doctor/dashboard"
         appearance={{
           elements: {
             formButtonPrimary: 'bg-emerald-600 hover:bg-emerald-700',

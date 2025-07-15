@@ -19,6 +19,8 @@ import {
 import { useUser } from '@clerk/nextjs'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { User as UserIcon } from 'lucide-react'
+import { useAppointment } from "@/context/AppointmentContext";
+import { useRouter } from "next/navigation";
 
 // Types for appointment data
 interface Patient {
@@ -77,6 +79,8 @@ export default function DoctorAppointments() {
   const [loading, setLoading] = useState(true)
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const { setAppointment } = useAppointment();
+  const router = useRouter();
 
   // Fetch doctor ID and appointments
   useEffect(() => {
@@ -208,6 +212,23 @@ export default function DoctorAppointments() {
     setSelectedPatient(patient)
     setModalOpen(true)
   }
+
+  // Add handler for starting consultation
+  const handleStartConsultation = (appointment: Appointment) => {
+    console.log('amit----appointmentappointment',appointment)
+    setAppointment({
+      id: appointment.id,
+      patientName: appointment.patient?.name || "Unknown Patient",
+      time: appointment.startTime,
+      date: appointment.date,
+      status: (appointment.status === "completed" || appointment.status === "scheduled" || appointment.status === "in-progress") ? appointment.status : "scheduled",
+      type: (appointment.type === "past" || appointment.type === "upcoming") ? appointment.type : "upcoming",
+      duration: appointment.startTime && appointment.endTime ? `${appointment.startTime} - ${appointment.endTime}` : undefined,
+      hasRecording: false,
+      hasReport: false,
+    });
+    router.push(`/doctor/dashboard/appointments/consultation/${appointment.id}`);
+  };
 
   // Patient Details Modal
   const PatientDetailsModal = (
@@ -605,8 +626,8 @@ export default function DoctorAppointments() {
                   <Button variant="outline" size="sm">
                     View Details
                   </Button>
-                  <Button variant="outline" size="sm">
-                    Reschedule
+                  <Button variant="default" size="sm" onClick={() => handleStartConsultation(appointment)}>
+                    Start Consultation
                   </Button>
                 </div>
               </div>

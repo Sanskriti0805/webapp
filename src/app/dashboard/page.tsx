@@ -11,21 +11,12 @@ export default function Dashboard() {
   useEffect(() => {
     if (isLoaded) {
       if (!user) {
-        // Not signed in, redirect to select role
-        router.push('/select-role')
+        // Not signed in, redirect to doctor dashboard
+        router.push('/doctor/dashboard')
         return
       }
-
-      const userRole = user.unsafeMetadata?.role as string
-      
-      if (userRole === 'doctor') {
-        router.push('/doctor/dashboard')
-      } else if (userRole === 'patient') {
-        router.push('/patient/dashboard')
-      } else {
-        // No role assigned, go to role selection
-        router.push('/select-role')
-      }
+      // Always redirect to doctor dashboard
+      router.push('/doctor/dashboard')
     }
   }, [isLoaded, user, router])
 

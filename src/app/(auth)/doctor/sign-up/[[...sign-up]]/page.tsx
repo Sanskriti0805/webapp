@@ -53,7 +53,7 @@ export default function DoctorSignUpPage() {
       </div>
       
       <SignUp 
-        afterSignUpUrl="/doctor/dashboard"
+        forceRedirectUrl="/doctor/dashboard"
         appearance={{
           elements: {
             formButtonPrimary: 'bg-emerald-600 hover:bg-emerald-700',

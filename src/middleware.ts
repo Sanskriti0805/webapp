@@ -14,8 +14,6 @@ const isProtectedRoute = (req: NextRequest) => {
 const isPublicRoute = createRouteMatcher([
   '/sign-in(.*)',
   '/sign-up(.*)',
-  '/patient/sign-in(.*)',
-  '/patient/sign-up(.*)',
   '/doctor/sign-in(.*)',
   '/doctor/sign-up(.*)',
   '/book(.*)',

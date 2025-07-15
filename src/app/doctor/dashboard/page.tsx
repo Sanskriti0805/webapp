@@ -2,7 +2,7 @@
 
 import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Calendar, Users, DollarSign, Star, Clock, MapPin, Phone, Mail } from 'lucide-react'
@@ -37,23 +37,28 @@ export default function DoctorDashboard() {
   const router = useRouter()
   const [doctor, setDoctor] = useState<Doctor | null>(null)
   const [loading, setLoading] = useState(true)
+  const isFetchDoctorDataCalled = useRef(false);
 
   useEffect(() => {
-    if (isLoaded && user) {
-      const userRole = user.unsafeMetadata?.role as string
-      if (userRole !== 'doctor') {
-        if (userRole === 'patient') {
-          router.replace('/patient/dashboard')
-        } else {
-          router.replace('/select-role')
-        }
-        return
-      }
-
+    if (isLoaded && user && !isFetchDoctorDataCalled.current) {
+      isFetchDoctorDataCalled.current=true;
       // Fetch doctor data from MongoDB
       fetchDoctorData()
     }
   }, [isLoaded, user, router])
+
+  // Remove the auto-opening modal logic
+  // useEffect(() => {
+  //   if (!loading && doctor) {
+  //     // Show modal if doctor details are default/incomplete
+  //     if (
+  //       !doctor.name ||
+  //       !doctor.specialty
+  //     ) {
+  //       setShowProfileModal(true);
+  //     }
+  //   }
+  // }, [loading, doctor]);
 
   const fetchDoctorData = async () => {
     try {
@@ -68,6 +73,7 @@ export default function DoctorDashboard() {
         const data = await response.json()
         setDoctor(data.data)
       } else if (response.status === 404) {
+        console.log('Doctor record doesn\'t exist, creating one')
         // Doctor record doesn't exist, create one
         const createResponse = await fetch('/api/auth/create-doctor', {
           method: 'POST',
@@ -79,6 +85,20 @@ export default function DoctorDashboard() {
         if (createResponse.ok) {
           const createData = await createResponse.json()
           setDoctor(createData.data)
+        } else if (createResponse.status === 409) {
+          // Doctor already exists, fetch again
+          const retry = await fetch('/api/auth/get-doctor', {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+          })
+          if (retry.ok) {
+            const retryData = await retry.json()
+            setDoctor(retryData.data)
+          } else {
+            console.error('Failed to fetch doctor after 409')
+          }
         } else {
           console.error('Failed to create doctor record')
         }
@@ -100,20 +120,24 @@ export default function DoctorDashboard() {
     )
   }
 
-  if (!user || user.unsafeMetadata?.role !== 'doctor') {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-lg">Redirecting...</div>
-      </div>
-    )
-  }
+  // if (!user || user.unsafeMetadata?.role !== 'doctor') {
+  //   return (
+  //     <div className="min-h-screen flex items-center justify-center">
+  //       <div className="text-lg">Redirecting...</div>
+  //     </div>
+  //   )
+  // }
 
   return (
     <div className="space-y-6">
+      {/* DoctorRegistrationModal removed from here; will be handled globally */}
       {/* Welcome Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Doctor Dashboard</h1>
-        <p className="text-gray-600">Welcome back, {doctor?.name || user.firstName || 'Doctor'}!</p>
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Doctor Dashboard</h1>
+          <p className="text-gray-600">Welcome back, {doctor?.name || user.firstName || 'Doctor'}!</p>
+        </div>
+        {/* Removed Edit Profile button */}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
