@@ -123,7 +123,8 @@ Keep the summary comprehensive but concise. Focus on clinically relevant informa
       time: Date.now().toLocaleString(),
       duration: "N/A",
       sessionId: `session-${Date.now()}`,
-      summary: summary!
+      summary: summary!,
+      messages: []
     })
 
 

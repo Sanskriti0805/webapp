@@ -532,7 +532,8 @@ export default function EnhancedConsultationPage({
     
     console.log('🔍 Text parts after splitting:', parts);
     
-    return parts.map((part, i) => {
+    return parts?.map((part, i) => {
+      if(!part) return null;
       const lowerPart = part.toLowerCase();
       console.log(`🔍 Processing part ${i}: "${part}" (lower: "${lowerPart}")`);
       
