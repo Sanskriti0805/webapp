@@ -203,7 +203,7 @@ export const useDeepgramStreaming = (
 
       return [...prev, newMessage];
     });
-  }, [enableInterimResults, messageBufferMs, minConfidenceThreshold]);
+  }, [enableInterimResults, messageBufferMs, minConfidenceThreshold, messages]);
 
   // Enhanced streaming with real-time audio processing
   const startStreaming = useCallback(async () => {
@@ -413,7 +413,7 @@ export const useDeepgramStreaming = (
       setConnectionStatus('error');
       onError?.(errorMessage);
     }
-  }, [addMessage, onSpeechStarted, onUtteranceEnd, onSpeakerChange, onError, onMetadata]);
+  }, [addMessage, onSpeechStarted, onUtteranceEnd, onSpeakerChange, onError, onMetadata, isRecording, messages]);
 
   // Enhanced cleanup
   const stopStreaming = useCallback(() => {
