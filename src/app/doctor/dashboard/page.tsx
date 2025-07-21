@@ -1,11 +1,11 @@
 "use client";
 
-import { useUser } from '@clerk/nextjs'
-import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Calendar, Users, DollarSign, Star, Clock, MapPin, Phone, Mail } from 'lucide-react'
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUser } from '@clerk/nextjs';
+import { Calendar, Clock, DollarSign, Mail, MapPin, Phone, Star, Users } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 
 interface Doctor {
   id: string
@@ -135,7 +135,7 @@ export default function DoctorDashboard() {
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Doctor Dashboard</h1>
-          <p className="text-gray-600">Welcome back, {doctor?.name || user.firstName || 'Doctor'}!</p>
+          <p className="text-gray-600">Welcome back, {doctor?.name || user?.firstName || 'Doctor'}!</p>
         </div>
         {/* Removed Edit Profile button */}
       </div>
