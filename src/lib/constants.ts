@@ -100,4 +100,48 @@ export const AUTH_VISUALS = {
     title: "Verify your email address",
     subtitle: "Please enter the verification code we sent to your email",
   }
-} as const; 
+} as const;
+
+export const MUSCLE_TERMS = [
+  // Head & Neck
+  "temporalis", "masseter", "occipitalis", "frontalis",
+  "sternocleidomastoid", "scalenes", "splenius capitis", "splenius cervicis",
+  "levator scapulae", "suboccipital muscles",
+
+  // Shoulders & Upper Back
+  "trapezius", "deltoid", "supraspinatus", "infraspinatus", "teres major", "teres minor",
+  "subscapularis", "rhomboid major", "rhomboid minor", "latissimus dorsi",
+
+  // Chest & Core
+  "pectoralis major", "pectoralis minor", "serratus anterior", "intercostals",
+  "rectus abdominis", "transversus abdominis", "external obliques", "internal obliques",
+  "diaphragm", "erector spinae", "multifidus", "quadratus lumborum",
+
+  // Arm & Forearm
+  "biceps brachii", "brachialis", "triceps brachii", "coracobrachialis",
+  "brachioradialis", "pronator teres", "supinator", "flexor carpi radialis",
+  "flexor carpi ulnaris", "palmaris longus", "extensor carpi radialis", "extensor carpi ulnaris",
+  "flexor digitorum", "extensor digitorum",
+
+  // Pelvis & Hip
+  "gluteus maximus", "gluteus medius", "gluteus minimus",
+  "piriformis", "iliopsoas", "tensor fasciae latae", "adductor longus", "adductor brevis",
+  "adductor magnus", "gracilis", "obturator internus", "obturator externus",
+  "gemellus superior", "gemellus inferior", "quadratus femoris",
+
+  // Thigh
+  "quadriceps", "rectus femoris", "vastus lateralis", "vastus medialis", "vastus intermedius",
+  "sartorius", "hamstrings", "biceps femoris", "semitendinosus", "semimembranosus",
+
+  // Lower Leg
+  "tibialis anterior", "gastrocnemius", "soleus", "plantaris", "fibularis longus",
+  "fibularis brevis", "extensor hallucis longus", "flexor hallucis longus",
+  "flexor digitorum longus", "extensor digitorum longus",
+
+  // Foot (optional)
+  "abductor hallucis", "flexor digitorum brevis", "abductor digiti minimi",
+
+  // Misc (common alt names)
+  "calf", "neck muscles", "core muscles", "lumbar muscles", "hip flexors", "hip extensors",
+  "shoulder stabilizers", "rotator cuff"
+]; 

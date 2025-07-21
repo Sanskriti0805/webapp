@@ -39,6 +39,10 @@ import {
 } from "@/components/ui/sidebar";
 
 const data = {
+  user: {
+    name: "Dr. Neeraj Rohilla",
+    email: "sarah.johnson@clinic.com",
+  },
   clinics: [
     {
       name: "Main Clinic",
