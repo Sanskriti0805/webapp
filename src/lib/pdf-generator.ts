@@ -1,5 +1,5 @@
-import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import jsPDF from 'jspdf';
 
 interface MedicalReportData {
   patientName: string;
@@ -15,7 +15,7 @@ interface MedicalReportData {
   }>;
 }
 
-export async function generateMedicalReportPDF(data: MedicalReportData): Promise<void> {
+export async function generateMedicalReportPDF(data: MedicalReportData): Promise<jsPDF> {
   const pdf = new jsPDF('p', 'mm', 'a4');
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -148,6 +148,8 @@ export async function generateMedicalReportPDF(data: MedicalReportData): Promise
   // Save the PDF
   const fileName = `medical-report-${data.patientName.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`;
   pdf.save(fileName);
+
+  return pdf;
 }
 
 export async function generatePDFFromElement(element: HTMLElement, fileName: string): Promise<void> {
