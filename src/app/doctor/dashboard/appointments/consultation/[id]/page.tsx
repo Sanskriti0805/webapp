@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,8 @@ import { generateMedicalReportPDF } from "@/lib/pdf-generator";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { cn } from "@/lib/utils";
 import { useAppointment } from "@/context/AppointmentContext";
+import { MUSCLE_TERMS } from '@/lib/constants';
+import { MuscleInfoModal } from '@/components/ui/muscle-info-modal';
 
 // Animation variants
 const pageVariants = {
@@ -132,6 +134,14 @@ export default function EnhancedConsultationPage({
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [muscleEntities, setMuscleEntities] = useState<any[]>([]);
+  const [awsEntities, setAwsEntities] = useState<any[]>([]);
+  const [muscleTerms, setMuscleTerms] = useState<string[]>([]);
+  const [qdrantResults, setQdrantResults] = useState<any[]>([]);
+  const [muscleInfoModalOpen, setMuscleInfoModalOpen] = useState(false);
+  const [selectedMuscleName, setSelectedMuscleName] = useState<string | null>(null);
+  const [selectedMuscleData, setSelectedMuscleData] = useState<any>(null);
 
   const [recordingState, setRecordingState] = useState<
     "stopped" | "recording" | "paused"
@@ -166,7 +176,7 @@ export default function EnhancedConsultationPage({
     onMetadata: (meta) => {
       console.log("📊 Received metadata:", meta);
     },
-    messageBufferMs: 1500,
+    messageBufferMs: 4500,
     enableInterimResults: true,
     minConfidenceThreshold: 0.6,
   });
@@ -276,6 +286,7 @@ export default function EnhancedConsultationPage({
     audio.onended = () => {
       setCurrentAudioTime(0);
       setCurrentPlayingMessageId(null);
+      setIsAudioPlaying(false);
       console.log("🎵 Audio playback ended");
     };
 
@@ -485,6 +496,78 @@ export default function EnhancedConsultationPage({
     validateAppointment();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, appointment]);
+  
+  // Fetch awsEntities and muscleTerms from API when messages change
+  useEffect(() => {
+    if (!messages.length) return;
+    const transcriptText = messages.map(m => m.text).join(' ');
+    fetch('/api/highlight-muscles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: transcriptText }),
+    })
+      .then(res => res.json())
+      .then(data => {
+        setAwsEntities(data.awsEntities || []);
+        setMuscleTerms(data.muscleTerms || []);
+        setQdrantResults(data.goodMatches || []); // Use goodMatches instead of qdrantResults
+      });
+  }, [messages]);
+
+  // Highlight text using awsEntities and muscleTerms
+  const highlightText = (text: string, awsEntities: any[] = [], muscleTerms: string[] = []) => {
+    console.log('🔍 highlightText called with:', { text: text.substring(0, 50) + '...', awsEntities: awsEntities.length, muscleTerms });
+    
+    const awsTerms = awsEntities.map(e => e.Text.toLowerCase());
+    const allTerms = [...new Set([...awsTerms, ...muscleTerms.map(m => m.toLowerCase())])];
+    
+    console.log('🔍 All terms to highlight:', allTerms);
+    
+    if (allTerms.length === 0) return text;
+    const pattern = allTerms
+      .map(term => term.replace(/\s+/g, "\\s+"))
+      .join("|");
+    const regex = new RegExp(`\\b(${pattern})\\b`, "gi");
+    // Replace with <span> for highlighting
+    const parts = text.split(regex);
+    
+    console.log('🔍 Text parts after splitting:', parts);
+    
+    return parts.map((part, i) => {
+      const lowerPart = part.toLowerCase();
+      console.log(`🔍 Processing part ${i}: "${part}" (lower: "${lowerPart}")`);
+      
+      if (allTerms.includes(lowerPart)) {
+        // If this is a muscle term, make it clickable
+        const isMuscle = muscleTerms.map(m => m.toLowerCase()).includes(lowerPart);
+        console.log(`🔍 Term "${part}" is muscle: ${isMuscle}`);
+        
+        if (isMuscle) {
+          console.log(`🔍 Creating clickable span for muscle: "${part}"`);
+          return (
+            <span
+              key={i}
+              className="bg-yellow-200 font-bold cursor-pointer underline decoration-dotted hover:bg-yellow-300 transition-colors"
+              title="Click for muscle info"
+              onClick={() => {
+                console.log('🖱️ Clicked on muscle term:', part);
+                handleMuscleClick(part);
+              }}
+            >
+              {part}
+            </span>
+          );
+        } else {
+          // Non-muscle term, just highlight
+          console.log(`🔍 Creating non-clickable highlight for: "${part}"`);
+          return (
+            <span key={i} className="bg-yellow-200 font-bold">{part}</span>
+          );
+        }
+      }
+      return part;
+    });
+  };
 
   const startConsultation = async () => {
     if (recordingState === "paused") {
@@ -761,6 +844,32 @@ export default function EnhancedConsultationPage({
     URL.revokeObjectURL(url);
   };
 
+  // Handler for muscle click
+  const handleMuscleClick = (muscleName: string) => {
+    console.log('🖱️ Muscle clicked:', muscleName);
+    console.log('🟢 QdrantResults:', qdrantResults);
+
+    const normalize = (str: string) =>
+      str.toLowerCase().replace(/muscle(s)?/g, '').trim();
+
+    const muscleData = qdrantResults.find(result => {
+      const qName = normalize(result.muscle_name || '');
+      const mName = normalize(muscleName || '');
+      return qName === mName || qName.includes(mName) || mName.includes(qName);
+    });
+
+    console.log('🟢 Found muscle data:', muscleData);
+
+    setSelectedMuscleName(muscleName);
+    setSelectedMuscleData(muscleData);
+    setMuscleInfoModalOpen(true);
+  };
+
+  // Debug modal state changes
+  useEffect(() => {
+    console.log('🔍 Modal state changed - open:', muscleInfoModalOpen, 'selectedMuscleName:', selectedMuscleName);
+  }, [muscleInfoModalOpen, selectedMuscleName]);
+
   if (isValidating) {
     return (
       <motion.div
@@ -830,6 +939,8 @@ export default function EnhancedConsultationPage({
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}
       >
+        {/* Desktop Layout - Single Row */}
+        <div className="hidden lg:flex items-center justify-between">
         <div className="flex items-center space-x-4">
           <Link href="/dashboard/appointments">
             <motion.div
@@ -853,6 +964,64 @@ export default function EnhancedConsultationPage({
           </div>
         </div>
 
+          <div className="flex items-center space-x-6">
+            {/* Live Session Statistics */}
+            <div className="flex items-center space-x-4">
+              {/* Connection Status */}
+              <div className="flex items-center space-x-2">
+                <div
+                  className={cn(
+                    "w-2 h-2 rounded-full",
+                    connectionStatus === "connected"
+                      ? "bg-green-500"
+                      : connectionStatus === "connecting"
+                      ? "bg-yellow-500"
+                      : connectionStatus === "error"
+                      ? "bg-red-500"
+                      : "bg-gray-400"
+                  )}
+                />
+                <span className="text-sm font-medium">
+                  {connectionStatus.charAt(0).toUpperCase() +
+                    connectionStatus.slice(1)}
+                </span>
+                {speechDetected && (
+                  <span className="text-blue-600 flex items-center text-xs">
+                    <Volume2 className="h-3 w-3 mr-1" />
+                    Speech
+                  </span>
+                )}
+              </div>
+
+              {/* Quick Stats */}
+              <div className="flex items-center space-x-3 text-sm">
+                <div className="flex items-center space-x-1">
+                  <MessageSquare className="h-4 w-4 text-blue-600" />
+                  <span className="font-medium">{messages.length}</span>
+                </div>
+                <div className="flex items-center space-x-1">
+                  <User className="h-4 w-4 text-green-600" />
+                  <span className="font-medium">
+                    {[...new Set(messages.map((m) => m.speaker))].length}
+                  </span>
+                </div>
+                {messages.length > 0 && (
+                  <div className="text-xs text-gray-500">
+                    {Math.round(
+                      (messages.reduce(
+                        (acc, msg) => acc + (msg.confidence || 0),
+                        0
+                      ) /
+                        messages.length) *
+                        100
+                    )}
+                    % conf
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Status Badges */}
         <div className="flex items-center space-x-2">
           <Badge
             variant={
@@ -865,12 +1034,134 @@ export default function EnhancedConsultationPage({
             <Badge variant="default" className="bg-green-500">
               <div className="flex items-center space-x-1">
                 <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                <span>Live Deepgram</span>
+                    <span>Live</span>
+                  </div>
+                </Badge>
+              )}
+              {/* Debug button */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  console.log('🧪 Test button clicked');
+                  handleMuscleClick('trapezius');
+                }}
+                className="text-xs"
+              >
+                Test Modal
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Layout - Two Rows */}
+        <div className="lg:hidden space-y-3">
+          {/* Top Row - Navigation and Title */}
+          <div className="flex items-start justify-between">
+            <div className="flex items-start space-x-3 flex-1 min-w-0">
+              <Link href="/dashboard/appointments">
+                <div
+                  variants={buttonHoverVariants}
+                  whileHover="hover"
+                  whileTap="tap"
+                >
+                  <Button variant="ghost" size="sm" className="shrink-0">
+                    <ArrowLeft className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Back</span>
+                  </Button>
+                </div>
+              </Link>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-xl font-bold leading-tight">
+                  Consultation with {appointment.patientName}
+                </h1>
+                <p className="text-gray-600 text-sm mt-1">
+                  {appointment.date} at {appointment.time}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Row - Stats and Mobile Badges */}
+          <div className="flex items-center justify-between gap-4">
+            {/* Live Session Statistics */}
+            <div className="flex items-center space-x-3 flex-1 min-w-0">
+              {/* Connection Status */}
+              <div className="flex items-center space-x-2">
+                <div
+                  className={cn(
+                    "w-2 h-2 rounded-full",
+                    connectionStatus === "connected"
+                      ? "bg-green-500"
+                      : connectionStatus === "connecting"
+                      ? "bg-yellow-500"
+                      : connectionStatus === "error"
+                      ? "bg-red-500"
+                      : "bg-gray-400"
+                  )}
+                />
+                <span className="text-sm font-medium">
+                  {connectionStatus.charAt(0).toUpperCase() +
+                    connectionStatus.slice(1)}
+                </span>
+                {speechDetected && (
+                  <span className="text-blue-600 flex items-center text-xs">
+                    <Volume2 className="h-3 w-3 mr-1" />
+                    <span className="hidden sm:inline">Speech</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Quick Stats */}
+              <div className="flex items-center space-x-2 text-sm">
+                <div className="flex items-center space-x-1">
+                  <MessageSquare className="h-4 w-4 text-blue-600" />
+                  <span className="font-medium">{messages.length}</span>
+                </div>
+                <div className="flex items-center space-x-1">
+                  <User className="h-4 w-4 text-green-600" />
+                  <span className="font-medium">
+                    {[...new Set(messages.map((m) => m.speaker))].length}
+                  </span>
+                </div>
+                {messages.length > 0 && (
+                  <div className="text-xs text-gray-500">
+                    {Math.round(
+                      (messages.reduce(
+                        (acc, msg) => acc + (msg.confidence || 0),
+                        0
+                      ) /
+                        messages.length) *
+                        100
+                    )}
+                    %
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Status Badges - Mobile */}
+            <div className="flex items-center space-x-2 shrink-0">
+              <Badge
+                variant={
+                  appointment.status === "completed" ? "default" : "secondary"
+                }
+                className="text-xs"
+              >
+                {appointment.status}
+              </Badge>
+              {connectionStatus === "connected" && (
+                <Badge variant="default" className="bg-green-500 text-xs">
+                  <div className="flex items-center space-x-1">
+                    <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                    <span>●</span>
               </div>
             </Badge>
           )}
         </div>
-      </motion.div>
+          </div>
+        </div>
+      </div>
 
       <div className="grid grid-cols-3 gap-4">
         {/* Main Chat Area */}
@@ -878,17 +1169,117 @@ export default function EnhancedConsultationPage({
           {/* Enhanced Messages Display */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <MessageSquare className="h-5 w-5" />
-                  <span>Live Conversation ({messages.length} messages)</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  {messages.length > 0 && (
-                    <motion.div
+              <CardTitle className="flex items-center space-x-2">
+                <Mic className="h-5 w-5" />
+                <span>Real-time Transcription</span>
+                {speechDetected && (
+                  <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    {/* Recording Control Button - Mutually Exclusive */}
+                    <div
                       variants={buttonHoverVariants}
                       whileHover="hover"
                       whileTap="tap"
+                      className="flex-1 sm:flex-none"
+                    >
+                      <Button
+                        onClick={
+                          recordingState === "stopped"
+                            ? startConsultation
+                            : recordingState === "recording"
+                            ? pauseRecording
+                            : recordingState === "paused"
+                            ? startConsultation
+                            : startConsultation
+                        }
+                        disabled={connectionStatus === "connecting"}
+                        variant={
+                          recordingState === "recording"
+                            ? "secondary"
+                            : "default"
+                        }
+                        size="lg"
+                        className="w-full sm:w-auto min-h-[48px]"
+                      >
+                        {connectionStatus === "connecting" ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : recordingState === "recording" ? (
+                          <Square className="h-4 w-4 mr-2" />
+                        ) : (
+                          <Mic className="h-4 w-4 mr-2" />
+                        )}
+                        {connectionStatus === "connecting"
+                          ? "Connecting..."
+                          : recordingState === "recording"
+                          ? "Pause"
+                          : recordingState === "paused"
+                          ? "Resume"
+                          : "Start"}
+                      </Button>
+                    </div>
+
+                    {/* End Consultation Button - Only show when recording has started */}
+                    {recordingState !== "stopped" && (
+                      <div
+                        variants={buttonHoverVariants}
+                        whileHover="hover"
+                        whileTap="tap"
+                        className="flex-1 sm:flex-none"
+                      >
+                        <Button
+                          onClick={endConsultation}
+                          disabled={!consultationStartTime}
+                          variant="destructive"
+                          size="lg"
+                          className="w-full sm:w-auto min-h-[48px]"
+                        >
+                          <FileText className="h-4 w-4 mr-2" />
+                          <span className="hidden sm:inline">
+                            End Consultation
+                          </span>
+                          <span className="sm:hidden">End</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {currentSpeaker && (
+                      <Badge
+                        variant="outline"
+                        className="animate-pulse text-xs"
+                      >
+                        <span className="hidden sm:inline">Speaking: </span>
+                        {currentSpeaker}
+                      </Badge>
+                    )}
+
+                    {metadata && (
+                      <Badge variant="secondary" className="text-xs">
+                        <span className="hidden sm:inline">
+                          {metadata.model_info?.name} •{" "}
+                          {metadata.model_info?.version}
+                        </span>
+                        <span className="sm:hidden">
+                          {metadata.model_info?.name || "Nova-2"}
+                        </span>
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div
+                      variants={buttonHoverVariants}
+                      whileHover="hover"
+                      whileTap="tap"
+                    className="flex-1 sm:flex-none"
                     >
                       <Button
                         onClick={generateSummary}
@@ -1010,6 +1401,24 @@ export default function EnhancedConsultationPage({
               )}
             </CardHeader>
             <CardContent>
+              {/* Group consecutive messages by speaker */}
+              {(() => {
+                type Message = typeof messages[number];
+                type Group = { speaker: string; messages: Message[] };
+                const groupedMessages: Group[] = [];
+                let lastSpeaker: string | null = null;
+                let currentGroup: Group | null = null;
+                messages.forEach((msg: Message) => {
+                  if (msg.speaker !== lastSpeaker) {
+                    if (currentGroup) groupedMessages.push(currentGroup);
+                    currentGroup = { speaker: msg.speaker, messages: [msg] };
+                    lastSpeaker = msg.speaker;
+                  } else if (currentGroup) {
+                    currentGroup.messages.push(msg);
+                  }
+                });
+                if (currentGroup) groupedMessages.push(currentGroup);
+                return (
               <div
                 ref={messagesContainerRef}
                 className="space-y-4 max-h-96 overflow-y-auto"
@@ -1028,25 +1437,19 @@ export default function EnhancedConsultationPage({
                   setAutoScrollEnabled(true);
                 }}
               >
-                <AnimatePresence>
-                  {messages.map((message) => {
-                    // Calculate relative time from consultation start
+                    {groupedMessages.map((group: Group, groupIdx: number) => {
+                        // Calculate relative time for the first message in the group
                     const relativeTime = consultationStartTime
-                      ? (message.timestamp - consultationStartTime) / 1000
+                          ? (group.messages[0].timestamp - consultationStartTime) / 1000
                       : 0;
-
-                    const isCurrentlyPlaying =
-                      currentPlayingMessageId === message.id;
-
+                        // Determine if any message in the group is currently playing
+                        const isCurrentlyPlaying = group.messages.some(
+                          (msg: Message) => currentPlayingMessageId === msg.id
+                        );
                     return (
-                      <motion.div
-                        key={message.id}
-                        id={`message-${message.id}`}
-                        variants={messageVariants}
-                        initial="hidden"
-                        animate="visible"
-                        exit="exit"
-                        layout
+                          <div
+                            key={group.messages[0].id}
+                            id={`message-${group.messages[0].id}`}
                         className={cn(
                           "group relative mb-4 transition-all duration-300"
                         )}
@@ -1062,8 +1465,7 @@ export default function EnhancedConsultationPage({
                             }, consultationStart: ${consultationStartTime}`
                           );
                           if (recordedAudio) {
-                            // Immediately highlight the clicked message
-                            setCurrentPlayingMessageId(message.id);
+                                setCurrentPlayingMessageId(group.messages[0].id);
                             seekToTime(relativeTime);
                           } else {
                             console.log("🎵 No recorded audio available");
@@ -1073,16 +1475,16 @@ export default function EnhancedConsultationPage({
                         <div
                           className={cn(
                             "flex items-start gap-3",
-                            message.speaker === "Patient" && "flex-row-reverse"
+                                group.speaker === "Patient" && "flex-row-reverse"
                           )}
                         >
                           {/* Avatar */}
                           <motion.div
                             className={cn(
                               "flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center shadow-sm",
-                              message.speaker === "Doctor"
+                                  group.speaker === "Doctor"
                                 ? "bg-gradient-to-br from-blue-500 to-blue-600"
-                                : message.speaker === "Patient"
+                                    : group.speaker === "Patient"
                                 ? "bg-gradient-to-br from-green-500 to-green-600"
                                 : "bg-gradient-to-br from-gray-400 to-gray-500"
                             )}
@@ -1090,9 +1492,9 @@ export default function EnhancedConsultationPage({
                             animate={{ scale: 1 }}
                             transition={{ delay: 0.1 }}
                           >
-                            {message.speaker === "Doctor" ? (
+                                {group.speaker === "Doctor" ? (
                               <Stethoscope className="h-5 w-5 text-white" />
-                            ) : message.speaker === "Patient" ? (
+                                ) : group.speaker === "Patient" ? (
                               <User className="h-5 w-5 text-white" />
                             ) : (
                               <User className="h-5 w-5 text-white" />
@@ -1105,41 +1507,20 @@ export default function EnhancedConsultationPage({
                             <div
                               className={cn(
                                 "flex items-center gap-2 mb-1",
-                                message.speaker === "Patient" &&
-                                  "flex-row-reverse"
+                                    group.speaker === "Patient" && "flex-row-reverse"
                               )}
                             >
                               <span
                                 className={cn(
                                   "font-semibold text-sm",
-                                  message.speaker === "Doctor"
+                                      group.speaker === "Doctor"
                                     ? "text-blue-700"
-                                    : message.speaker === "Patient"
+                                        : group.speaker === "Patient"
                                     ? "text-green-700"
                                     : "text-gray-700"
                                 )}
                               >
-                                {message.speaker}
-                              </span>
-
-                              <div className="flex items-center gap-1">
-                                {message.isInterim && (
-                                  <Badge variant="outline" className="text-xs">
-                                    Live
-                                  </Badge>
-                                )}
-                                {message.confidence && (
-                                  <span
-                                    className={cn(
-                                      "text-xs px-1.5 py-0.5 rounded-full font-medium",
-                                      message.confidence > 0.8
-                                        ? "bg-green-100 text-green-700"
-                                        : message.confidence > 0.6
-                                        ? "bg-yellow-100 text-yellow-700"
-                                        : "bg-red-100 text-red-700"
-                                    )}
-                                  >
-                                    {Math.round(message.confidence * 100)}%
+                                    {group.speaker}
                                   </span>
                                 )}
                               </div>
@@ -1149,12 +1530,11 @@ export default function EnhancedConsultationPage({
                             <div
                               className={cn(
                                 "relative rounded-2xl px-4 py-3 shadow-sm cursor-pointer transition-all duration-300",
-                                // Base styles for each speaker with improved highlighting
-                                message.speaker === "Doctor"
+                                    group.speaker === "Doctor"
                                   ? isCurrentlyPlaying
                                     ? "bg-blue-200 border-2 border-blue-500 shadow-lg"
                                     : "bg-blue-50 hover:bg-blue-100 border border-blue-200"
-                                  : message.speaker === "Patient"
+                                      : group.speaker === "Patient"
                                   ? isCurrentlyPlaying
                                     ? "bg-green-200 border-2 border-green-500 shadow-lg"
                                     : "bg-green-50 hover:bg-green-100 border border-green-200"
@@ -1164,29 +1544,31 @@ export default function EnhancedConsultationPage({
                                 !isCurrentlyPlaying && "group-hover:shadow-md"
                               )}
                             >
-                              <p className="text-gray-800 leading-relaxed text-sm">
-                                {message.text}
+                                  {/* All messages from this speaker in this group */}
+                                  {group.messages.map((message: Message, idx: number) => {
+                                    return (
+                                      <p
+                                        key={message.id}
+                                        className="text-gray-800 leading-relaxed text-sm mb-1 last:mb-0"
+                                      >
+                                        {highlightText(message.text, awsEntities, muscleTerms)}
                               </p>
-
-                              {/* Timestamp and Audio Seek */}
+                                    );
+                                  })}
+                                  {/* Timestamp and Audio Seek (for the first message in the group) */}
                               <div
                                 className={cn(
                                   "flex items-center gap-2 mt-2 text-xs text-gray-500",
-                                  message.speaker === "Patient" &&
-                                    "flex-row-reverse"
+                                      group.speaker === "Patient" && "flex-row-reverse"
                                 )}
                               >
                                 <span>
                                   {consultationStartTime
-                                    ? // Show relative time from consultation start
-                                      `${Math.floor(
-                                        relativeTime / 60
-                                      )}:${String(
+                                        ? `${Math.floor(relativeTime / 60)}:${String(
                                         Math.floor(relativeTime % 60)
                                       ).padStart(2, "0")}`
-                                    : // Fallback to absolute time if no consultation start time
-                                      new Date(
-                                        message.timestamp
+                                        : new Date(
+                                            group.messages[0].timestamp
                                       ).toLocaleTimeString([], {
                                         hour: "2-digit",
                                         minute: "2-digit",
@@ -1647,6 +2029,14 @@ export default function EnhancedConsultationPage({
           </Card>
         </div>
       </div>
-    </motion.div>
+
+      {/* Muscle Info Modal */}
+      <MuscleInfoModal
+        open={muscleInfoModalOpen}
+        onOpenChange={setMuscleInfoModalOpen}
+        muscleName={selectedMuscleName}
+        muscleData={selectedMuscleData}
+      />
+    </div>
   );
 }
