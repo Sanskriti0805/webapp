@@ -13,17 +13,7 @@ AWS.config.update({
 
 const comprehendMedical = new AWS.ComprehendMedical();
 
-export interface ComprehendMedicalEntity {
-  Id: number;
-  Text: string;
-  Category: string;
-  Type: string;
-  Score: number;
-  BeginOffset: number;
-  EndOffset: number;
-  Traits?: Array<{ Name: string; Score: number }>;
-  Attributes?: Array<any>;
-}
+// Global types are now available without imports
 
 export async function detectMedicalEntities(text: string): Promise<ComprehendMedicalEntity[]> {
   const awsResult = await comprehendMedical.detectEntitiesV2({ Text: text }).promise();

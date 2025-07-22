@@ -4,25 +4,12 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Play, Calendar, Clock, FileText, Volume2, Sparkles } from "lucide-react";
+import { Play, Calendar, Clock, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 
-interface Appointment {
-  id: string;
-  patientName: string;
-  time: string;
-  date: string;
-  status: string;
-  duration?: string;
-  hasRecording?: boolean;
-  hasReport?: boolean;
-  hasAI?: boolean;
-  features?: string[];
-}
 
 const ConsultationPage: React.FC = () => {
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentDisplay[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -39,20 +26,20 @@ const ConsultationPage: React.FC = () => {
         if (!res.ok) throw new Error('Failed to fetch appointments');
         const data = await res.json();
         // Map server data to UI format
-        const mapped = (data.data || []).map((apt: any) => ({
+        const mapped: AppointmentDisplay[] = (data.data || []).map((apt: AppointmentWithPatient) => ({
           id: apt.id,
           patientName: apt.patient?.name || apt.guestName || 'Unknown Patient',
           time: `${apt.startTime || ''}`,
           date: apt.date ? new Date(apt.date).toLocaleDateString() : '',
           status: apt.status,
-          duration: apt.duration,
-          hasRecording: apt.hasRecording,
-          hasReport: apt.hasReport,
+          duration: undefined, // Not available in Appointment type
+          hasRecording: false, // Not available in Appointment type
+          hasReport: false, // Not available in Appointment type
           hasAI: true, // Example, adjust as needed
           features: ["Real-time transcription", "AI suggested questions", "Medical summary"],
         }));
         setAppointments(mapped);
-      } catch (e) {
+      } catch {
         setAppointments([]);
       } finally {
         setLoading(false);

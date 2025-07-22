@@ -6,12 +6,12 @@ interface DebugInfo {
   doctor: {
     id: string
     name: string
-    availability: any
+    availability: unknown
   }
   date: string
-  appointments?: any[]
-  timeSlots?: any[]
-  allAppointments?: any[]
+  appointments?: unknown[]
+  timeSlots?: unknown[]
+  allAppointments?: unknown[]
 }
 
 export async function GET(request: NextRequest) {

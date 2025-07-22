@@ -19,12 +19,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { MarkdownDisplay } from "@/components/ui/markdown-display";
-import { generateMedicalReportPDF } from "@/lib/pdf-generator";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { cn } from "@/lib/utils";
-import { MUSCLE_TERMS } from '@/lib/constants';
 import { MuscleInfoModal } from '@/components/ui/muscle-info-modal';
 
 // Animation variants
@@ -52,25 +50,7 @@ const cardVariants = {
   },
 };
 
-const messageVariants = {
-  hidden: { opacity: 0, x: -20, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    scale: 1,
-    transition: {
-      duration: 0.3,
-    },
-  },
-  exit: {
-    opacity: 0,
-    x: 20,
-    scale: 0.95,
-    transition: {
-      duration: 0.2,
-    },
-  },
-};
+
 
 const buttonHoverVariants = {
   hover: {
@@ -103,11 +83,7 @@ interface Appointment {
   hasReport?: boolean;
 }
 
-interface QuestionCategory {
-  id: string;
-  category: string;
-  questions: string[];
-}
+
 
 const mockAppointments: Appointment[] = [
   {
@@ -171,28 +147,33 @@ export default function EnhancedConsultationPage({
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
-  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
-  const [muscleEntities, setMuscleEntities] = useState<any[]>([]);
-  const [awsEntities, setAwsEntities] = useState<any[]>([]);
+
+  const [awsEntities, setAwsEntities] = useState<ComprehendMedicalEntity[]>([]);
   const [muscleTerms, setMuscleTerms] = useState<string[]>([]);
-  const [qdrantResults, setQdrantResults] = useState<any[]>([]);
+  const [qdrantResults, setQdrantResults] = useState<QdrantResult[]>([]);
   const [muscleInfoModalOpen, setMuscleInfoModalOpen] = useState(false);
   const [selectedMuscleName, setSelectedMuscleName] = useState<string | null>(null);
-  const [selectedMuscleData, setSelectedMuscleData] = useState<any>(null);
+  const [selectedMuscleData, setSelectedMuscleData] = useState<{
+    muscle_name?: string;
+    description?: string;
+    s3_url?: string;
+    imageData?: string;
+    presignedUrl?: string;
+    score?: number;
+    [key: string]: unknown;
+  } | null>(null);
 
   const [recordingState, setRecordingState] = useState<
     "stopped" | "recording" | "paused"
   >("stopped");
 
   const {
-    isRecording,
     connectionStatus,
     messages,
     currentSpeaker,
     interimText,
     speechDetected,
     metadata,
-    error: streamingError,
     recordedAudio,
     startStreaming,
     stopStreaming,
@@ -558,7 +539,7 @@ export default function EnhancedConsultationPage({
   }, [messages]);
 
   // Highlight text using awsEntities and muscleTerms
-  const highlightText = (text: string, awsEntities: any[] = [], muscleTerms: string[] = []) => {
+  const highlightText = (text: string, awsEntities: ComprehendMedicalEntity[] = [], muscleTerms: string[] = []) => {
     console.log('🔍 highlightText called with:', { text: text.substring(0, 50) + '...', awsEntities: awsEntities.length, muscleTerms });
     
     const awsTerms = awsEntities.map(e => e.Text.toLowerCase());
@@ -637,13 +618,7 @@ export default function EnhancedConsultationPage({
     stopStreaming(); // Deepgram doesn't support pause, so we stop
   };
 
-  const stopRecording = () => {
-    console.log("⏹️ Stopping recording permanently...");
-    setRecordingState("stopped");
-    stopStreaming();
-    // Mark consultation as ended for recording purposes
-    setConsultationEnded(true);
-  };
+
 
   const endConsultation = async () => {
     console.log("⏹️ Ending consultation...");
@@ -694,7 +669,7 @@ export default function EnhancedConsultationPage({
         () => {
           audio
             .play()
-            .then(() => setIsAudioPlaying(true))
+            .then(() => console.log("🎵 Audio started playing"))
             .catch((e) => console.error("🎵 Play error:", e));
         },
         { once: true }
@@ -705,7 +680,7 @@ export default function EnhancedConsultationPage({
     console.log("🎵 Playing audio");
     audio
       .play()
-      .then(() => setIsAudioPlaying(true))
+      .then(() => console.log("🎵 Audio started playing"))
       .catch((e) => console.error("🎵 Play error:", e));
 
     // The ontimeupdate handler will automatically set the correct playing message
@@ -812,7 +787,7 @@ export default function EnhancedConsultationPage({
           if (audio.paused) {
             audio
               .play()
-              .then(() => setIsAudioPlaying(true))
+              .then(() => console.log("🔍 Audio started playing"))
               .catch((e) => console.error("🔍 Play error:", e));
           }
         }
@@ -823,7 +798,7 @@ export default function EnhancedConsultationPage({
           audio
             .play()
             .then(() => {
-              setIsAudioPlaying(true);
+              console.log("🔍 Audio started playing");
               setTimeout(() => {
                 try {
                   audio.currentTime = adjustedTime;
@@ -876,26 +851,7 @@ export default function EnhancedConsultationPage({
     }
   };
 
-  const downloadTranscript = () => {
-    const transcript = messages
-      .map((msg) => {
-        const timestamp = new Date(msg.timestamp).toLocaleTimeString();
-        return `[${timestamp}] ${msg.speaker}: ${msg.text}`;
-      })
-      .join("\n\n");
 
-    const blob = new Blob([transcript], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `consultation-transcript-${appointment?.patientName}-${
-      new Date().toISOString().split("T")[0]
-    }.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
 
   // Handler for muscle click
   const handleMuscleClick = (muscleName: string) => {
@@ -905,7 +861,7 @@ export default function EnhancedConsultationPage({
     const normalize = (str: string) =>
       str.toLowerCase().replace(/muscle(s)?/g, '').trim();
 
-    const muscleData = qdrantResults.find(result => {
+    const muscleData = qdrantResults.find((result: QdrantResult) => {
       const qName = normalize(result.muscle_name || '');
       const mName = normalize(muscleName || '');
       return qName === mName || qName.includes(mName) || mName.includes(qName);
@@ -914,7 +870,15 @@ export default function EnhancedConsultationPage({
     console.log('🟢 Found muscle data:', muscleData);
 
     setSelectedMuscleName(muscleName);
-    setSelectedMuscleData(muscleData);
+    setSelectedMuscleData(muscleData ? muscleData as {
+      muscle_name?: string;
+      description?: string;
+      s3_url?: string;
+      imageData?: string;
+      presignedUrl?: string;
+      score?: number;
+      [key: string]: unknown;
+    } : null);
     setMuscleInfoModalOpen(true);
   };
 
@@ -1507,7 +1471,7 @@ export default function EnhancedConsultationPage({
 
                   return (
                     <>
-                      {groupedMessages.map((group: Group, groupIdx: number) => {
+                      {groupedMessages.map((group: Group) => {
                         const relativeTime = consultationStartTime
                           ? (group.messages[0].timestamp - consultationStartTime) / 1000
                           : 0;
@@ -1631,7 +1595,7 @@ export default function EnhancedConsultationPage({
                                   )}
                                 >
                                   {/* All messages from this speaker in this group */}
-                                  {group.messages.map((message: Message, idx: number) => {
+                                  {group.messages.map((message: Message) => {
                                     return (
                                       <p
                                         key={message.id}

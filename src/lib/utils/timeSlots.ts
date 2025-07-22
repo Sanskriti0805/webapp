@@ -1,4 +1,4 @@
-import { Doctor, DaySchedule, TimeSlot } from '@/lib/db/schema'
+// Global types are now available without imports
 import { MongoService } from '@/lib/db/mongoService'
 import { MockDatabase } from '@/lib/db/mockData'
 

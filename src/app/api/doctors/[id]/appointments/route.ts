@@ -3,6 +3,7 @@ import { currentUser } from '@clerk/nextjs/server'
 import { DatabaseService } from '@/lib/db/services/databaseService'
 import { Types } from 'mongoose'
 
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -53,10 +54,11 @@ export async function GET(
       })
     )
     console.log('appointmentsWithPatientInfo', appointmentsWithPatientInfo)
-    return NextResponse.json({
+    const response: AppointmentsResponse = {
       success: true,
       data: appointmentsWithPatientInfo
-    })
+    };
+    return NextResponse.json(response)
 
   } catch (error) {
     console.error('Error fetching doctor appointments:', error)

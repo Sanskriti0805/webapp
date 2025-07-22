@@ -17,8 +17,7 @@ import {
 import { ReactNode, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { generateBreadcrumbs } from "@/lib/utils";
-import { BreadcrumbItemType } from "@/lib/types";
-import { SearchForm } from "@/components/search-form";
+
 import { useUser } from '@clerk/nextjs';
 
 const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -28,7 +27,9 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbItemType[]>([]);
 
   useEffect(() => {
-    setBreadcrumbs(generateBreadcrumbs(pathname));
+    if (pathname) {
+      setBreadcrumbs(generateBreadcrumbs(pathname));
+    }
   }, [pathname]);
 
   // Role validation - redirect if not doctor

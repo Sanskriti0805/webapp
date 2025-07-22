@@ -1,5 +1,5 @@
 import { MongoService } from '@/lib/db/mongoService'
-import { Appointment } from '@/lib/db/schema'
+// Global types are now available without imports
 
 export interface TimeSlot {
   time: string

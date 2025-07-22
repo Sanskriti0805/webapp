@@ -3,10 +3,6 @@ import OpenAI from 'openai';
 import axios from 'axios';
 import https from 'https';
 import { generateMedicalReportPDF } from "@/lib/pdf-generator";
-import { date } from 'zod';
-import { ca } from 'date-fns/locale';
-import jsPDF from 'jspdf';
-import { ur } from 'zod/v4/locales';
 
 
 const openai = new OpenAI({
@@ -90,7 +86,7 @@ Keep the summary comprehensive but concise. Focus on clinically relevant informa
 
     // Example: Axios POST to https://api.livconnect.ai/media/upload-aws-2
     // Install axios if not already: npm install axios
-    var url
+   // var url
     try {
       console.log('OpenAI Summary:3');
       const axiosResponse = await api.post(
@@ -112,7 +108,7 @@ Keep the summary comprehensive but concise. Focus on clinically relevant informa
         }
       );
       console.log('Axios POST response:', axiosResponse.data);
-      url = axiosResponse.data.files[0].url;
+     // url = axiosResponse.data.files[0].url;
     } catch (axiosError) {
       console.error('Axios POST error:', axiosError);
     }
@@ -128,12 +124,12 @@ Keep the summary comprehensive but concise. Focus on clinically relevant informa
     })
 
 
-    const pdfData = pdf.output('arraybuffer')
+    // const pdfData = pdf.output('arraybuffer')
 
     pdf.close();
 
 // convert to Buffer
-    const pdfBuffer = Buffer.from(new Uint8Array(pdfData));
+    // const pdfBuffer = Buffer.from(new Uint8Array(pdfData));
 
     // const buffer = Buffer.from(pdf, 'base64');
     try {

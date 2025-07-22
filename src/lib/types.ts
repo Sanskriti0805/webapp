@@ -1,5 +1,1 @@
-export interface BreadcrumbItemType {
-  name: string;
-  href: string;
-  isLast: boolean;
-}
+// Global types are now available without imports

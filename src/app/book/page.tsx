@@ -7,8 +7,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Calendar, Clock, User, Mail, Phone, ArrowLeft, ArrowRight, CheckCircle, Star, MapPin, DollarSign } from 'lucide-react'
-import { Doctor, DaySchedule, Appointment } from '@/lib/db/schema'
+// Global types are now available without imports
 import { Logo } from '@/components/ui/logo'
+
+
 
 // Email and phone validation helpers
 const validateEmail = (email: string) => {
@@ -137,7 +139,7 @@ export default function BookAppointment() {
       
       // Find the specific slot to check if it's still available
       const dayAvailability = availability.find((day: DaySchedule) => day.date === date)
-      const slot = dayAvailability?.slots.find((s: any) => s.time === time)
+      const slot = dayAvailability?.slots.find((s: TimeSlot) => s.time === time)
       
       if (!slot?.isAvailable) {
         setError('This time slot is no longer available. Please select another time.')
@@ -197,7 +199,7 @@ export default function BookAppointment() {
       // Refresh availability one more time before payment
       await fetchDoctorAvailability(selectedDoctor.id)
       const dayAvailability = availability.find((day: DaySchedule) => day.date === selectedDate)
-      const slot = dayAvailability?.slots.find((s: any) => s.time === selectedTime)
+      const slot = dayAvailability?.slots.find((s: TimeSlot) => s.time === selectedTime)
       if (!slot?.isAvailable || isSlotBooked(selectedDate, selectedTime)) {
         setError('This time slot is no longer available. Please select another time.')
         setCurrentStep(2)
@@ -368,7 +370,7 @@ export default function BookAppointment() {
               </CardHeader>
               <CardContent className="p-4">
                 <div className="space-y-2">
-                  {day.slots.map((slot: any) => (
+                  {day.slots.map((slot: TimeSlot) => (
                     <Button
                       key={slot.time}
                       variant={slot.isAvailable && !isSlotBooked(day.date, slot.time) ? "default" : "outline"}

@@ -52,25 +52,7 @@ const cardVariants = {
   },
 };
 
-const messageVariants = {
-  hidden: { opacity: 0, x: -20, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    scale: 1,
-    transition: {
-      duration: 0.3,
-    },
-  },
-  exit: {
-    opacity: 0,
-    x: 20,
-    scale: 0.95,
-    transition: {
-      duration: 0.2,
-    },
-  },
-};
+
 
 const buttonHoverVariants = {
   hover: {
@@ -91,28 +73,14 @@ interface ConsultationPageProps {
   params: Promise<{ id: string }>;
 }
 
-interface Appointment {
-  id: string;
-  patientName: string;
-  time: string;
-  date: string;
-  status: "completed" | "scheduled" | "in-progress";
-  type: "past" | "upcoming";
-  duration?: string;
-  hasRecording?: boolean;
-  hasReport?: boolean;
-}
 
-interface QuestionCategory {
-  id: string;
-  category: string;
-  questions: string[];
-}
+
+
 
 export default function EnhancedConsultationPage({
   params,
 }: ConsultationPageProps) {
-  const { appointment, setAppointment } = useAppointment();
+  const { appointment } = useAppointment();
   const [isValidating, setIsValidating] = useState(true);
   const [summary, setSummary] = useState<string>("");
   const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
@@ -133,14 +101,21 @@ export default function EnhancedConsultationPage({
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
-  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
-  const [muscleEntities, setMuscleEntities] = useState<any[]>([]);
-  const [awsEntities, setAwsEntities] = useState<any[]>([]);
+
+  const [awsEntities, setAwsEntities] = useState<{ Text: string }[]>([]);
   const [muscleTerms, setMuscleTerms] = useState<string[]>([]);
-  const [qdrantResults, setQdrantResults] = useState<any[]>([]);
+  const [qdrantResults, setQdrantResults] = useState<{ muscle_name?: string; score?: number }[]>([]);
   const [muscleInfoModalOpen, setMuscleInfoModalOpen] = useState(false);
   const [selectedMuscleName, setSelectedMuscleName] = useState<string | null>(null);
-  const [selectedMuscleData, setSelectedMuscleData] = useState<any>(null);
+  const [selectedMuscleData, setSelectedMuscleData] = useState<{
+    muscle_name?: string;
+    description?: string;
+    s3_url?: string;
+    imageData?: string;
+    presignedUrl?: string;
+    score?: number;
+    [key: string]: unknown;
+  } | null>(null);
 
   const [recordingState, setRecordingState] = useState<
     "stopped" | "recording" | "paused"
@@ -285,7 +260,6 @@ export default function EnhancedConsultationPage({
     audio.onended = () => {
       setCurrentAudioTime(0);
       setCurrentPlayingMessageId(null);
-      setIsAudioPlaying(false);
       console.log("🎵 Audio playback ended");
     };
 
@@ -514,10 +488,10 @@ export default function EnhancedConsultationPage({
   }, [messages]);
 
   // Highlight text using awsEntities and muscleTerms
-  const highlightText = (text: string, awsEntities: any[] = [], muscleTerms: string[] = []) => {
+  const highlightText = (text: string, awsEntities: { Text: string }[] = [], muscleTerms: string[] = []) => {
     console.log('🔍 highlightText called with:', { text: text.substring(0, 50) + '...', awsEntities: awsEntities.length, muscleTerms });
     
-    const awsTerms = awsEntities.map(e => e.Text.toLowerCase());
+    const awsTerms = awsEntities.map((e: { Text: string }) => e.Text.toLowerCase());
     const allTerms = [...new Set([...awsTerms, ...muscleTerms.map(m => m.toLowerCase())])];
     
     console.log('🔍 All terms to highlight:', allTerms);
@@ -852,7 +826,7 @@ export default function EnhancedConsultationPage({
     const normalize = (str: string) =>
       str.toLowerCase().replace(/muscle(s)?/g, '').trim();
 
-    const muscleData = qdrantResults.find(result => {
+    const muscleData = qdrantResults.find((result: { muscle_name?: string; score?: number }) => {
       const qName = normalize(result.muscle_name || '');
       const mName = normalize(muscleName || '');
       return qName === mName || qName.includes(mName) || mName.includes(qName);
@@ -861,7 +835,15 @@ export default function EnhancedConsultationPage({
     console.log('🟢 Found muscle data:', muscleData);
 
     setSelectedMuscleName(muscleName);
-    setSelectedMuscleData(muscleData);
+    setSelectedMuscleData(muscleData ? muscleData as {
+      muscle_name?: string;
+      description?: string;
+      s3_url?: string;
+      imageData?: string;
+      presignedUrl?: string;
+      score?: number;
+      [key: string]: unknown;
+    } : null);
     setMuscleInfoModalOpen(true);
   };
 
@@ -1433,7 +1415,7 @@ export default function EnhancedConsultationPage({
                       setAutoScrollEnabled(true);
                     }}
                   >
-                    {groupedMessages.map((group: Group, groupIdx: number) => {
+                                          {groupedMessages.map((group: Group) => {
                       const relativeTime = consultationStartTime
                         ? (group.messages[0].timestamp - consultationStartTime) / 1000
                         : 0;
@@ -1538,7 +1520,7 @@ export default function EnhancedConsultationPage({
                                 )}
                               >
                                 {/* All messages from this speaker in this group */}
-                                {group.messages.map((message: Message, idx: number) => {
+                                                                  {group.messages.map((message: Message) => {
                                   return (
                                     <p
                                       key={message.id}

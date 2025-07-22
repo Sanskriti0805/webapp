@@ -1,4 +1,5 @@
-import { qdrantClient, MuscleSearchResult, QdrantSearchResponse } from './qdrant-client';
+import { qdrantClient } from './qdrant-client';
+// Global types are now available without imports
 import { encodeText } from './sentence-encoder';
 
 export async function searchMuscleInQdrant(query: string): Promise<QdrantSearchResponse> {
@@ -36,12 +37,12 @@ export async function searchMuscleInQdrant(query: string): Promise<QdrantSearchR
     console.log('🔍 Searching Qdrant for: @123');
     // Extract the best match
     const point = searchResult[0];
-    const payload = point.payload as any;
+    const payload = point.payload as Record<string, unknown>;
     
     const result: MuscleSearchResult = {
-      muscle_name: payload.muscle_name || query,
-      description: payload.description || 'No description available',
-      s3_url: payload.s3_url || '',
+      muscle_name: (payload.muscle_name as string) || query,
+      description: (payload.description as string) || 'No description available',
+      s3_url: (payload.s3_url as string) || '',
       score: point.score || 0
     };
     

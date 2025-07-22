@@ -30,15 +30,4 @@ export const qdrantClient =
     })
 
 
-export interface MuscleSearchResult {
-  muscle_name: string;
-  description: string;
-  s3_url: string;
-  score: number;
-}
-
-export interface QdrantSearchResponse {
-  success: boolean;
-  results: MuscleSearchResult[];
-  error?: string;
-} 
+// Global types are now available without imports 

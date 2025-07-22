@@ -2,7 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 
 export interface DoctorState {
-  info: any; // Replace 'any' with your Doctor type
+  info: unknown; // Replace 'any' with your Doctor type
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error: string | null;
 }
@@ -16,12 +16,12 @@ const initialState: DoctorState = {
 // Async thunk for updating doctor info
 export const updateDoctorInfo = createAsyncThunk(
   'doctor/updateDoctorInfo',
-  async (doctorData: any, { rejectWithValue }) => {
+  async (doctorData: unknown, { rejectWithValue }) => {
     try {
       const response = await axios.put('/api/doctors/update-profile', doctorData);
       return response.data;
-    } catch (err: any) {
-      return rejectWithValue(err.response?.data || 'Unknown error');
+    } catch (err: unknown) {
+      return rejectWithValue((err as { response?: { data?: unknown } })?.response?.data || 'Unknown error');
     }
   }
 );

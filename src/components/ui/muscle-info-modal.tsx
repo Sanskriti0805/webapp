@@ -21,7 +21,7 @@ interface MuscleInfoModalProps {
     imageData?: string; // Base64 data URL
     presignedUrl?: string; // Presigned S3 URL
     score?: number; // Confidence score
-    [key: string]: any; // Allow arbitrary keys like 'Image URL'
+    [key: string]: unknown; // Allow arbitrary keys like 'Image URL'
   } | null;
 }
 
@@ -76,7 +76,6 @@ export function MuscleInfoModal({ open, onOpenChange, muscleName, muscleData }: 
 
   // Only use the presigned URL for the image
   const imageUrl = presignedUrl;
-  const imageSource = 'Presigned URL';
 
   console.log('🔍 Modal render - imageUrl:', imageUrl?.substring(0, 80), 'isLoading:', isLoadingImage);
   

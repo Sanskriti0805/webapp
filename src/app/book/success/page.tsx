@@ -31,8 +31,8 @@ const calculateEndTime = (startTime: string) => {
 
 export default function BookingSuccess() {
   const searchParams = useSearchParams()
-  const sessionId = searchParams.get('session_id')
-  const guestSessionId = searchParams.get('guest_session_id')
+  const sessionId = searchParams?.get('session_id') || null
+  const guestSessionId = searchParams?.get('guest_session_id') || null
   
   const [appointmentDetails, setAppointmentDetails] = useState<AppointmentDetails | null>(null)
   const [loading, setLoading] = useState(true)

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { qdrantClient } from '@/lib/qdrant-client';
 import { encodeText } from '@/lib/sentence-encoder';
-import { generatePresignedUrl, fetchImageFromS3, checkS3ImageExists } from '@/lib/s3-client';
+import { generatePresignedUrl, checkS3ImageExists } from '@/lib/s3-client';
 
-export async function GET(req: NextRequest, { params }: { params: { muscleName: string } }) {
-  const { muscleName } = params;
+export async function GET(req: NextRequest, { params }: { params: Promise<{ muscleName: string }> }) {
+  const { muscleName } = await params;
   console.log('🔍 Muscle info API called for:', muscleName);
   
   if (!muscleName) {
@@ -48,18 +48,18 @@ export async function GET(req: NextRequest, { params }: { params: { muscleName: 
       });
     }
 
-    const muscle = searchResult[0].payload as any;
+    const muscle = searchResult[0].payload as Record<string, unknown>;
     console.log('🔍 Found muscle data:', muscle);
     
-    const description = muscle.description || `Information about ${muscleName}`;
+    const description = (muscle.description as string) || `Information about ${muscleName}`;
     
     // Process S3 image if available
     let imageUrl = '';
     let presignedUrl = '';
-    let imageData = '';
+    const imageData = '';
     
     if (muscle.s3_url || muscle['Image URL']) {
-      const s3Url = muscle.s3_url || muscle['Image URL'];
+      const s3Url = (muscle.s3_url || muscle['Image URL']) as string;
       console.log('🖼️ Processing S3 image:', s3Url);
       
       // Check if image exists

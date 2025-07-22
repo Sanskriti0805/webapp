@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoService } from '@/lib/db/mongoService'
-import { AppointmentStatus, AppointmentType, PaymentStatus } from '@/lib/db/schema'
 import { appointmentQuerySchema, appointmentBookingSchema, guestAppointmentSchema } from '@/lib/validation/schemas'
-import type { Appointment } from '@/lib/db/schema'
+import { APPOINTMENT_STATUS, APPOINTMENT_TYPE, PAYMENT_STATUS } from '../../../../types'
+// Global types are now available without imports
 
 export async function GET(request: NextRequest) {
   try {
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
       date,
       startTime,
       endTime,
-      type = AppointmentType.CONSULTATION,
+      type = APPOINTMENT_TYPE.CONSULTATION,
       reason,
       symptoms,
       paymentAmount = 0,
@@ -169,8 +169,8 @@ export async function POST(request: NextRequest) {
       type,
       reason,
       symptoms: symptoms ? [symptoms] : [],
-      status: AppointmentStatus.SCHEDULED,
-      paymentStatus: stripeSessionId ? PaymentStatus.PAID : PaymentStatus.PENDING,
+      status: APPOINTMENT_STATUS.SCHEDULED,
+      paymentStatus: stripeSessionId ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.PENDING,
       paymentAmount,
       stripeSessionId,
       stripePaymentIntentId,

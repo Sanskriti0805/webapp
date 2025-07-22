@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { detectMedicalEntities } from '@/lib/comprehend-medical';
-import { MUSCLE_TERMS } from '@/lib/constants';
 import { searchMultipleMuscles } from '@/lib/muscle-search';
 import { fetchImageFromS3, generatePresignedUrl, checkS3ImageExists } from '@/lib/s3-client';
 import { getS3Config } from '@/lib/s3-config';
+
+interface QdrantResult {
+  score: number;
+  muscle_name?: string;
+  'Image URL'?: string;
+  presignedUrl?: string;
+  imageData?: string;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,7 +29,7 @@ export async function POST(request: NextRequest) {
     console.log('🎯 Entity texts for Qdrant search:', entityTexts);
 
     // Search Qdrant directly with AWS entity texts
-    let qdrantResults: any[] = [];
+    let qdrantResults: QdrantResult[] = [];
     if (entityTexts.length > 0) {
       console.log('🗄️ Searching Qdrant database for AWS entities...');
       const searchResult = await searchMultipleMuscles(entityTexts);
@@ -90,10 +97,15 @@ export async function POST(request: NextRequest) {
 
     // Extract muscle terms for highlighting (from good matches)
     const muscleTermsForHighlighting = goodMatches.map(result => {
+      // Skip if muscle_name is undefined
+      if (!result.muscle_name) {
+        return null;
+      }
+      
       // Use the original AWS entity text that led to this match
       const matchingEntity = awsEntities.find(entity => 
-        entity.Text.toLowerCase().includes(result.muscle_name?.toLowerCase()) ||
-        result.muscle_name?.toLowerCase().includes(entity.Text.toLowerCase())
+        entity.Text.toLowerCase().includes(result.muscle_name!.toLowerCase()) ||
+        result.muscle_name!.toLowerCase().includes(entity.Text.toLowerCase())
       );
       return matchingEntity ? matchingEntity.Text : result.muscle_name;
     }).filter(Boolean);

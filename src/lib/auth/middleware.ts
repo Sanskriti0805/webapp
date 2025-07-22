@@ -1,6 +1,6 @@
 import { currentUser } from '@clerk/nextjs/server'
 import { DatabaseService } from '@/lib/db/services/databaseService'
-import { Doctor, Patient } from '@/lib/db/schema'
+// Global types are now available without imports
 
 export interface AuthenticatedUser {
   id: string

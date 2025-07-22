@@ -171,7 +171,7 @@ export async function checkS3ImageExists(s3Url: string): Promise<boolean> {
  * @param s3Url - S3 URL to check
  * @returns Promise<object> - Metadata object or null on error
  */
-export async function getS3ImageMetadata(s3Url: string): Promise<any> {
+export async function getS3ImageMetadata(s3Url: string): Promise<unknown> {
   try {
     const parsedUrl = parseS3Url(s3Url);
     if (!parsedUrl) return null;
