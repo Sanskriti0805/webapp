@@ -47,7 +47,7 @@ export function NavMain({
     for (const item of items) {
       // Check if we're on a sub-page of this section
       if (
-        pathname.startsWith(item.url + "/") &&
+        pathname?.startsWith(item.url + "/") &&
         item.url.length > longestMatch.length
       ) {
         currentActiveSection = item.title;

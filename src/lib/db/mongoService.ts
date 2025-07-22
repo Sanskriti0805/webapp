@@ -2,15 +2,14 @@ import dbConnect from './mongodb'
 import Doctor from './models/Doctor'
 import Patient from './models/Patient'
 import Appointment from './models/Appointment'
-import { Doctor as DoctorType, Patient as PatientType, Appointment as AppointmentType } from './schema'
 
 // Type definitions for function parameters
-type CreateDoctorData = Omit<DoctorType, 'id' | 'createdAt' | 'updatedAt'>
-type UpdateDoctorData = Partial<Omit<DoctorType, 'id' | 'createdAt' | 'updatedAt'>>
-type CreatePatientData = Omit<PatientType, 'id' | 'createdAt' | 'updatedAt'>
-type UpdatePatientData = Partial<Omit<PatientType, 'id' | 'createdAt' | 'updatedAt'>>
-type CreateAppointmentData = Omit<AppointmentType, 'id' | 'createdAt' | 'updatedAt'>
-type UpdateAppointmentData = Partial<Omit<AppointmentType, 'id' | 'createdAt' | 'updatedAt'>>
+type CreateDoctorData = Omit<Doctor, 'id' | 'createdAt' | 'updatedAt'>
+type UpdateDoctorData = Partial<Omit<Doctor, 'id' | 'createdAt' | 'updatedAt'>>
+type CreatePatientData = Omit<Patient, 'id' | 'createdAt' | 'updatedAt'>
+type UpdatePatientData = Partial<Omit<Patient, 'id' | 'createdAt' | 'updatedAt'>>
+type CreateAppointmentData = Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>
+type UpdateAppointmentData = Partial<Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>>
 
 export class MongoService {
   // Doctor operations

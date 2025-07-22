@@ -1,5 +1,3 @@
-import { Doctor, Patient, Appointment } from './schema'
-
 // Mock Doctors Database
 export const mockDoctors: Doctor[] = [
   {

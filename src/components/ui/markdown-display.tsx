@@ -20,7 +20,11 @@ interface ComponentProps {
   index?: number;
 }
 
-export function MarkdownDisplay({ content, className, onMuscleClick }: MarkdownDisplayProps) {
+export function MarkdownDisplay({
+  content,
+  className,
+  onMuscleClick,
+}: MarkdownDisplayProps) {
   return (
     <div className={cn("prose prose-sm max-w-none", className)}>
       <ReactMarkdown
@@ -59,7 +63,11 @@ export function MarkdownDisplay({ content, className, onMuscleClick }: MarkdownD
           // Custom styling for strong/bold text (medical terms)
           strong: ({ children }: ComponentProps) => {
             // If onMuscleClick is provided, render as button for interactivity
-            if (onMuscleClick && typeof children?.[0] === 'string') {
+            if (
+              onMuscleClick &&
+              Array.isArray(children) &&
+              typeof children[0] === "string"
+            ) {
               const muscleName = children[0];
               return (
                 <button
@@ -73,9 +81,9 @@ export function MarkdownDisplay({ content, className, onMuscleClick }: MarkdownD
             }
             // Fallback to normal strong
             return (
-            <strong className="font-semibold text-gray-900 bg-blue-50 px-1 py-0.5 rounded">
-              {children}
-            </strong>
+              <strong className="font-semibold text-gray-900 bg-blue-50 px-1 py-0.5 rounded">
+                {children}
+              </strong>
             );
           },
           // Custom styling for emphasis/italic

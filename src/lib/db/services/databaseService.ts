@@ -2,11 +2,10 @@ import dbConnect from '../mongodb'
 import Doctor from '../models/Doctor'
 import Patient from '../models/Patient'
 import Appointment from '../models/Appointment'
-import { Doctor as DoctorType, Patient as PatientType, Appointment as AppointmentType } from '../schema'
 
 export class DatabaseService {
   // Doctor operations
-  static async getDoctors(): Promise<DoctorType[]> {
+  static async getDoctors(): Promise<Doctor[]> {
     await dbConnect()
     const doctors = await Doctor.find({ isActive: true }).lean()
     return doctors.map(doc => ({
@@ -14,10 +13,10 @@ export class DatabaseService {
       id: doc._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    })) as unknown as DoctorType[]
+    })) as unknown as Doctor[]
   }
 
-  static async getDoctorById(id: string): Promise<DoctorType | null> {
+  static async getDoctorById(id: string): Promise<Doctor | null> {
     await dbConnect()
     const doctor = await Doctor.findOne({ _id: id, isActive: true }).lean()
     if (!doctor) return null
@@ -27,10 +26,10 @@ export class DatabaseService {
       id: doctor._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as DoctorType
+    } as unknown as Doctor
   }
 
-  static async getDoctorByClerkId(clerkUserId: string): Promise<DoctorType | null> {
+  static async getDoctorByClerkId(clerkUserId: string): Promise<Doctor | null> {
     await dbConnect()
     const doctor = await Doctor.findOne({ clerkUserId, isActive: true }).lean()
     if (!doctor) return null
@@ -40,10 +39,10 @@ export class DatabaseService {
       id: doctor._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as DoctorType
+    } as unknown as Doctor
   }
 
-  static async getDoctorsBySpecialty(specialty: string): Promise<DoctorType[]> {
+  static async getDoctorsBySpecialty(specialty: string): Promise<Doctor[]> {
     await dbConnect()
     const doctors = await Doctor.find({
       isActive: true,
@@ -55,10 +54,10 @@ export class DatabaseService {
       id: doc._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    })) as unknown as DoctorType[]
+    })) as unknown as Doctor[]
   }
 
-  static async createDoctor(doctorData: Omit<DoctorType, 'id' | 'createdAt' | 'updatedAt'>): Promise<DoctorType> {
+  static async createDoctor(doctorData: Omit<Doctor, 'id' | 'createdAt' | 'updatedAt'>): Promise<Doctor> {
     await dbConnect()
     const doctor = new Doctor(doctorData)
     const savedDoctor = await doctor.save()
@@ -68,10 +67,10 @@ export class DatabaseService {
       id: (savedDoctor._id as { toString(): string })?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as DoctorType
+    } as unknown as Doctor
   }
 
-  static async updateDoctor(id: string, updates: Partial<DoctorType>): Promise<DoctorType | null> {
+  static async updateDoctor(id: string, updates: Partial<Doctor>): Promise<Doctor | null> {
     await dbConnect()
     const doctor = await Doctor.findByIdAndUpdate(
       id,
@@ -86,7 +85,7 @@ export class DatabaseService {
       id: doctor._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as DoctorType
+    } as unknown as Doctor
   }
 
   static async deleteDoctor(id: string): Promise<boolean> {
@@ -96,7 +95,7 @@ export class DatabaseService {
   }
 
   // Patient operations
-  static async getPatientByClerkId(clerkUserId: string): Promise<PatientType | null> {
+  static async getPatientByClerkId(clerkUserId: string): Promise<Patient | null> {
     await dbConnect()
     const patient = await Patient.findOne({ clerkUserId, isActive: true }).lean()
     if (!patient) return null
@@ -106,10 +105,10 @@ export class DatabaseService {
       id: patient._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as PatientType
+    } as unknown as Patient
   }
 
-  static async getPatientById(id: string): Promise<PatientType | null> {
+  static async getPatientById(id: string): Promise<Patient | null> {
     await dbConnect()
     const patient = await Patient.findOne({ _id: id, isActive: true }).lean()
     if (!patient) return null
@@ -119,10 +118,10 @@ export class DatabaseService {
       id: patient._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as PatientType
+    } as unknown as Patient
   }
 
-  static async createPatient(patientData: Omit<PatientType, 'id' | 'createdAt' | 'updatedAt'>): Promise<PatientType> {
+  static async createPatient(patientData: Omit<Patient, 'id' | 'createdAt' | 'updatedAt'>): Promise<Patient> {
     await dbConnect()
     const patient = new Patient(patientData)
     const savedPatient = await patient.save()
@@ -132,10 +131,10 @@ export class DatabaseService {
       id: (savedPatient._id as { toString(): string })?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as PatientType
+    } as unknown as Patient
   }
 
-  static async updatePatient(id: string, updates: Partial<PatientType>): Promise<PatientType | null> {
+  static async updatePatient(id: string, updates: Partial<Patient>): Promise<Patient | null> {
     await dbConnect()
     const patient = await Patient.findByIdAndUpdate(
       id,
@@ -150,11 +149,11 @@ export class DatabaseService {
       id: patient._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as PatientType
+    } as unknown as Patient
   }
 
   // Appointment operations
-  static async getAppointmentsByPatient(patientId: string): Promise<AppointmentType[]> {
+  static async getAppointmentsByPatient(patientId: string): Promise<Appointment[]> {
     await dbConnect()
     const appointments = await Appointment.find({ patientId }).lean()
     
@@ -163,10 +162,10 @@ export class DatabaseService {
       id: apt._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    })) as unknown as AppointmentType[]
+    })) as unknown as Appointment[]
   }
 
-  static async getAppointmentsByDoctor(doctorId: string): Promise<AppointmentType[]> {
+  static async getAppointmentsByDoctor(doctorId: string): Promise<Appointment[]> {
     await dbConnect()
     const appointments = await Appointment.find({ doctorId }).lean()
     
@@ -175,10 +174,10 @@ export class DatabaseService {
       id: apt._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    })) as unknown as AppointmentType[]
+    })) as unknown as Appointment[]
   }
 
-  static async getAppointmentsByDate(date: Date): Promise<AppointmentType[]> {
+  static async getAppointmentsByDate(date: Date): Promise<Appointment[]> {
     await dbConnect()
     const startOfDay = new Date(date)
     startOfDay.setHours(0, 0, 0, 0)
@@ -195,10 +194,10 @@ export class DatabaseService {
       id: apt._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    })) as unknown as AppointmentType[]
+    })) as unknown as Appointment[]
   }
 
-  static async createAppointment(appointmentData: Omit<AppointmentType, 'id' | 'createdAt' | 'updatedAt'>): Promise<AppointmentType> {
+  static async createAppointment(appointmentData: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>): Promise<Appointment> {
     await dbConnect()
     const appointment = new Appointment(appointmentData)
     const savedAppointment = await appointment.save()
@@ -208,10 +207,10 @@ export class DatabaseService {
       id: (savedAppointment._id as { toString(): string })?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as AppointmentType
+    } as unknown as Appointment
   }
 
-  static async updateAppointment(id: string, updates: Partial<AppointmentType>): Promise<AppointmentType | null> {
+  static async updateAppointment(id: string, updates: Partial<Appointment>): Promise<Appointment | null> {
     await dbConnect()
     const appointment = await Appointment.findByIdAndUpdate(
       id,
@@ -226,7 +225,7 @@ export class DatabaseService {
       id: appointment._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as AppointmentType
+    } as unknown as Appointment
   }
 
   static async deleteAppointment(id: string): Promise<boolean> {

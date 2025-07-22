@@ -1,88 +1,111 @@
-"use client"
+"use client";
 
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { useSearchParams } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { CheckCircle, Calendar, Clock, User, Mail, Phone, ArrowLeft, Download } from 'lucide-react'
-import Link from 'next/link'
-import { Logo } from '@/components/ui/logo'
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  CheckCircle,
+  Calendar,
+  Clock,
+  User,
+  Mail,
+  Phone,
+  ArrowLeft,
+  Download,
+} from "lucide-react";
+import Link from "next/link";
+import { Logo } from "@/components/ui/logo";
 
 interface AppointmentDetails {
-  id: string
-  doctorId: string
-  doctorName: string
-  date: string
-  time: string
-  amount: number
-  sessionId?: string
-  guestName?: string
-  guestEmail?: string
-  guestPhone?: string
+  id: string;
+  doctorId: string;
+  doctorName: string;
+  date: string;
+  time: string;
+  amount: number;
+  sessionId?: string;
+  guestName?: string;
+  guestEmail?: string;
+  guestPhone?: string;
 }
 
 const calculateEndTime = (startTime: string) => {
-  const [hours, minutes] = startTime.split(':').map(Number)
-  const endMinutes = minutes + 30
-  const endHours = hours + Math.floor(endMinutes / 60)
-  const finalMinutes = endMinutes % 60
-  return `${endHours.toString().padStart(2, '0')}:${finalMinutes.toString().padStart(2, '0')}`
-}
+  const [hours, minutes] = startTime.split(":").map(Number);
+  const endMinutes = minutes + 30;
+  const endHours = hours + Math.floor(endMinutes / 60);
+  const finalMinutes = endMinutes % 60;
+  return `${endHours.toString().padStart(2, "0")}:${finalMinutes
+    .toString()
+    .padStart(2, "0")}`;
+};
 
-export default function BookingSuccess() {
-  const searchParams = useSearchParams()
-  const sessionId = searchParams?.get('session_id') || null
-  const guestSessionId = searchParams?.get('guest_session_id') || null
-  
-  const [appointmentDetails, setAppointmentDetails] = useState<AppointmentDetails | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [processing, setProcessing] = useState(false)
-  const hasRunForSession = useRef<string | null>(null)
+function BookingSuccessContent() {
+  const searchParams = useSearchParams();
+  const sessionId = searchParams?.get("session_id") || null;
+  const guestSessionId = searchParams?.get("guest_session_id") || null;
+
+  const [appointmentDetails, setAppointmentDetails] =
+    useState<AppointmentDetails | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const hasRunForSession = useRef<string | null>(null);
 
   const verifyPaymentAndCreateAppointment = useCallback(async () => {
-    if (processing || !sessionId || hasRunForSession.current === sessionId) return
-    
+    if (processing || !sessionId || hasRunForSession.current === sessionId)
+      return;
+
     try {
-      setProcessing(true)
-      hasRunForSession.current = sessionId
-      
+      setProcessing(true);
+      hasRunForSession.current = sessionId;
+
       // First, verify the payment with Stripe
-      const verifyResponse = await fetch(`/api/create-checkout-session?session_id=${sessionId}`)
-      
+      const verifyResponse = await fetch(
+        `/api/create-checkout-session?session_id=${sessionId}`
+      );
+
       if (!verifyResponse.ok) {
-        throw new Error('Failed to verify payment')
+        throw new Error("Failed to verify payment");
       }
 
-      const verifyData = await verifyResponse.json()
-      
+      const verifyData = await verifyResponse.json();
+
       if (!verifyData.success) {
-        throw new Error('Payment verification failed')
+        throw new Error("Payment verification failed");
       }
 
-      const { appointmentDetails: details } = verifyData
+      const { appointmentDetails: details } = verifyData;
 
       // Get guest info from server-side session if available
-      let guestInfo = null
+      let guestInfo = null;
       if (guestSessionId) {
         try {
-          const sessionResponse = await fetch(`/api/guest-session?sessionId=${guestSessionId}`)
+          const sessionResponse = await fetch(
+            `/api/guest-session?sessionId=${guestSessionId}`
+          );
           if (sessionResponse.ok) {
-            const sessionData = await sessionResponse.json()
+            const sessionData = await sessionResponse.json();
             if (sessionData.success) {
-              guestInfo = sessionData.data
+              guestInfo = sessionData.data;
             }
           }
         } catch (error) {
-          console.warn('Failed to fetch guest session:', error)
+          console.warn("Failed to fetch guest session:", error);
         }
       }
 
       // Create the appointment in our database
-      const appointmentResponse = await fetch('/api/appointments', {
-        method: 'POST',
+      const appointmentResponse = await fetch("/api/appointments", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           patientId: undefined, // Guest appointment
@@ -90,30 +113,32 @@ export default function BookingSuccess() {
           date: details.date,
           startTime: details.time,
           endTime: calculateEndTime(details.time),
-          reason: details.reason || 'General consultation',
+          reason: details.reason || "General consultation",
           paymentAmount: details.amount,
           stripeSessionId: sessionId,
           guestName: details.guestInfo?.name || guestInfo?.guestName,
           guestEmail: details.guestInfo?.email || guestInfo?.guestEmail,
           guestPhone: details.guestInfo?.phone || guestInfo?.guestPhone,
         }),
-      })
+      });
 
       if (!appointmentResponse.ok) {
-        const errorData = await appointmentResponse.json()
-        throw new Error(errorData.error || 'Failed to create appointment')
+        const errorData = await appointmentResponse.json();
+        throw new Error(errorData.error || "Failed to create appointment");
       }
 
-      const appointmentData = await appointmentResponse.json()
-      
+      const appointmentData = await appointmentResponse.json();
+
       // Get doctor details
-      const doctorResponse = await fetch(`/api/doctors/${details.doctorId}`)
-      const doctorData = await doctorResponse.json()
+      const doctorResponse = await fetch(`/api/doctors/${details.doctorId}`);
+      const doctorData = await doctorResponse.json();
 
       setAppointmentDetails({
         id: appointmentData.data.id,
         doctorId: details.doctorId,
-        doctorName: doctorData.success ? doctorData.data.name : 'Unknown Doctor',
+        doctorName: doctorData.success
+          ? doctorData.data.name
+          : "Unknown Doctor",
         date: details.date,
         time: details.time,
         amount: details.amount,
@@ -121,36 +146,35 @@ export default function BookingSuccess() {
         guestName: appointmentData.data.guestName,
         guestEmail: appointmentData.data.guestEmail,
         guestPhone: appointmentData.data.guestPhone,
-      })
+      });
 
       // Clean up guest session after successful appointment creation
       if (guestSessionId) {
         try {
           await fetch(`/api/guest-session?sessionId=${guestSessionId}`, {
-            method: 'DELETE'
-          })
+            method: "DELETE",
+          });
         } catch (error) {
-          console.warn('Failed to delete guest session:', error)
+          console.warn("Failed to delete guest session:", error);
         }
       }
-
     } catch (error) {
-      console.error('Error processing appointment:', error)
-      setError(error instanceof Error ? error.message : 'An error occurred')
+      console.error("Error processing appointment:", error);
+      setError(error instanceof Error ? error.message : "An error occurred");
     } finally {
-      setLoading(false)
-      setProcessing(false)
+      setLoading(false);
+      setProcessing(false);
     }
-  }, [sessionId, guestSessionId, processing])
+  }, [sessionId, guestSessionId, processing]);
 
   useEffect(() => {
     if (sessionId) {
-      verifyPaymentAndCreateAppointment()
+      verifyPaymentAndCreateAppointment();
     } else {
-      setLoading(false)
-      setError('No session ID provided')
+      setLoading(false);
+      setError("No session ID provided");
     }
-  }, [sessionId, verifyPaymentAndCreateAppointment])
+  }, [sessionId, verifyPaymentAndCreateAppointment]);
 
   if (loading) {
     return (
@@ -158,11 +182,15 @@ export default function BookingSuccess() {
         <div className="text-center">
           <Logo size="lg" className="mx-auto mb-6" />
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Processing Your Appointment</h2>
-          <p className="text-gray-600">Please wait while we confirm your booking...</p>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">
+            Processing Your Appointment
+          </h2>
+          <p className="text-gray-600">
+            Please wait while we confirm your booking...
+          </p>
         </div>
       </div>
-    )
+    );
   }
 
   if (error) {
@@ -172,21 +200,31 @@ export default function BookingSuccess() {
           <Logo size="lg" className="mx-auto mb-6" />
           <div className="bg-red-50 border border-red-200 rounded-lg p-6">
             <div className="text-red-600 mb-4">
-              <svg className="h-12 w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+              <svg
+                className="h-12 w-12 mx-auto"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
+                />
               </svg>
             </div>
-            <h2 className="text-xl font-semibold text-red-900 mb-2">Booking Error</h2>
+            <h2 className="text-xl font-semibold text-red-900 mb-2">
+              Booking Error
+            </h2>
             <p className="text-red-700 mb-4">{error}</p>
             <Link href="/book">
-              <Button className="bg-red-600 hover:bg-red-700">
-                Try Again
-              </Button>
+              <Button className="bg-red-600 hover:bg-red-700">Try Again</Button>
             </Link>
           </div>
         </div>
       </div>
-    )
+    );
   }
 
   if (!appointmentDetails) {
@@ -194,14 +232,18 @@ export default function BookingSuccess() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <Logo size="lg" className="mx-auto mb-6" />
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">No Appointment Found</h2>
-          <p className="text-gray-600 mb-4">Unable to retrieve appointment details.</p>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">
+            No Appointment Found
+          </h2>
+          <p className="text-gray-600 mb-4">
+            Unable to retrieve appointment details.
+          </p>
           <Link href="/book">
             <Button>Book New Appointment</Button>
           </Link>
         </div>
       </div>
-    )
+    );
   }
 
   return (
@@ -210,8 +252,12 @@ export default function BookingSuccess() {
         {/* Header with Logo */}
         <div className="text-center mb-8">
           <Logo size="lg" className="mx-auto mb-4" />
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Appointment Confirmed!</h1>
-          <p className="text-gray-600">Your appointment has been successfully booked and confirmed.</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Appointment Confirmed!
+          </h1>
+          <p className="text-gray-600">
+            Your appointment has been successfully booked and confirmed.
+          </p>
         </div>
 
         {/* Success Indicator */}
@@ -234,33 +280,41 @@ export default function BookingSuccess() {
               <div className="flex items-center gap-3">
                 <User className="h-5 w-5 text-blue-600" />
                 <div>
-                  <p className="font-semibold">{appointmentDetails.doctorName}</p>
+                  <p className="font-semibold">
+                    {appointmentDetails.doctorName}
+                  </p>
                   <p className="text-sm text-gray-600">Healthcare Provider</p>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-3">
                 <Calendar className="h-5 w-5 text-green-600" />
                 <div>
                   <p className="font-semibold">
-                    {new Date(appointmentDetails.date).toLocaleDateString('en-US', { 
-                      weekday: 'long', 
-                      year: 'numeric', 
-                      month: 'long', 
-                      day: 'numeric' 
-                    })}
+                    {new Date(appointmentDetails.date).toLocaleDateString(
+                      "en-US",
+                      {
+                        weekday: "long",
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      }
+                    )}
                   </p>
                   <p className="text-sm text-gray-600">Appointment Date</p>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-3">
                 <Clock className="h-5 w-5 text-purple-600" />
                 <div>
                   <p className="font-semibold">
-                    {appointmentDetails.time} - {calculateEndTime(appointmentDetails.time)}
+                    {appointmentDetails.time} -{" "}
+                    {calculateEndTime(appointmentDetails.time)}
                   </p>
-                  <p className="text-sm text-gray-600">Appointment Time (30 minutes)</p>
+                  <p className="text-sm text-gray-600">
+                    Appointment Time (30 minutes)
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -278,23 +332,29 @@ export default function BookingSuccess() {
               <div className="flex items-center gap-3">
                 <User className="h-5 w-5 text-blue-600" />
                 <div>
-                  <p className="font-semibold">{appointmentDetails.guestName}</p>
+                  <p className="font-semibold">
+                    {appointmentDetails.guestName}
+                  </p>
                   <p className="text-sm text-gray-600">Patient Name</p>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-3">
                 <Mail className="h-5 w-5 text-green-600" />
                 <div>
-                  <p className="font-semibold">{appointmentDetails.guestEmail}</p>
+                  <p className="font-semibold">
+                    {appointmentDetails.guestEmail}
+                  </p>
                   <p className="text-sm text-gray-600">Email Address</p>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-3">
                 <Phone className="h-5 w-5 text-purple-600" />
                 <div>
-                  <p className="font-semibold">{appointmentDetails.guestPhone}</p>
+                  <p className="font-semibold">
+                    {appointmentDetails.guestPhone}
+                  </p>
                   <p className="text-sm text-gray-600">Phone Number</p>
                 </div>
               </div>
@@ -306,22 +366,27 @@ export default function BookingSuccess() {
         <Card className="mt-8">
           <CardHeader>
             <CardTitle>Payment Summary</CardTitle>
-            <CardDescription>Your payment has been processed successfully</CardDescription>
+            <CardDescription>
+              Your payment has been processed successfully
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex justify-between items-center text-lg font-semibold">
               <span>Total Amount Paid</span>
-              <span className="text-green-600">${appointmentDetails.amount}</span>
+              <span className="text-green-600">
+                ${appointmentDetails.amount}
+              </span>
             </div>
             <p className="text-sm text-gray-600 mt-2">
-              Payment processed via Stripe • Transaction ID: {appointmentDetails.sessionId}
+              Payment processed via Stripe • Transaction ID:{" "}
+              {appointmentDetails.sessionId}
             </p>
           </CardContent>
         </Card>
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row gap-4 mt-8 justify-center">
-          <Button 
+          <Button
             className="bg-blue-600 hover:bg-blue-700"
             onClick={() => {
               // Generate and download appointment confirmation
@@ -331,24 +396,27 @@ export default function BookingSuccess() {
                 date: appointmentDetails.date,
                 time: appointmentDetails.time,
                 patientName: appointmentDetails.guestName,
-                amount: appointmentDetails.amount
-              }
-              
-              const blob = new Blob([JSON.stringify(confirmationData, null, 2)], { type: 'application/json' })
-              const url = URL.createObjectURL(blob)
-              const a = document.createElement('a')
-              a.href = url
-              a.download = `appointment-${appointmentDetails.id}.json`
-              document.body.appendChild(a)
-              a.click()
-              document.body.removeChild(a)
-              URL.revokeObjectURL(url)
+                amount: appointmentDetails.amount,
+              };
+
+              const blob = new Blob(
+                [JSON.stringify(confirmationData, null, 2)],
+                { type: "application/json" }
+              );
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `appointment-${appointmentDetails.id}.json`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
             }}
           >
             <Download className="h-4 w-4 mr-2" />
             Download Confirmation
           </Button>
-          
+
           <Link href="/book">
             <Button variant="outline">
               <ArrowLeft className="h-4 w-4 mr-2" />
@@ -359,16 +427,51 @@ export default function BookingSuccess() {
 
         {/* Important Notes */}
         <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
-          <h3 className="font-semibold text-blue-900 mb-2">Important Information</h3>
+          <h3 className="font-semibold text-blue-900 mb-2">
+            Important Information
+          </h3>
           <ul className="text-blue-800 text-sm space-y-1">
-            <li>• Please arrive 10 minutes before your scheduled appointment time</li>
-            <li>• Bring a valid photo ID and your insurance card (if applicable)</li>
-            <li>• You will receive a reminder email 24 hours before your appointment</li>
-            <li>• To reschedule or cancel, please contact us at least 24 hours in advance</li>
+            <li>
+              • Please arrive 10 minutes before your scheduled appointment time
+            </li>
+            <li>
+              • Bring a valid photo ID and your insurance card (if applicable)
+            </li>
+            <li>
+              • You will receive a reminder email 24 hours before your
+              appointment
+            </li>
+            <li>
+              • To reschedule or cancel, please contact us at least 24 hours in
+              advance
+            </li>
             <li>• If you need to cancel, please call us at (555) 123-4567</li>
           </ul>
         </div>
       </div>
     </div>
-  )
-} 
+  );
+}
+
+function LoadingFallback() {
+  return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="text-center">
+        <Logo size="lg" className="mx-auto mb-6" />
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+        <h2 className="text-xl font-semibold text-gray-900 mb-2">Loading...</h2>
+        <p className="text-gray-600">
+          Please wait while we load your appointment details...
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default function BookingSuccess() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <BookingSuccessContent />
+    </Suspense>
+  );
+}
