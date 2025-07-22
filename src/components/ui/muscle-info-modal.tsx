@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogClose,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 interface MuscleInfoModalProps {
   open: boolean;
@@ -25,14 +26,24 @@ interface MuscleInfoModalProps {
   } | null;
 }
 
-export function MuscleInfoModal({ open, onOpenChange, muscleName, muscleData }: MuscleInfoModalProps) {
+export function MuscleInfoModal({
+  open,
+  onOpenChange,
+  muscleName,
+  muscleData,
+}: MuscleInfoModalProps) {
   const [presignedUrl, setPresignedUrl] = useState<string | null>(null);
   const [isLoadingImage, setIsLoadingImage] = useState(false);
 
   useEffect(() => {
     // Reset state when modal opens with new muscle data
-    console.log('🔍 Modal useEffect triggered - muscleName:', muscleName, 'muscleData:', !!muscleData);
-    
+    console.log(
+      "🔍 Modal useEffect triggered - muscleName:",
+      muscleName,
+      "muscleData:",
+      !!muscleData
+    );
+
     // Always reset presigned URL first to clear any previous image
     setPresignedUrl(null);
     setIsLoadingImage(false);
@@ -46,7 +57,7 @@ export function MuscleInfoModal({ open, onOpenChange, muscleName, muscleData }: 
       setIsLoadingImage(true);
       const fetchPresigned = async () => {
         try {
-          console.log('🔍 Fetching presigned URL for:', muscleData.s3_url);
+          console.log("🔍 Fetching presigned URL for:", muscleData.s3_url);
           const res = await fetch("/api/get-presigned-url", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -54,10 +65,10 @@ export function MuscleInfoModal({ open, onOpenChange, muscleName, muscleData }: 
           });
           const data = await res.json();
           if (data.presignedUrl) {
-            console.log('✅ Presigned URL fetched successfully');
+            console.log("✅ Presigned URL fetched successfully");
             setPresignedUrl(data.presignedUrl);
           } else {
-            console.log('❌ No presigned URL returned');
+            console.log("❌ No presigned URL returned");
           }
         } catch (err) {
           console.error("❌ Failed to fetch presigned URL", err);
@@ -67,18 +78,23 @@ export function MuscleInfoModal({ open, onOpenChange, muscleName, muscleData }: 
       };
       fetchPresigned();
     } else if (muscleData?.presignedUrl) {
-      console.log('✅ Using existing presigned URL');
+      console.log("✅ Using existing presigned URL");
       setPresignedUrl(muscleData.presignedUrl);
     } else {
-      console.log('ℹ️ No image URL available for this muscle');
+      console.log("ℹ️ No image URL available for this muscle");
     }
   }, [muscleData, muscleName, open]); // Added muscleName and open to dependencies
 
   // Only use the presigned URL for the image
   const imageUrl = presignedUrl;
 
-  console.log('🔍 Modal render - imageUrl:', imageUrl?.substring(0, 80), 'isLoading:', isLoadingImage);
-  
+  console.log(
+    "🔍 Modal render - imageUrl:",
+    imageUrl?.substring(0, 80),
+    "isLoading:",
+    isLoadingImage
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl w-full">
@@ -104,11 +120,14 @@ export function MuscleInfoModal({ open, onOpenChange, muscleName, muscleData }: 
                 alt={muscleName || "Muscle"}
                 className="w-full h-auto max-h-[400px] object-contain rounded shadow border mx-auto"
                 onError={(e) => {
-                  console.log('❌ Image failed to load:', imageUrl?.substring(0, 50));
-                  e.currentTarget.style.display = 'none';
+                  console.log(
+                    "❌ Image failed to load:",
+                    imageUrl?.substring(0, 50)
+                  );
+                  e.currentTarget.style.display = "none";
                 }}
                 onLoad={() => {
-                  console.log('✅ Image loaded successfully');
+                  console.log("✅ Image loaded successfully");
                 }}
               />
             ) : (
@@ -126,11 +145,9 @@ export function MuscleInfoModal({ open, onOpenChange, muscleName, muscleData }: 
           </div>
         )}
         <DialogClose asChild>
-          <button className="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition w-full">
-            Close
-          </button>
+          <Button className="mt-4 w-full">Close</Button>
         </DialogClose>
       </DialogContent>
     </Dialog>
   );
-} 
+}

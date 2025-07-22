@@ -534,7 +534,8 @@ export default function EnhancedConsultationPage({
               key={i}
               className="bg-yellow-200 font-bold cursor-pointer underline decoration-dotted hover:bg-yellow-300 transition-colors"
               title="Click for muscle info"
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
                 console.log("🖱️ Clicked on muscle term:", part);
                 handleMuscleClick(part);
               }}
@@ -939,150 +940,36 @@ export default function EnhancedConsultationPage({
       exit="out"
       transition={pageTransition}
     >
-      {/* Header */}
-      <motion.div
-        className="flex items-center justify-between"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.3 }}
-      >
-        {/* Desktop Layout - Single Row */}
-        <div className="flex items-center space-x-4">
-          <Link href="/dashboard/appointments">
-            <motion.div
-              variants={buttonHoverVariants}
-              whileHover="hover"
-              whileTap="tap"
-            >
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </motion.div>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold">
-              Consultation with {appointment.patientName}
-            </h1>
-            <p className="text-gray-600">
-              {appointment.date} at {appointment.time}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center space-x-6">
-          {/* Live Session Statistics */}
+      {/* Mobile-Responsive Header */}
+      <div className="space-y-4">
+        {/* Desktop Header Layout */}
+        <div className="hidden lg:flex lg:items-center lg:justify-between">
           <div className="flex items-center space-x-4">
-            {/* Connection Status */}
-            <div className="flex items-center space-x-2">
-              <div
-                className={cn(
-                  "w-2 h-2 rounded-full flex-shrink-0",
-                  connectionStatus === "connected"
-                    ? "bg-green-500"
-                    : connectionStatus === "connecting"
-                    ? "bg-yellow-500"
-                    : connectionStatus === "error"
-                    ? "bg-red-500"
-                    : "bg-gray-400"
-                )}
-              />
-              <span className="text-sm font-medium">
-                {connectionStatus.charAt(0).toUpperCase() +
-                  connectionStatus.slice(1)}
-              </span>
-              {speechDetected && (
-                <span className="text-blue-600 flex items-center text-xs">
-                  <Volume2 className="h-3 w-3 mr-1" />
-                  Speech
-                </span>
-              )}
-            </div>
-
-            {/* Quick Stats */}
-            <div className="flex items-center space-x-3 text-sm">
-              <div className="flex items-center space-x-1">
-                <MessageSquare className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                <span className="font-medium">{messages.length}</span>
-              </div>
-              <div className="flex items-center space-x-1">
-                <User className="h-4 w-4 text-green-600 flex-shrink-0" />
-                <span className="font-medium">
-                  {[...new Set(messages.map((m) => m.speaker))].length}
-                </span>
-              </div>
-              {messages.length > 0 && (
-                <div className="text-xs text-gray-500 flex items-center">
-                  {Math.round(
-                    (messages.reduce(
-                      (acc, msg) => acc + (msg.confidence || 0),
-                      0
-                    ) /
-                      messages.length) *
-                      100
-                  )}
-                  % conf
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Status Badges */}
-          <div className="flex items-center space-x-2">
-            <Badge
-              variant={
-                appointment.status === "completed" ? "default" : "secondary"
-              }
-              className="flex items-center"
-            >
-              {appointment.status}
-            </Badge>
-            {connectionStatus === "connected" && (
-              <Badge
-                variant="default"
-                className="bg-green-500 flex items-center"
+            <Link href="/dashboard/appointments">
+              <motion.div
+                variants={buttonHoverVariants}
+                whileHover="hover"
+                whileTap="tap"
               >
-                <div className="flex items-center space-x-1">
-                  <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                  <span>Live</span>
-                </div>
-              </Badge>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile Layout - Two Rows */}
-        <div className="xl:hidden space-y-3">
-          {/* Top Row - Navigation and Title */}
-          <div className="flex items-start justify-between">
-            <div className="flex items-start space-x-3 flex-1 min-w-0">
-              <Link href="/dashboard/appointments">
-                <motion.div
-                  variants={buttonHoverVariants}
-                  whileHover="hover"
-                  whileTap="tap"
-                >
-                  <Button variant="ghost" size="sm" className="shrink-0">
-                    <ArrowLeft className="h-4 w-4 mr-1" />
-                    <span className="hidden sm:inline">Back</span>
-                  </Button>
-                </motion.div>
-              </Link>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-xl font-bold leading-tight">
-                  Consultation with {appointment.patientName}
-                </h1>
-                <p className="text-gray-600 text-sm mt-1">
-                  {appointment.date} at {appointment.time}
-                </p>
-              </div>
+                <Button variant="ghost" size="sm">
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back
+                </Button>
+              </motion.div>
+            </Link>
+            <div>
+              <h1 className="text-3xl font-bold">
+                Consultation with {appointment.patientName}
+              </h1>
+              <p className="text-gray-600">
+                {appointment.date} at {appointment.time}
+              </p>
             </div>
           </div>
 
-          {/* Bottom Row - Stats and Mobile Badges */}
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center space-x-6">
             {/* Live Session Statistics */}
-            <div className="flex items-center space-x-3 flex-1 min-w-0">
+            <div className="flex items-center space-x-4">
               {/* Connection Status */}
               <div className="flex items-center space-x-2">
                 <div
@@ -1104,13 +991,13 @@ export default function EnhancedConsultationPage({
                 {speechDetected && (
                   <span className="text-blue-600 flex items-center text-xs">
                     <Volume2 className="h-3 w-3 mr-1" />
-                    <span className="hidden sm:inline">Speech</span>
+                    Speech
                   </span>
                 )}
               </div>
 
               {/* Quick Stats */}
-              <div className="flex items-center space-x-2 text-sm">
+              <div className="flex items-center space-x-3 text-sm">
                 <div className="flex items-center space-x-1">
                   <MessageSquare className="h-4 w-4 text-blue-600 flex-shrink-0" />
                   <span className="font-medium">{messages.length}</span>
@@ -1131,56 +1018,161 @@ export default function EnhancedConsultationPage({
                         messages.length) *
                         100
                     )}
-                    %
+                    % conf
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Status Badges - Mobile */}
-            <div className="flex items-center space-x-2 shrink-0">
+            {/* Status Badges */}
+            <div className="flex items-center space-x-2">
               <Badge
                 variant={
                   appointment.status === "completed" ? "default" : "secondary"
                 }
-                className="text-xs flex items-center"
+                className="flex items-center"
               >
                 {appointment.status}
               </Badge>
               {connectionStatus === "connected" && (
                 <Badge
                   variant="default"
-                  className="bg-green-500 text-xs flex items-center"
+                  className="bg-green-500 flex items-center"
                 >
                   <div className="flex items-center space-x-1">
                     <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                    <span>●</span>
+                    <span>Live</span>
                   </div>
                 </Badge>
               )}
             </div>
           </div>
         </div>
-      </motion.div>
+
+        {/* Mobile Header Layout */}
+        <div className="lg:hidden space-y-3">
+          {/* Navigation and Back Button */}
+          <div className="flex items-center justify-between">
+            <Link href="/dashboard/appointments">
+              <motion.div
+                variants={buttonHoverVariants}
+                whileHover="hover"
+                whileTap="tap"
+              >
+                <Button variant="ghost" size="sm">
+                  <ArrowLeft className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Back</span>
+                </Button>
+              </motion.div>
+            </Link>
+
+            {/* Status Badges - Mobile */}
+            <div className="flex items-center space-x-2">
+              <Badge
+                variant={
+                  appointment.status === "completed" ? "default" : "secondary"
+                }
+                className="text-xs"
+              >
+                {appointment.status}
+              </Badge>
+              {connectionStatus === "connected" && (
+                <Badge variant="default" className="bg-green-500 text-xs">
+                  <div className="flex items-center space-x-1">
+                    <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                    <span>Live</span>
+                  </div>
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          {/* Title Section - Mobile */}
+          <div>
+            <h1 className="text-xl font-bold leading-tight">
+              Consultation with {appointment.patientName}
+            </h1>
+            <p className="text-gray-600 text-sm mt-1">
+              {appointment.date} at {appointment.time}
+            </p>
+          </div>
+
+          {/* Stats Row - Mobile */}
+          <div className="flex items-center justify-between gap-4 p-3 bg-gray-50 rounded-lg">
+            {/* Connection Status */}
+            <div className="flex items-center space-x-2 min-w-0 flex-1">
+              <div
+                className={cn(
+                  "w-2 h-2 rounded-full flex-shrink-0",
+                  connectionStatus === "connected"
+                    ? "bg-green-500"
+                    : connectionStatus === "connecting"
+                    ? "bg-yellow-500"
+                    : connectionStatus === "error"
+                    ? "bg-red-500"
+                    : "bg-gray-400"
+                )}
+              />
+              <span className="text-sm font-medium truncate">
+                {connectionStatus.charAt(0).toUpperCase() +
+                  connectionStatus.slice(1)}
+              </span>
+              {speechDetected && (
+                <span className="text-blue-600 flex items-center text-xs flex-shrink-0">
+                  <Volume2 className="h-3 w-3 mr-1" />
+                  <span className="hidden sm:inline">Speech</span>
+                </span>
+              )}
+            </div>
+
+            {/* Quick Stats - Mobile */}
+            <div className="flex items-center space-x-3 text-sm flex-shrink-0">
+              <div className="flex items-center space-x-1">
+                <MessageSquare className="h-4 w-4 text-blue-600" />
+                <span className="font-medium">{messages.length}</span>
+              </div>
+              <div className="flex items-center space-x-1">
+                <User className="h-4 w-4 text-green-600" />
+                <span className="font-medium">
+                  {[...new Set(messages.map((m) => m.speaker))].length}
+                </span>
+              </div>
+              {messages.length > 0 && (
+                <div className="text-xs text-gray-500 hidden sm:flex items-center">
+                  {Math.round(
+                    (messages.reduce(
+                      (acc, msg) => acc + (msg.confidence || 0),
+                      0
+                    ) /
+                      messages.length) *
+                      100
+                  )}
+                  %
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
 
       <div className="flex flex-col xl:flex-row xl:items-start gap-4">
         {/* Main Chat Area */}
         <div className="flex-1 xl:flex-[2] flex flex-col gap-4">
-          {/* Recording Status */}
+          {/* Mobile-Optimized Recording Status */}
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Mic className="h-5 w-5" />
+              <CardTitle className="flex items-center space-x-2 text-base lg:text-lg">
+                <Mic className="h-4 w-4 lg:h-5 lg:w-5" />
                 <span>Real-time Transcription</span>
                 {speechDetected && (
-                  <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
+                  <div className="w-2 h-2 lg:w-3 lg:h-3 bg-red-500 rounded-full animate-pulse" />
                 )}
               </CardTitle>
             </CardHeader>
             <CardContent className="pb-4">
-              <div className={cn(recordedAudio && "flex flex-col gap-2 mb-4")}>
-                {/* Main Controls Row */}
-                <div className="flex flex-col md:flex-row md:items-center gap-3">
+              <div className={cn(recordedAudio && "flex flex-col gap-3 mb-4")}>
+                {/* Main Controls - Mobile Responsive */}
+                <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Start/Pause Toggle Button */}
                     <motion.div
@@ -1244,13 +1236,13 @@ export default function EnhancedConsultationPage({
                         size="sm"
                       >
                         <FileText className="h-4 w-4 mr-2" />
-                        End
+                        <span className="hidden sm:inline">End</span>
                       </Button>
                     </motion.div>
                   </div>
 
-                  {/* Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 md:ml-auto">
+                  {/* Secondary Actions - Mobile */}
+                  <div className="flex flex-wrap items-center gap-2">
                     <motion.div
                       variants={buttonHoverVariants}
                       whileHover="hover"
@@ -1275,165 +1267,177 @@ export default function EnhancedConsultationPage({
                         variant="outline"
                         size="sm"
                         disabled={messages.length === 0}
-                        className="text-xs md:text-sm"
+                        className="text-xs sm:text-sm"
                       >
-                        <Download className="h-4 w-4 md:mr-2" />
-                        <span className="hidden md:inline">
+                        <Download className="h-3 w-3 sm:h-4 sm:w-4 sm:mr-2" />
+                        <span className="hidden sm:inline">
                           Download Transcript
                         </span>
-                        <span className="md:hidden">Download</span>
+                        <span className="sm:hidden ml-1">Download</span>
                       </Button>
                     </motion.div>
                   </div>
-                </div>
 
-                {/* Status Badges Row */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {currentSpeaker && (
-                    <Badge variant="outline" className="animate-pulse text-xs">
-                      Speaking: {currentSpeaker}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-
-              {/* Error Display */}
-              {streamingError && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
-                  <div className="flex items-center space-x-2">
-                    <AlertCircle className="h-4 w-4 text-red-500" />
-                    <span className="text-red-700 text-sm">
-                      {streamingError}
-                    </span>
+                  {/* Status Badges Row - Mobile */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {currentSpeaker && (
+                      <Badge
+                        variant="outline"
+                        className="animate-pulse text-xs"
+                      >
+                        Speaking: {currentSpeaker}
+                      </Badge>
+                    )}
                   </div>
                 </div>
-              )}
 
-              {/* Interim Results Display */}
-              {interimText && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
-                  <div className="flex items-center space-x-2">
-                    <Volume2 className="h-4 w-4 text-blue-500 animate-pulse" />
-                    <span className="text-blue-700 text-sm italic">
-                      Interim: &quot;{interimText}&quot;
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Audio Control Bar - Show when audio is available */}
-              {recordedAudio && (
-                <div className="p-3 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
+                {/* Error Display */}
+                {streamingError && (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
                     <div className="flex items-center space-x-2">
-                      <Volume2 className="h-4 w-4 text-blue-600" />
-                      <span className="text-sm font-medium">
-                        Audio Playback
+                      <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
+                      <span className="text-red-700 text-sm">
+                        {streamingError}
                       </span>
                     </div>
-                    <div className="text-xs text-gray-500">
-                      {isNaN(currentAudioTime)
-                        ? "0:00"
-                        : `${Math.floor(currentAudioTime / 60)}:${String(
-                            Math.floor(currentAudioTime % 60)
-                          ).padStart(2, "0")}`}{" "}
-                      /{" "}
-                      {isNaN(audioDuration) || !isFinite(audioDuration)
-                        ? "0:00"
-                        : `${Math.floor(audioDuration / 60)}:${String(
-                            Math.floor(audioDuration % 60)
-                          ).padStart(2, "0")}`}
+                  </div>
+                )}
+
+                {/* Interim Results Display */}
+                {interimText && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <div className="flex items-start space-x-2">
+                      <Volume2 className="h-4 w-4 text-blue-500 animate-pulse flex-shrink-0 mt-0.5" />
+                      <span className="text-blue-700 text-sm italic break-words">
+                        Interim: &quot;{interimText}&quot;
+                      </span>
                     </div>
                   </div>
+                )}
 
-                  {/* Audio Progress Bar */}
-                  <div
-                    className="w-full bg-gray-200 rounded-full h-2 cursor-pointer mb-2"
-                    onClick={(e) => {
-                      if (audioRef.current && audioDuration > 0) {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const clickX = e.clientX - rect.left;
-                        const percentage = clickX / rect.width;
-                        const newTime = percentage * audioDuration;
-                        seekToTime(newTime);
-                      }
-                    }}
-                  >
-                    <div
-                      className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                      style={{
-                        width: `${
-                          audioDuration > 0
-                            ? (currentAudioTime / audioDuration) * 100
-                            : 0
-                        }%`,
-                      }}
-                    ></div>
-                  </div>
+                {/* Audio Control Bar - Mobile Optimized */}
+                {recordedAudio && (
+                  <div className="p-3 bg-gray-50 rounded-lg border">
+                    <div className="space-y-3">
+                      {/* Audio Header */}
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <Volume2 className="h-4 w-4 text-blue-600" />
+                          <span className="text-sm font-medium">
+                            Audio Playback
+                          </span>
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {isNaN(currentAudioTime)
+                            ? "0:00"
+                            : `${Math.floor(currentAudioTime / 60)}:${String(
+                                Math.floor(currentAudioTime % 60)
+                              ).padStart(2, "0")}`}{" "}
+                          /{" "}
+                          {isNaN(audioDuration) || !isFinite(audioDuration)
+                            ? "0:00"
+                            : `${Math.floor(audioDuration / 60)}:${String(
+                                Math.floor(audioDuration % 60)
+                              ).padStart(2, "0")}`}
+                        </div>
+                      </div>
 
-                  {/* Audio Controls */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
-                      <motion.div
-                        variants={buttonHoverVariants}
-                        whileHover="hover"
-                        whileTap="tap"
+                      {/* Audio Progress Bar */}
+                      <div
+                        className="w-full bg-gray-200 rounded-full h-2 cursor-pointer"
+                        onClick={(e) => {
+                          if (audioRef.current && audioDuration > 0) {
+                            const rect =
+                              e.currentTarget.getBoundingClientRect();
+                            const clickX = e.clientX - rect.left;
+                            const percentage = clickX / rect.width;
+                            const newTime = percentage * audioDuration;
+                            seekToTime(newTime);
+                          }
+                        }}
                       >
-                        <Button onClick={playAudio} variant="outline" size="sm">
-                          <Volume2 className="h-4 w-4 md:mr-2" />
-                          <span className="hidden md:inline">Play</span>
-                        </Button>
-                      </motion.div>
-                      <motion.div
-                        variants={buttonHoverVariants}
-                        whileHover="hover"
-                        whileTap="tap"
-                      >
-                        <Button
-                          onClick={pauseAudio}
-                          variant="outline"
-                          size="sm"
+                        <div
+                          className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                          style={{
+                            width: `${
+                              audioDuration > 0
+                                ? (currentAudioTime / audioDuration) * 100
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
+
+                      {/* Audio Controls - Mobile */}
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <motion.div
+                            variants={buttonHoverVariants}
+                            whileHover="hover"
+                            whileTap="tap"
+                          >
+                            <Button
+                              onClick={playAudio}
+                              variant="outline"
+                              size="sm"
+                            >
+                              <Volume2 className="h-3 w-3 sm:h-4 sm:w-4 sm:mr-2" />
+                              <span className="hidden sm:inline">Play</span>
+                            </Button>
+                          </motion.div>
+                          <motion.div
+                            variants={buttonHoverVariants}
+                            whileHover="hover"
+                            whileTap="tap"
+                          >
+                            <Button
+                              onClick={pauseAudio}
+                              variant="outline"
+                              size="sm"
+                            >
+                              <Square className="h-3 w-3 sm:h-4 sm:w-4 sm:mr-2" />
+                              <span className="hidden sm:inline">Pause</span>
+                            </Button>
+                          </motion.div>
+                        </div>
+                        <motion.div
+                          variants={buttonHoverVariants}
+                          whileHover="hover"
+                          whileTap="tap"
                         >
-                          <Square className="h-4 w-4 md:mr-2" />
-                          <span className="hidden md:inline">Pause</span>
-                        </Button>
-                      </motion.div>
-                    </div>
-                    <motion.div
-                      variants={buttonHoverVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                    >
-                      <Button
-                        onClick={downloadAudio}
-                        variant="outline"
-                        size="sm"
-                        className="text-xs md:text-sm"
-                      >
-                        <Download className="h-4 w-4 md:mr-2" />
-                        <span className="hidden md:inline">Download Audio</span>
-                        <span className="md:hidden">Download</span>
-                      </Button>
-                    </motion.div>
-                  </div>
+                          <Button
+                            onClick={downloadAudio}
+                            variant="outline"
+                            size="sm"
+                            className="text-xs sm:text-sm w-full sm:w-auto"
+                          >
+                            <Download className="h-3 w-3 sm:h-4 sm:w-4 sm:mr-2" />
+                            <span className="hidden sm:inline">
+                              Download Audio
+                            </span>
+                            <span className="sm:hidden ml-1">Audio</span>
+                          </Button>
+                        </motion.div>
+                      </div>
 
-                  <p className="text-xs text-gray-500 text-center">
-                    Click any message below to jump to that moment, or use the
-                    progress bar above
-                  </p>
-                </div>
-              )}
+                      <p className="text-xs text-gray-500 text-center">
+                        Click any message below to jump to that moment
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
 
-          {/* Enhanced Messages Display */}
+          {/* Enhanced Messages Display - Mobile Optimized */}
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Mic className="h-5 w-5" />
+              <CardTitle className="flex items-center space-x-2 text-base lg:text-lg">
+                <Mic className="h-4 w-4 lg:h-5 lg:w-5" />
                 <span>Live Conversation</span>
                 {speechDetected && (
-                  <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
+                  <div className="w-2 h-2 lg:w-3 lg:h-3 bg-red-500 rounded-full animate-pulse" />
                 )}
               </CardTitle>
             </CardHeader>
@@ -1459,7 +1463,7 @@ export default function EnhancedConsultationPage({
                   return (
                     <div
                       ref={messagesContainerRef}
-                      className="space-y-3 md:space-y-4 max-h-[50vh] overflow-y-auto"
+                      className="space-y-3 max-h-[50vh] overflow-y-auto"
                       onScroll={() => {
                         if (!isUserScrolling) {
                           setIsUserScrolling(true);
@@ -1489,7 +1493,7 @@ export default function EnhancedConsultationPage({
                             key={group.messages[0].id}
                             id={`message-${group.messages[0].id}`}
                             className={cn(
-                              "group relative mb-4 transition-all duration-300"
+                              "group relative mb-3 transition-all duration-300 cursor-pointer"
                             )}
                             onClick={() => {
                               const firstMsg = group.messages[0];
@@ -1515,15 +1519,15 @@ export default function EnhancedConsultationPage({
                           >
                             <div
                               className={cn(
-                                "flex items-start gap-2 md:gap-3",
+                                "flex items-start gap-2 lg:gap-3",
                                 group.speaker === "Patient" &&
                                   "flex-row-reverse"
                               )}
                             >
-                              {/* Avatar */}
+                              {/* Avatar - Mobile Optimized */}
                               <motion.div
                                 className={cn(
-                                  "flex-shrink-0 w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center shadow-sm",
+                                  "flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-sm",
                                   group.speaker === "Doctor"
                                     ? "bg-gradient-to-br from-blue-500 to-blue-600"
                                     : group.speaker === "Patient"
@@ -1535,15 +1539,15 @@ export default function EnhancedConsultationPage({
                                 transition={{ delay: 0.1 }}
                               >
                                 {group.speaker === "Doctor" ? (
-                                  <Stethoscope className="h-4 w-4 md:h-5 md:w-5 text-white" />
+                                  <Stethoscope className="h-4 w-4 text-white" />
                                 ) : group.speaker === "Patient" ? (
-                                  <User className="h-4 w-4 md:h-5 md:w-5 text-white" />
+                                  <User className="h-4 w-4 text-white" />
                                 ) : (
-                                  <User className="h-4 w-4 md:h-5 md:w-5 text-white" />
+                                  <User className="h-4 w-4 text-white" />
                                 )}
                               </motion.div>
 
-                              {/* Message Content */}
+                              {/* Message Content - Mobile Optimized */}
                               <div className="flex-1 min-w-0">
                                 {/* Header */}
                                 <div
@@ -1567,10 +1571,10 @@ export default function EnhancedConsultationPage({
                                   </span>
                                 </div>
 
-                                {/* Message Bubble */}
+                                {/* Message Bubble - Mobile Optimized */}
                                 <div
                                   className={cn(
-                                    "relative rounded-2xl px-3 py-2 md:px-4 md:py-3 shadow-sm cursor-pointer transition-all duration-300",
+                                    "relative rounded-2xl px-3 py-2 shadow-sm cursor-pointer transition-all duration-300 break-words",
                                     group.speaker === "Doctor"
                                       ? isCurrentlyPlaying
                                         ? "bg-blue-200 border-2 border-blue-500 shadow-lg"
@@ -1591,7 +1595,7 @@ export default function EnhancedConsultationPage({
                                     return (
                                       <p
                                         key={message.id}
-                                        className="text-gray-800 leading-relaxed text-xs md:text-sm mb-1 last:mb-0"
+                                        className="text-gray-800 leading-relaxed text-sm mb-1 last:mb-0 break-words"
                                       >
                                         {highlightText(
                                           message.text,
@@ -1601,10 +1605,10 @@ export default function EnhancedConsultationPage({
                                       </p>
                                     );
                                   })}
-                                  {/* Timestamp and Audio Seek (for the first message in the group) */}
+                                  {/* Timestamp and Audio Seek */}
                                   <div
                                     className={cn(
-                                      "flex items-center gap-1 md:gap-2 mt-1 md:mt-2 text-xs text-gray-500",
+                                      "flex items-center gap-1 mt-2 text-xs text-gray-500",
                                       group.speaker === "Patient" &&
                                         "flex-row-reverse"
                                     )}
@@ -1626,11 +1630,8 @@ export default function EnhancedConsultationPage({
                                     {recordedAudio && (
                                       <span className="flex items-center gap-1 text-blue-600 hover:text-blue-700 transition-colors">
                                         <Volume2 className="h-3 w-3" />
-                                        <span className="hidden md:inline text-xs">
+                                        <span className="hidden sm:inline text-xs">
                                           Click to seek
-                                        </span>
-                                        <span className="md:hidden text-xs">
-                                          Seek
                                         </span>
                                       </span>
                                     )}
@@ -1650,17 +1651,17 @@ export default function EnhancedConsultationPage({
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5 }}
-                    className="text-center text-gray-500 py-12"
+                    className="text-center text-gray-500 py-8 lg:py-12"
                   >
-                    <MessageSquare className="h-16 w-16 mx-auto mb-4 opacity-30" />
-                    <h3 className="text-lg font-medium mb-2">
+                    <MessageSquare className="h-12 w-12 lg:h-16 lg:w-16 mx-auto mb-4 opacity-30" />
+                    <h3 className="text-base lg:text-lg font-medium mb-2">
                       Ready for Real-time Transcription
                     </h3>
-                    <p>
+                    <p className="text-sm lg:text-base">
                       Click &quot;Start Recording&quot; to begin live
                       transcription with:
                     </p>
-                    <ul className="mt-2 text-sm space-y-1">
+                    <ul className="mt-2 text-xs lg:text-sm space-y-1">
                       <li>• Advanced speaker detection</li>
                       <li>• Real-time interim results</li>
                       <li>• Voice activity detection</li>
@@ -1677,9 +1678,9 @@ export default function EnhancedConsultationPage({
             suggestedQuestions.length > 0) && (
             <Card className="h-fit">
               <CardHeader>
-                <CardTitle className="flex items-center">
+                <CardTitle className="flex items-center text-base lg:text-lg">
                   <div className="flex items-center space-x-2">
-                    <Sparkles className="h-5 w-5" />
+                    <Sparkles className="h-4 w-4 lg:h-5 lg:w-5" />
                     <span>Real-time AI Suggestions</span>
                   </div>
                 </CardTitle>
@@ -1704,7 +1705,7 @@ export default function EnhancedConsultationPage({
                               <motion.div
                                 key={qIndex}
                                 whileHover={{ scale: 1.01 }}
-                                className="text-xs text-gray-600 p-2 bg-gray-50 rounded cursor-pointer hover:bg-gray-100 transition-colors"
+                                className="text-xs text-gray-600 p-2 bg-gray-50 rounded cursor-pointer hover:bg-gray-100 transition-colors break-words"
                                 onClick={() => {
                                   // Copy to clipboard
                                   navigator.clipboard.writeText(question);
@@ -1725,7 +1726,7 @@ export default function EnhancedConsultationPage({
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.5 }}
                     >
-                      <Sparkles className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                      <Sparkles className="h-6 w-6 lg:h-8 lg:w-8 mx-auto mb-2 opacity-30" />
                       <p className="text-sm">
                         {isGeneratingQuestions ? (
                           <span className="flex items-center justify-center space-x-2">
@@ -1746,13 +1747,13 @@ export default function EnhancedConsultationPage({
           )}
         </div>
 
-        {/* Enhanced Sidebar */}
+        {/* Enhanced Sidebar - Mobile Optimized */}
         <div className="flex-1 xl:flex-[1] flex flex-col gap-4">
           {/* AI Summary */}
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <FileText className="h-5 w-5" />
+              <CardTitle className="flex items-center space-x-2 text-base lg:text-lg">
+                <FileText className="h-4 w-4 lg:h-5 lg:w-5" />
                 <span>AI Medical Summary</span>
               </CardTitle>
             </CardHeader>
@@ -1801,23 +1802,27 @@ export default function EnhancedConsultationPage({
                             })),
                           })
                         }
-                        className="w-full"
+                        className="w-full text-sm"
                       >
                         <Download className="h-4 w-4 mr-2" />
                         Download Medical Report
                       </Button>
                     </motion.div>
-                    <MarkdownDisplay content={summary} />
+                    <div className="prose prose-sm max-w-none">
+                      <MarkdownDisplay content={summary} />
+                    </div>
                   </>
                 )}
               </div>
             </CardContent>
           </Card>
 
-          {/* Enhanced Session Stats */}
+          {/* Enhanced Session Stats - Mobile Optimized */}
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle>Live Session Statistics</CardTitle>
+              <CardTitle className="text-base lg:text-lg">
+                Live Session Statistics
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Connection Status Section */}
@@ -1844,7 +1849,8 @@ export default function EnhancedConsultationPage({
                   {speechDetected && (
                     <span className="text-blue-600 flex items-center text-xs">
                       <Volume2 className="h-3 w-3 mr-1" />
-                      Speech Active
+                      <span className="hidden sm:inline">Speech Active</span>
+                      <span className="sm:hidden">Active</span>
                     </span>
                   )}
                 </div>
@@ -1854,33 +1860,33 @@ export default function EnhancedConsultationPage({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 md:gap-4">
+              <div className="grid grid-cols-2 gap-2">
                 <motion.div
-                  className="text-center p-2 md:p-3 bg-blue-50 rounded-lg"
+                  className="text-center p-3 bg-blue-50 rounded-lg"
                   whileHover={{ scale: 1.02 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <div className="text-lg md:text-2xl font-bold text-blue-600">
+                  <div className="text-xl lg:text-2xl font-bold text-blue-600">
                     {messages.length}
                   </div>
                   <div className="text-xs text-blue-600">Messages</div>
                 </motion.div>
                 <motion.div
-                  className="text-center p-2 md:p-3 bg-green-50 rounded-lg"
+                  className="text-center p-3 bg-green-50 rounded-lg"
                   whileHover={{ scale: 1.02 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <div className="text-lg md:text-2xl font-bold text-green-600">
+                  <div className="text-xl lg:text-2xl font-bold text-green-600">
                     {[...new Set(messages.map((m) => m.speaker))].length}
                   </div>
                   <div className="text-xs text-green-600">Speakers</div>
                 </motion.div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-sm">Avg Confidence:</span>
-                  <span className="text-sm font-medium">
+                  <span>Avg Confidence:</span>
+                  <span className="font-medium">
                     {messages.length > 0
                       ? Math.round(
                           (messages.reduce(
@@ -1895,9 +1901,9 @@ export default function EnhancedConsultationPage({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm">Connection:</span>
+                  <span>Connection:</span>
                   <span
-                    className={`text-sm font-medium capitalize ${
+                    className={`font-medium capitalize ${
                       connectionStatus === "connected"
                         ? "text-green-600"
                         : connectionStatus === "error"
@@ -1909,8 +1915,8 @@ export default function EnhancedConsultationPage({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm">Model:</span>
-                  <span className="text-sm font-medium">
+                  <span>Model:</span>
+                  <span className="font-medium">
                     {metadata?.model_info?.name || "Nova-2-Medical"}
                   </span>
                 </div>
