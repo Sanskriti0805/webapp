@@ -1052,7 +1052,7 @@ export default function EnhancedConsultationPage({
         </div>
 
         {/* Mobile Layout - Two Rows */}
-        <div className="lg:hidden space-y-3">
+        <div className="xl:hidden space-y-3">
           {/* Top Row - Navigation and Title */}
           <div className="flex items-start justify-between">
             <div className="flex items-start space-x-3 flex-1 min-w-0">
@@ -1163,9 +1163,9 @@ export default function EnhancedConsultationPage({
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         {/* Main Chat Area */}
-        <div className="lg:col-span-2 grid gap-4">
+        <div className="xl:col-span-2 grid gap-4">
           {/* Recording Status */}
           <Card>
             <CardHeader>
@@ -1180,7 +1180,7 @@ export default function EnhancedConsultationPage({
             <CardContent className="gap-4">
               <div className={cn(recordedAudio && "flex flex-col gap-2 mb-4")}>
                 {/* Main Controls Row */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Start/Pause Toggle Button */}
                     <motion.div
@@ -1250,7 +1250,7 @@ export default function EnhancedConsultationPage({
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                  <div className="flex flex-wrap items-center gap-2 md:ml-auto">
                     <motion.div
                       variants={buttonHoverVariants}
                       whileHover="hover"
@@ -1275,13 +1275,13 @@ export default function EnhancedConsultationPage({
                         variant="outline"
                         size="sm"
                         disabled={messages.length === 0}
-                        className="text-xs sm:text-sm"
+                        className="text-xs md:text-sm"
                       >
-                        <Download className="h-4 w-4 sm:mr-2" />
-                        <span className="hidden sm:inline">
+                        <Download className="h-4 w-4 md:mr-2" />
+                        <span className="hidden md:inline">
                           Download Transcript
                         </span>
-                        <span className="sm:hidden">Download</span>
+                        <span className="md:hidden">Download</span>
                       </Button>
                     </motion.div>
                   </div>
@@ -1292,18 +1292,6 @@ export default function EnhancedConsultationPage({
                   {currentSpeaker && (
                     <Badge variant="outline" className="animate-pulse text-xs">
                       Speaking: {currentSpeaker}
-                    </Badge>
-                  )}
-
-                  {metadata && (
-                    <Badge variant="secondary" className="text-xs">
-                      <span className="hidden sm:inline">
-                        {metadata.model_info?.name} •{" "}
-                        {metadata.model_info?.version}
-                      </span>
-                      <span className="sm:hidden">
-                        {metadata.model_info?.name}
-                      </span>
                     </Badge>
                   )}
                 </div>
@@ -1392,8 +1380,8 @@ export default function EnhancedConsultationPage({
                         whileTap="tap"
                       >
                         <Button onClick={playAudio} variant="outline" size="sm">
-                          <Volume2 className="h-4 w-4 sm:mr-2" />
-                          <span className="hidden sm:inline">Play</span>
+                          <Volume2 className="h-4 w-4 md:mr-2" />
+                          <span className="hidden md:inline">Play</span>
                         </Button>
                       </motion.div>
                       <motion.div
@@ -1406,8 +1394,8 @@ export default function EnhancedConsultationPage({
                           variant="outline"
                           size="sm"
                         >
-                          <Square className="h-4 w-4 sm:mr-2" />
-                          <span className="hidden sm:inline">Pause</span>
+                          <Square className="h-4 w-4 md:mr-2" />
+                          <span className="hidden md:inline">Pause</span>
                         </Button>
                       </motion.div>
                     </div>
@@ -1420,11 +1408,11 @@ export default function EnhancedConsultationPage({
                         onClick={downloadAudio}
                         variant="outline"
                         size="sm"
-                        className="text-xs sm:text-sm"
+                        className="text-xs md:text-sm"
                       >
-                        <Download className="h-4 w-4 sm:mr-2" />
-                        <span className="hidden sm:inline">Download Audio</span>
-                        <span className="sm:hidden">Download</span>
+                        <Download className="h-4 w-4 md:mr-2" />
+                        <span className="hidden md:inline">Download Audio</span>
+                        <span className="md:hidden">Download</span>
                       </Button>
                     </motion.div>
                   </div>
@@ -1471,7 +1459,7 @@ export default function EnhancedConsultationPage({
                   return (
                     <div
                       ref={messagesContainerRef}
-                      className="space-y-3 sm:space-y-4 max-h-80 sm:max-h-96 overflow-y-auto"
+                      className="space-y-3 md:space-y-4 max-h-80 md:max-h-96 overflow-y-auto"
                       onScroll={() => {
                         if (!isUserScrolling) {
                           setIsUserScrolling(true);
@@ -1527,7 +1515,7 @@ export default function EnhancedConsultationPage({
                           >
                             <div
                               className={cn(
-                                "flex items-start gap-2 sm:gap-3",
+                                "flex items-start gap-2 md:gap-3",
                                 group.speaker === "Patient" &&
                                   "flex-row-reverse"
                               )}
@@ -1535,7 +1523,7 @@ export default function EnhancedConsultationPage({
                               {/* Avatar */}
                               <motion.div
                                 className={cn(
-                                  "flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shadow-sm",
+                                  "flex-shrink-0 w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center shadow-sm",
                                   group.speaker === "Doctor"
                                     ? "bg-gradient-to-br from-blue-500 to-blue-600"
                                     : group.speaker === "Patient"
@@ -1547,11 +1535,11 @@ export default function EnhancedConsultationPage({
                                 transition={{ delay: 0.1 }}
                               >
                                 {group.speaker === "Doctor" ? (
-                                  <Stethoscope className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
+                                  <Stethoscope className="h-4 w-4 md:h-5 md:w-5 text-white" />
                                 ) : group.speaker === "Patient" ? (
-                                  <User className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
+                                  <User className="h-4 w-4 md:h-5 md:w-5 text-white" />
                                 ) : (
-                                  <User className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
+                                  <User className="h-4 w-4 md:h-5 md:w-5 text-white" />
                                 )}
                               </motion.div>
 
@@ -1582,7 +1570,7 @@ export default function EnhancedConsultationPage({
                                 {/* Message Bubble */}
                                 <div
                                   className={cn(
-                                    "relative rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-sm cursor-pointer transition-all duration-300",
+                                    "relative rounded-2xl px-3 py-2 md:px-4 md:py-3 shadow-sm cursor-pointer transition-all duration-300",
                                     group.speaker === "Doctor"
                                       ? isCurrentlyPlaying
                                         ? "bg-blue-200 border-2 border-blue-500 shadow-lg"
@@ -1603,7 +1591,7 @@ export default function EnhancedConsultationPage({
                                     return (
                                       <p
                                         key={message.id}
-                                        className="text-gray-800 leading-relaxed text-xs sm:text-sm mb-1 last:mb-0"
+                                        className="text-gray-800 leading-relaxed text-xs md:text-sm mb-1 last:mb-0"
                                       >
                                         {highlightText(
                                           message.text,
@@ -1616,7 +1604,7 @@ export default function EnhancedConsultationPage({
                                   {/* Timestamp and Audio Seek (for the first message in the group) */}
                                   <div
                                     className={cn(
-                                      "flex items-center gap-1 sm:gap-2 mt-1 sm:mt-2 text-xs text-gray-500",
+                                      "flex items-center gap-1 md:gap-2 mt-1 md:mt-2 text-xs text-gray-500",
                                       group.speaker === "Patient" &&
                                         "flex-row-reverse"
                                     )}
@@ -1638,10 +1626,10 @@ export default function EnhancedConsultationPage({
                                     {recordedAudio && (
                                       <span className="flex items-center gap-1 text-blue-600 hover:text-blue-700 transition-colors">
                                         <Volume2 className="h-3 w-3" />
-                                        <span className="hidden sm:inline text-xs">
+                                        <span className="hidden md:inline text-xs">
                                           Click to seek
                                         </span>
-                                        <span className="sm:hidden text-xs">
+                                        <span className="md:hidden text-xs">
                                           Seek
                                         </span>
                                       </span>
@@ -1759,7 +1747,7 @@ export default function EnhancedConsultationPage({
         </div>
 
         {/* Enhanced Sidebar */}
-        <div className="lg:col-span-1 grid gap-4">
+        <div className="xl:col-span-1 grid gap-4">
           {/* AI Summary */}
           <Card>
             <CardHeader>
@@ -1866,23 +1854,23 @@ export default function EnhancedConsultationPage({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:gap-4">
+              <div className="grid grid-cols-2 gap-2 md:gap-4">
                 <motion.div
-                  className="text-center p-2 sm:p-3 bg-blue-50 rounded-lg"
+                  className="text-center p-2 md:p-3 bg-blue-50 rounded-lg"
                   whileHover={{ scale: 1.02 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <div className="text-lg sm:text-2xl font-bold text-blue-600">
+                  <div className="text-lg md:text-2xl font-bold text-blue-600">
                     {messages.length}
                   </div>
                   <div className="text-xs text-blue-600">Messages</div>
                 </motion.div>
                 <motion.div
-                  className="text-center p-2 sm:p-3 bg-green-50 rounded-lg"
+                  className="text-center p-2 md:p-3 bg-green-50 rounded-lg"
                   whileHover={{ scale: 1.02 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <div className="text-lg sm:text-2xl font-bold text-green-600">
+                  <div className="text-lg md:text-2xl font-bold text-green-600">
                     {[...new Set(messages.map((m) => m.speaker))].length}
                   </div>
                   <div className="text-xs text-green-600">Speakers</div>
