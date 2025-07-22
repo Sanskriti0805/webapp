@@ -23,7 +23,7 @@ import { motion } from "framer-motion";
 import { MarkdownDisplay } from "@/components/ui/markdown-display";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { cn } from "@/lib/utils";
-import { MuscleInfoModal } from '@/components/ui/muscle-info-modal';
+import { MuscleInfoModal } from "@/components/ui/muscle-info-modal";
 
 // Animation variants
 const pageVariants = {
@@ -49,8 +49,6 @@ const cardVariants = {
     },
   },
 };
-
-
 
 const buttonHoverVariants = {
   hover: {
@@ -82,8 +80,6 @@ interface Appointment {
   hasRecording?: boolean;
   hasReport?: boolean;
 }
-
-
 
 const mockAppointments: Appointment[] = [
   {
@@ -121,8 +117,6 @@ const getAppointmentById = (id: string): Appointment | null => {
   return mockAppointments.find((apt) => apt.id === id) || null;
 };
 
-
-
 export default function EnhancedConsultationPage({
   params,
 }: ConsultationPageProps) {
@@ -152,7 +146,9 @@ export default function EnhancedConsultationPage({
   const [muscleTerms, setMuscleTerms] = useState<string[]>([]);
   const [qdrantResults, setQdrantResults] = useState<QdrantResult[]>([]);
   const [muscleInfoModalOpen, setMuscleInfoModalOpen] = useState(false);
-  const [selectedMuscleName, setSelectedMuscleName] = useState<string | null>(null);
+  const [selectedMuscleName, setSelectedMuscleName] = useState<string | null>(
+    null
+  );
   const [selectedMuscleData, setSelectedMuscleData] = useState<{
     muscle_name?: string;
     description?: string;
@@ -524,14 +520,14 @@ export default function EnhancedConsultationPage({
   // Fetch awsEntities and muscleTerms from API when messages change
   useEffect(() => {
     if (!messages.length) return;
-    const transcriptText = messages.map(m => m.text).join(' ');
-    fetch('/api/highlight-muscles', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const transcriptText = messages.map((m) => m.text).join(" ");
+    fetch("/api/highlight-muscles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: transcriptText }),
     })
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         setAwsEntities(data.awsEntities || []);
         setMuscleTerms(data.muscleTerms || []);
         setQdrantResults(data.goodMatches || []); // Use goodMatches instead of qdrantResults
@@ -539,33 +535,45 @@ export default function EnhancedConsultationPage({
   }, [messages]);
 
   // Highlight text using awsEntities and muscleTerms
-  const highlightText = (text: string, awsEntities: ComprehendMedicalEntity[] = [], muscleTerms: string[] = []) => {
-    console.log('🔍 highlightText called with:', { text: text.substring(0, 50) + '...', awsEntities: awsEntities.length, muscleTerms });
-    
-    const awsTerms = awsEntities.map(e => e.Text.toLowerCase());
-    const allTerms = [...new Set([...awsTerms, ...muscleTerms.map(m => m.toLowerCase())])];
-    
-    console.log('🔍 All terms to highlight:', allTerms);
-    
+  const highlightText = (
+    text: string,
+    awsEntities: ComprehendMedicalEntity[] = [],
+    muscleTerms: string[] = []
+  ) => {
+    console.log("🔍 highlightText called with:", {
+      text: text.substring(0, 50) + "...",
+      awsEntities: awsEntities.length,
+      muscleTerms,
+    });
+
+    const awsTerms = awsEntities.map((e) => e.Text.toLowerCase());
+    const allTerms = [
+      ...new Set([...awsTerms, ...muscleTerms.map((m) => m.toLowerCase())]),
+    ];
+
+    console.log("🔍 All terms to highlight:", allTerms);
+
     if (allTerms.length === 0) return text;
     const pattern = allTerms
-      .map(term => term.replace(/\s+/g, "\\s+"))
+      .map((term) => term.replace(/\s+/g, "\\s+"))
       .join("|");
     const regex = new RegExp(`\\b(${pattern})\\b`, "gi");
     // Replace with <span> for highlighting
     const parts = text.split(regex);
-    
-    console.log('🔍 Text parts after splitting:', parts);
-    
+
+    console.log("🔍 Text parts after splitting:", parts);
+
     return parts.map((part, i) => {
       const lowerPart = part.toLowerCase();
       console.log(`🔍 Processing part ${i}: "${part}" (lower: "${lowerPart}")`);
-      
+
       if (allTerms.includes(lowerPart)) {
         // If this is a muscle term, make it clickable
-        const isMuscle = muscleTerms.map(m => m.toLowerCase()).includes(lowerPart);
+        const isMuscle = muscleTerms
+          .map((m) => m.toLowerCase())
+          .includes(lowerPart);
         console.log(`🔍 Term "${part}" is muscle: ${isMuscle}`);
-        
+
         if (isMuscle) {
           console.log(`🔍 Creating clickable span for muscle: "${part}"`);
           return (
@@ -574,7 +582,7 @@ export default function EnhancedConsultationPage({
               className="bg-yellow-200 font-bold cursor-pointer underline decoration-dotted hover:bg-yellow-300 transition-colors"
               title="Click for muscle info"
               onClick={() => {
-                console.log('🖱️ Clicked on muscle term:', part);
+                console.log("🖱️ Clicked on muscle term:", part);
                 handleMuscleClick(part);
               }}
             >
@@ -585,7 +593,9 @@ export default function EnhancedConsultationPage({
           // Non-muscle term, just highlight
           console.log(`🔍 Creating non-clickable highlight for: "${part}"`);
           return (
-            <span key={i} className="bg-yellow-200 font-bold">{part}</span>
+            <span key={i} className="bg-yellow-200 font-bold">
+              {part}
+            </span>
           );
         }
       }
@@ -617,8 +627,6 @@ export default function EnhancedConsultationPage({
     setRecordingState("paused");
     stopStreaming(); // Deepgram doesn't support pause, so we stop
   };
-
-
 
   const endConsultation = async () => {
     console.log("⏹️ Ending consultation...");
@@ -851,40 +859,50 @@ export default function EnhancedConsultationPage({
     }
   };
 
-
-
   // Handler for muscle click
   const handleMuscleClick = (muscleName: string) => {
-    console.log('🖱️ Muscle clicked:', muscleName);
-    console.log('🟢 QdrantResults:', qdrantResults);
+    console.log("🖱️ Muscle clicked:", muscleName);
+    console.log("🟢 QdrantResults:", qdrantResults);
 
     const normalize = (str: string) =>
-      str.toLowerCase().replace(/muscle(s)?/g, '').trim();
+      str
+        .toLowerCase()
+        .replace(/muscle(s)?/g, "")
+        .trim();
 
     const muscleData = qdrantResults.find((result: QdrantResult) => {
-      const qName = normalize(result.muscle_name || '');
-      const mName = normalize(muscleName || '');
+      const qName = normalize(result.muscle_name || "");
+      const mName = normalize(muscleName || "");
       return qName === mName || qName.includes(mName) || mName.includes(qName);
     });
 
-    console.log('🟢 Found muscle data:', muscleData);
+    console.log("🟢 Found muscle data:", muscleData);
 
     setSelectedMuscleName(muscleName);
-    setSelectedMuscleData(muscleData ? muscleData as {
-      muscle_name?: string;
-      description?: string;
-      s3_url?: string;
-      imageData?: string;
-      presignedUrl?: string;
-      score?: number;
-      [key: string]: unknown;
-    } : null);
+    setSelectedMuscleData(
+      muscleData
+        ? (muscleData as {
+            muscle_name?: string;
+            description?: string;
+            s3_url?: string;
+            imageData?: string;
+            presignedUrl?: string;
+            score?: number;
+            [key: string]: unknown;
+          })
+        : null
+    );
     setMuscleInfoModalOpen(true);
   };
 
   // Debug modal state changes
   useEffect(() => {
-    console.log('🔍 Modal state changed - open:', muscleInfoModalOpen, 'selectedMuscleName:', selectedMuscleName);
+    console.log(
+      "🔍 Modal state changed - open:",
+      muscleInfoModalOpen,
+      "selectedMuscleName:",
+      selectedMuscleName
+    );
   }, [muscleInfoModalOpen, selectedMuscleName]);
 
   if (isValidating) {
@@ -1451,12 +1469,12 @@ export default function EnhancedConsultationPage({
                 }}
               >
                 {(() => {
-                  type Message = typeof messages[number];
+                  type Message = (typeof messages)[number];
                   type Group = { speaker: string; messages: Message[] };
                   const groupedMessages: Group[] = [];
                   let lastSpeaker: string | null = null;
                   let currentGroup: Group | null = null;
-                  
+
                   messages.forEach((msg: Message) => {
                     if (msg.speaker !== lastSpeaker) {
                       if (currentGroup) groupedMessages.push(currentGroup);
@@ -1466,19 +1484,21 @@ export default function EnhancedConsultationPage({
                       currentGroup.messages.push(msg);
                     }
                   });
-                  
+
                   if (currentGroup) groupedMessages.push(currentGroup);
 
                   return (
                     <>
                       {groupedMessages.map((group: Group) => {
                         const relativeTime = consultationStartTime
-                          ? (group.messages[0].timestamp - consultationStartTime) / 1000
+                          ? (group.messages[0].timestamp -
+                              consultationStartTime) /
+                            1000
                           : 0;
                         const isCurrentlyPlaying = group.messages.some(
                           (msg: Message) => currentPlayingMessageId === msg.id
                         );
-                        
+
                         return (
                           <div
                             key={group.messages[0].id}
@@ -1498,7 +1518,9 @@ export default function EnhancedConsultationPage({
                                 }, consultationStart: ${consultationStartTime}`
                               );
                               if (recordedAudio) {
-                                setCurrentPlayingMessageId(group.messages[0].id);
+                                setCurrentPlayingMessageId(
+                                  group.messages[0].id
+                                );
                                 seekToTime(relativeTime);
                               } else {
                                 console.log("🎵 No recorded audio available");
@@ -1508,7 +1530,8 @@ export default function EnhancedConsultationPage({
                             <div
                               className={cn(
                                 "flex items-start gap-3",
-                                group.speaker === "Patient" && "flex-row-reverse"
+                                group.speaker === "Patient" &&
+                                  "flex-row-reverse"
                               )}
                             >
                               {/* Avatar */}
@@ -1537,7 +1560,8 @@ export default function EnhancedConsultationPage({
                                 <div
                                   className={cn(
                                     "flex items-center gap-2 mb-1",
-                                    group.speaker === "Patient" && "flex-row-reverse"
+                                    group.speaker === "Patient" &&
+                                      "flex-row-reverse"
                                   )}
                                 >
                                   <span
@@ -1554,8 +1578,13 @@ export default function EnhancedConsultationPage({
                                   </span>
 
                                   <div className="flex items-center gap-1">
-                                    {group.messages.some(msg => msg.isInterim) && (
-                                      <Badge variant="outline" className="text-xs">
+                                    {group.messages.some(
+                                      (msg) => msg.isInterim
+                                    ) && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-xs"
+                                      >
                                         Live
                                       </Badge>
                                     )}
@@ -1570,7 +1599,10 @@ export default function EnhancedConsultationPage({
                                             : "bg-red-100 text-red-700"
                                         )}
                                       >
-                                        {Math.round(group.messages[0].confidence * 100)}%
+                                        {Math.round(
+                                          group.messages[0].confidence * 100
+                                        )}
+                                        %
                                       </span>
                                     )}
                                   </div>
@@ -1591,7 +1623,8 @@ export default function EnhancedConsultationPage({
                                       : isCurrentlyPlaying
                                       ? "bg-orange-200 border-2 border-orange-500 shadow-lg"
                                       : "bg-gray-50 hover:bg-gray-100 border border-gray-200",
-                                    !isCurrentlyPlaying && "group-hover:shadow-md"
+                                    !isCurrentlyPlaying &&
+                                      "group-hover:shadow-md"
                                   )}
                                 >
                                   {/* All messages from this speaker in this group */}
@@ -1601,21 +1634,28 @@ export default function EnhancedConsultationPage({
                                         key={message.id}
                                         className="text-gray-800 leading-relaxed text-sm mb-1 last:mb-0"
                                       >
-                                        {highlightText(message.text, awsEntities, muscleTerms)}
+                                        {highlightText(
+                                          message.text,
+                                          awsEntities,
+                                          muscleTerms
+                                        )}
                                       </p>
                                     );
                                   })}
-                                  
+
                                   {/* Timestamp and Audio Seek (for the first message in the group) */}
                                   <div
                                     className={cn(
                                       "flex items-center gap-2 mt-2 text-xs text-gray-500",
-                                      group.speaker === "Patient" && "flex-row-reverse"
+                                      group.speaker === "Patient" &&
+                                        "flex-row-reverse"
                                     )}
                                   >
                                     <span>
                                       {consultationStartTime
-                                        ? `${Math.floor(relativeTime / 60)}:${String(
+                                        ? `${Math.floor(
+                                            relativeTime / 60
+                                          )}:${String(
                                             Math.floor(relativeTime % 60)
                                           ).padStart(2, "0")}`
                                         : new Date(

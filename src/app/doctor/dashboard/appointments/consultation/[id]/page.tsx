@@ -916,7 +916,7 @@ export default function EnhancedConsultationPage({
           <p className="text-gray-600 mb-4">
             The requested appointment could not be found.
           </p>
-          <Link href="/dashboard/appointments">
+          <Link href="/doctor/dashboard/appointments">
             <motion.div
               variants={buttonHoverVariants}
               whileHover="hover"
@@ -1163,11 +1163,11 @@ export default function EnhancedConsultationPage({
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-start gap-4">
         {/* Main Chat Area */}
-        <div className="xl:col-span-2 grid gap-4">
+        <div className="flex-1 xl:flex-[2] flex flex-col gap-4">
           {/* Recording Status */}
-          <Card>
+          <Card className="h-fit">
             <CardHeader>
               <CardTitle className="flex items-center space-x-2">
                 <Mic className="h-5 w-5" />
@@ -1177,7 +1177,7 @@ export default function EnhancedConsultationPage({
                 )}
               </CardTitle>
             </CardHeader>
-            <CardContent className="gap-4">
+            <CardContent className="pb-4">
               <div className={cn(recordedAudio && "flex flex-col gap-2 mb-4")}>
                 {/* Main Controls Row */}
                 <div className="flex flex-col md:flex-row md:items-center gap-3">
@@ -1427,7 +1427,7 @@ export default function EnhancedConsultationPage({
           </Card>
 
           {/* Enhanced Messages Display */}
-          <Card>
+          <Card className="h-fit">
             <CardHeader>
               <CardTitle className="flex items-center space-x-2">
                 <Mic className="h-5 w-5" />
@@ -1459,7 +1459,7 @@ export default function EnhancedConsultationPage({
                   return (
                     <div
                       ref={messagesContainerRef}
-                      className="space-y-3 md:space-y-4 max-h-80 md:max-h-96 overflow-y-auto"
+                      className="space-y-3 md:space-y-4 max-h-[50vh] overflow-y-auto"
                       onScroll={() => {
                         if (!isUserScrolling) {
                           setIsUserScrolling(true);
@@ -1675,7 +1675,7 @@ export default function EnhancedConsultationPage({
           {(isRecording ||
             recordingState !== "stopped" ||
             suggestedQuestions.length > 0) && (
-            <Card>
+            <Card className="h-fit">
               <CardHeader>
                 <CardTitle className="flex items-center">
                   <div className="flex items-center space-x-2">
@@ -1747,9 +1747,9 @@ export default function EnhancedConsultationPage({
         </div>
 
         {/* Enhanced Sidebar */}
-        <div className="xl:col-span-1 grid gap-4">
+        <div className="flex-1 xl:flex-[1] flex flex-col gap-4">
           {/* AI Summary */}
-          <Card>
+          <Card className="h-fit">
             <CardHeader>
               <CardTitle className="flex items-center space-x-2">
                 <FileText className="h-5 w-5" />
@@ -1758,29 +1758,28 @@ export default function EnhancedConsultationPage({
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <motion.div
-                  variants={buttonHoverVariants}
-                  whileHover="hover"
-                  whileTap="tap"
-                >
-                  <Button
-                    onClick={generateSummary}
-                    disabled={isGeneratingSummary}
-                    className="w-full"
-                    variant="outline"
+                {!summary ? (
+                  <motion.div
+                    variants={buttonHoverVariants}
+                    whileHover="hover"
+                    whileTap="tap"
                   >
-                    {isGeneratingSummary ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-4 w-4 mr-2" />
-                    )}
-                    Generate AI Summary
-                  </Button>
-                </motion.div>
-
-                {summary && (
+                    <Button
+                      onClick={generateSummary}
+                      disabled={isGeneratingSummary}
+                      className="w-full"
+                      variant="outline"
+                    >
+                      {isGeneratingSummary ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-4 w-4 mr-2" />
+                      )}
+                      Generate AI Summary
+                    </Button>
+                  </motion.div>
+                ) : (
                   <>
-                    <MarkdownDisplay content={summary} />
                     <motion.div
                       variants={buttonHoverVariants}
                       whileHover="hover"
@@ -1808,6 +1807,7 @@ export default function EnhancedConsultationPage({
                         Download Medical Report
                       </Button>
                     </motion.div>
+                    <MarkdownDisplay content={summary} />
                   </>
                 )}
               </div>
@@ -1815,7 +1815,7 @@ export default function EnhancedConsultationPage({
           </Card>
 
           {/* Enhanced Session Stats */}
-          <Card>
+          <Card className="h-fit">
             <CardHeader>
               <CardTitle>Live Session Statistics</CardTitle>
             </CardHeader>
