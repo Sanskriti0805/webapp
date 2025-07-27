@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useUser, useClerk } from "@clerk/nextjs";
 import DoctorRegistrationModal from '@/components/doctor-registration-modal';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 export function NavUser() {
   const { isMobile } = useSidebar();
@@ -36,31 +36,7 @@ export function NavUser() {
 
   // Modal state and doctor data
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [doctor, setDoctor] = useState(null);
 
-  // Fetch doctor data when modal opens
-  const fetchDoctorData = async () => {
-    try {
-      const response = await fetch('/api/auth/get-doctor', {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setDoctor(data.data);
-      } else {
-        setDoctor(null);
-      }
-    } catch {
-      setDoctor(null);
-    }
-  };
-
-  useEffect(() => {
-    if (showProfileModal) {
-      fetchDoctorData();
-    }
-  }, [showProfileModal]);
 
   if (!user) {
     return null;
@@ -146,8 +122,6 @@ export function NavUser() {
       <DoctorRegistrationModal
         isOpen={showProfileModal}
         onClose={() => setShowProfileModal(false)}
-        onSuccess={fetchDoctorData}
-        initialData={doctor || {}}
       />
     </>
   );
