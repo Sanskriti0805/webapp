@@ -5,6 +5,7 @@ import {
   CREATE_DOCTOR, 
   UPDATE_DOCTOR, 
   DELETE_DOCTOR,
+  DOCTOR_AVAILABILITY,
 } from '../actions/doctor';
 
 // API functions
@@ -30,3 +31,9 @@ export const updateDoctorProfile = (doctorData: unknown) =>
 // Fetch current doctor info (for authenticated doctor)
 export const fetchDoctorInfo = () =>
   apiGet(GET_DOCTOR, '/api/auth/get-doctor');
+
+export const fetchDoctorAvailability = () =>
+  apiGet(DOCTOR_AVAILABILITY, '/api/doctors/availability');
+
+export const updateDoctorAvailability = (doctorData: unknown) =>
+  apiPut(DOCTOR_AVAILABILITY, '/api/doctors/availability', doctorData);

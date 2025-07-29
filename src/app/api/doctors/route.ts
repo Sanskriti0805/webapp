@@ -14,6 +14,13 @@ export async function GET(request: NextRequest) {
       doctors = await MongoService.getDoctors()
     }
 
+    // Filter out doctors who have no availability configured
+    doctors = doctors.filter(doctor => 
+      doctor.availability && 
+      doctor.availability.length > 0 && 
+      doctor.availability.some(day => day.isAvailable)
+    )
+
     return NextResponse.json({
       success: true,
       data: doctors
@@ -33,6 +40,13 @@ export async function GET(request: NextRequest) {
       } else {
         doctors = MockDatabase.getDoctors()
       }
+
+      // Filter out doctors who have no availability configured
+      doctors = doctors.filter(doctor => 
+        doctor.availability && 
+        doctor.availability.length > 0 && 
+        doctor.availability.some(day => day.isAvailable)
+      )
 
       return NextResponse.json({
         success: true,

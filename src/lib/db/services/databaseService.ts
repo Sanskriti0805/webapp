@@ -5,7 +5,7 @@ import Appointment from '../models/Appointment'
 
 export class DatabaseService {
   // Doctor operations
-  static async getDoctors(): Promise<Doctor[]> {
+  static async getDoctors(): Promise<IDoctor[]> {
     await dbConnect()
     const doctors = await Doctor.find({ isActive: true }).lean()
     return doctors.map(doc => ({
@@ -13,10 +13,10 @@ export class DatabaseService {
       id: doc._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    })) as unknown as Doctor[]
+    })) as unknown as IDoctor[]
   }
 
-  static async getDoctorById(id: string): Promise<Doctor | null> {
+  static async getDoctorById(id: string): Promise<IDoctor | null> {
     await dbConnect()
     const doctor = await Doctor.findOne({ _id: id, isActive: true }).lean()
     if (!doctor) return null
@@ -26,10 +26,10 @@ export class DatabaseService {
       id: doctor._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as Doctor
+    } as unknown as IDoctor
   }
 
-  static async getDoctorByClerkId(clerkUserId: string): Promise<Doctor | null> {
+  static async getDoctorByClerkId(clerkUserId: string): Promise<IDoctor | null> {
     await dbConnect()
     const doctor = await Doctor.findOne({ clerkUserId, isActive: true }).lean()
     if (!doctor) return null
@@ -39,10 +39,10 @@ export class DatabaseService {
       id: doctor._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as Doctor
+    } as unknown as IDoctor
   }
 
-  static async getDoctorsBySpecialty(specialty: string): Promise<Doctor[]> {
+  static async getDoctorsBySpecialty(specialty: string): Promise<IDoctor[]> {
     await dbConnect()
     const doctors = await Doctor.find({
       isActive: true,
@@ -54,10 +54,10 @@ export class DatabaseService {
       id: doc._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    })) as unknown as Doctor[]
+    })) as unknown as IDoctor[]
   }
 
-  static async createDoctor(doctorData: Omit<Doctor, 'id' | 'createdAt' | 'updatedAt'>): Promise<Doctor> {
+  static async createDoctor(doctorData: Omit<IDoctor, 'id' | 'createdAt' | 'updatedAt'>): Promise<IDoctor> {
     await dbConnect()
     const doctor = new Doctor(doctorData)
     const savedDoctor = await doctor.save()
@@ -67,15 +67,33 @@ export class DatabaseService {
       id: (savedDoctor._id as { toString(): string })?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as Doctor
+    } as unknown as IDoctor
   }
 
-  static async updateDoctor(id: string, updates: Partial<Doctor>): Promise<Doctor | null> {
+  static async updateDoctor(id: string, updates: Partial<IDoctor>): Promise<IDoctor | null> {
     await dbConnect()
+    
+    // Handle undefined values by removing them from the database
+    const updateData: Record<string, unknown> = { updatedAt: new Date() }
+    const unsetData: Record<string, string> = {}
+    
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === undefined) {
+        unsetData[key] = ""
+      } else {
+        updateData[key] = value
+      }
+    }
+    
+    const updateOperation: Record<string, unknown> = { $set: updateData }
+    if (Object.keys(unsetData).length > 0) {
+      updateOperation.$unset = unsetData
+    }
+    
     const doctor = await Doctor.findByIdAndUpdate(
       id,
-      { ...updates, updatedAt: new Date() },
-      { new: true }
+      updateOperation,
+      { new: true , lean: true}
     ).lean()
     
     if (!doctor) return null
@@ -85,7 +103,7 @@ export class DatabaseService {
       id: doctor._id?.toString() || '',
       _id: undefined,
       __v: undefined
-    } as unknown as Doctor
+    } as unknown as IDoctor
   }
 
   static async deleteDoctor(id: string): Promise<boolean> {
@@ -111,7 +129,7 @@ export class DatabaseService {
   static async getPatientById(id: string): Promise<Patient | null> {
     await dbConnect()
     const patient = await Patient.findOne({ _id: id, isActive: true }).lean()
-    if (!patient) return null
+    if (!patient) return null 
     
     return {
       ...patient,

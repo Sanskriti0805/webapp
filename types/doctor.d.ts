@@ -1,6 +1,6 @@
 // Doctor related types
 
-interface Doctor {
+interface IDoctor {
   id: string
   clerkUserId?: string
   name: string
@@ -14,23 +14,42 @@ interface Doctor {
   bio: string
   education: string[]
   languages: string[]
-  availability: DoctorAvailability[]
+  slots: IAvailabilitySlot[]
   image?: string
   isActive: boolean
   createdAt: Date
   updatedAt: Date
+  defaultSessionDuration: number
+  maxPatientsPerDay: number
+  advanceBookingDays: number
 }
 
-interface DoctorAvailability {
-  dayOfWeek: number // 0 = Sunday, 1 = Monday, etc.
-  startTime: string // "09:00"
-  endTime: string // "17:00"
-  slotDuration: number // in minutes, e.g., 30
-  breakTimes?: {
-    startTime: string
-    endTime: string
-  }[]
+interface IAvailabilityTimeRange {
+  startTime: string;
+  endTime: string;
 }
+
+interface IAvailabilitySlot {
+  id: string;
+  startDate: string;
+  daysOfWeek: number[];
+  isRecurring: boolean;
+  repeatUntil?: string;
+  frequency: 'weekly' | 'monthly';
+  timeRanges: string | IAvailabilityTimeRange[]; // Stored as JSON string in DB, parsed to array in API
+  timeZone: string;
+}
+
+// Form state interface for adding new availability slots
+interface IAvailabilitySlotForm {
+  daysOfWeek: number[];
+  isRecurring: boolean;
+  frequency: 'weekly' | 'monthly';
+  startDate?: string;
+  repeatUntil?: string;
+  timeRanges: IAvailabilityTimeRange[];
+}
+
 
 // API response types
-type DoctorsResponse = ApiResponse<Doctor[]>; 
+type IDoctorsResponse = IApiResponse<IDoctor[]>; 

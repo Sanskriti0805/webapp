@@ -122,10 +122,10 @@ export const doctorQuerySchema = z.object({
 })
 
 export const appointmentQuerySchema = z.object({
-  patientId: z.string().optional(),
-  doctorId: z.string().optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format').optional(),
-  status: z.enum(['scheduled', 'completed', 'cancelled', 'no-show']).optional(),
+  patientId: z.string().nullable().optional(),
+  doctorId: z.string().nullable().optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format').nullable().optional(),
+  status: z.enum(['scheduled', 'completed', 'cancelled', 'no-show']).nullable().optional(),
 })
 
 // Role selection schema

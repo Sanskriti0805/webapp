@@ -1,14 +1,14 @@
 // API related types
 
 // API response types
-interface ApiResponse<T = unknown> {
+interface IApiResponse<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
   message?: string;
 }
 
-interface PaginatedResponse<T> extends ApiResponse<T[]> {
+interface IPaginatedResponse<T> extends IApiResponse<T[]> {
   pagination: {
     page: number;
     limit: number;
@@ -18,7 +18,7 @@ interface PaginatedResponse<T> extends ApiResponse<T[]> {
 }
 
 // Error response types
-interface ApiError {
+interface IApiError {
   error: string;
   message?: string;
   statusCode: number;

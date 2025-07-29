@@ -1,4 +1,4 @@
-import { CREATE_DOCTOR, GET_DOCTOR, GET_DOCTORS, UPDATE_DOCTOR } from '../actions/doctor';
+import { CREATE_DOCTOR, DOCTOR_AVAILABILITY, GET_DOCTOR, GET_DOCTORS, UPDATE_DOCTOR } from '../actions/doctor';
 import { IN_PROGRESS, SUCCESS, ERROR } from '../utils/actionTypes';
 // Action-specific state interface
 interface ActionState<T> {
@@ -11,8 +11,9 @@ interface ActionState<T> {
 // State interface with separate states for each action
 interface DoctorState {  
   // Individual action states
-  getDoctors: ActionState<Doctor[]>;
-  doctor: ActionState<Doctor>;
+  getDoctors: ActionState<IDoctor[]>;
+  doctor: ActionState<IDoctor>;
+  doctorAvailability: ActionState<Partial<IDoctor>>;
 }
 
 // Initial action state
@@ -28,12 +29,19 @@ const initialActionStateGetDoctors: ActionState<Doctor[]> = {
   error: null,
   data: null,
 };
+const initialActionStateDoctorAvailability: ActionState<Partial<IDoctor>> = {
+  loading: false,
+  success: false,
+  error: null,
+  data: null,
+};
 
 // Initial state
 const initialState: DoctorState = {
   // Initialize each action state
   doctor: initialActionStateDoctor,
   getDoctors: initialActionStateGetDoctors,
+  doctorAvailability: initialActionStateDoctorAvailability,
 };
 
 // Manual switch cases organized by action type
@@ -109,6 +117,22 @@ const doctorSlice = (state = initialState, action: { type: string; payload?: unk
         doctor: { ...state.doctor, loading: false, success: false, error: action.payload as string }
       };
 
+    // DOCTOR_AVAILABILITY actions
+    case DOCTOR_AVAILABILITY + IN_PROGRESS:
+      return { 
+        ...state, 
+        doctorAvailability: { ...state.doctorAvailability, loading: true, success: false, error: null }
+      };
+    case DOCTOR_AVAILABILITY + SUCCESS:
+      return { 
+        ...state, 
+        doctorAvailability: { ...state.doctorAvailability, loading: false, success: true, error: null, data: action.payload as DoctorAvailability }
+      };
+    case DOCTOR_AVAILABILITY + ERROR:
+      return { 
+        ...state, 
+        doctorAvailability: { ...state.doctorAvailability, loading: false, success: false, error: action.payload as string }
+      };
     default:
       return state;
   }

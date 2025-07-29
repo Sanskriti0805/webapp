@@ -23,7 +23,7 @@ export default function DoctorDashboard() {
   
 
   useEffect(() => {
-    if (isLoaded && user) {
+    if (isLoaded && user && !isFetchDoctorDataCalled.current) {
       isFetchDoctorDataCalled.current = true;
       // Fetch doctor data from Redux store
       fetchDoctorData();
@@ -32,7 +32,11 @@ export default function DoctorDashboard() {
 
   const fetchDoctorData = async () => {
     try {
-     await fetchDoctorInfo()
+      console.log('fetching doctor data')
+     const response = await fetchDoctorInfo()
+     
+      console.log(response)
+    
     } catch (error) {
       console.error('Error fetching doctor data:', error)
    
@@ -72,8 +76,8 @@ export default function DoctorDashboard() {
   }
 
   return (
-    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-      <div className="flex items-center justify-between space-y-2">
+    <>
+      <div className="flex items-center justify-between space-y-2 mb-4">
         <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
         <div className="flex items-center space-x-2">
           <Button onClick={() => router.push('/doctor/dashboard/appointments')}>
@@ -81,7 +85,7 @@ export default function DoctorDashboard() {
           </Button>
         </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Appointments</CardTitle>
@@ -199,6 +203,6 @@ export default function DoctorDashboard() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </>
   );
 }

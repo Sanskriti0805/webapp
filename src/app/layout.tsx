@@ -4,6 +4,7 @@ import { ClerkProvider } from '@clerk/nextjs'
 import "./globals.css";
 import ReduxProvider from '@/components/ReduxProvider';
 import { AppointmentProvider } from "@/context/AppointmentContext";
+import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,6 +33,7 @@ export default function RootLayout({
           <html lang="en" suppressHydrationWarning>
             <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
               {children}
+              <Toaster />
             </body>
           </html>
         </AppointmentProvider>

@@ -9,8 +9,7 @@ export async function GET(
   try {
     const { id: doctorId } = await params
     const { searchParams } = new URL(request.url)
-    const days = parseInt(searchParams.get('days') || '14')
-
+    
     // Validate doctor exists
     const doctor = await MongoService.getDoctorById(doctorId)
     if (!doctor) {
@@ -20,18 +19,28 @@ export async function GET(
       )
     }
 
+    // Use doctor's advance booking days setting, with fallback to 14 days
+    const requestedDays = parseInt(searchParams.get('days') || '0')
+    const doctorAdvanceDays = doctor.advanceBookingDays || 14
+    const maxDays = requestedDays > 0 ? Math.min(requestedDays, doctorAdvanceDays) : doctorAdvanceDays
+
     // Generate availability using server-side manager
+    // We need to generate more days to account for days when doctor is not available
+    const generateDays = Math.min(maxDays * 2, 30) // Generate up to 2x the requested days to account for unavailable days
     const availability = await ServerTimeSlotManager.generateAvailabilityForDays(
       doctorId,
-      Math.min(days, 30) // Limit to 30 days max
+      generateDays
     )
+
+    // Limit the response to the requested number of available days
+    const limitedAvailability = availability.slice(0, maxDays)
 
     return NextResponse.json({
       success: true,
       data: {
         doctorId,
         doctorName: doctor.name,
-        availability
+        availability: limitedAvailability
       }
     })
   } catch (error) {
