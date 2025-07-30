@@ -15,7 +15,7 @@ export async function GET() {
     }
 
     // Get existing patient record
-    const patient = await DatabaseService.getPatientByClerkId(user.id)
+    const patient = await DatabaseService.getPatientByClerkUserId(user.id)
     console.log('patient--------------------', patient)
     
     if (!patient) {

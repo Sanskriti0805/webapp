@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentUser } from '@clerk/nextjs/server'
 import { DatabaseService } from '@/lib/db/services/databaseService'
-import { Types } from 'mongoose'
 
 
 export async function GET(
@@ -22,21 +21,19 @@ export async function GET(
     const { id: doctorId } = await params
 
     // Get appointments for the doctor
-    const appointments = await DatabaseService.getAppointmentsByDoctor(doctorId)
+    const appointments = await DatabaseService.getAppointments({ doctorId })
     // console.log('appointments', appointments)
     // Populate patient information for each appointment
     const appointmentsWithPatientInfo = await Promise.all(
-      appointments.map(async (appointment) => {
-        // Check if patientId is a valid ObjectId before trying to fetch
+      appointments.map(async (appointment: any) => {
+        // Check if patientId exists before trying to fetch
         let patient = null
-        if (appointment.patientId && Types.ObjectId.isValid(appointment.patientId)) {
+        if (appointment.patientId) {
           try {
             patient = await DatabaseService.getPatientById(appointment.patientId)
           } catch (error) {
             console.warn(`Failed to fetch patient ${appointment.patientId}:`, error)
           }
-        } else {
-          console.warn(`Invalid patient ID format: ${appointment.patientId}`)
         }
         
         return {

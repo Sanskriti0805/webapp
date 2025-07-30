@@ -8,7 +8,7 @@ export async function PUT(request: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const doctor = await DatabaseService.getDoctorByClerkId(user.id);
+    const doctor = await DatabaseService.getDoctorByClerkUserId(user.id);
     if (!doctor) {
       return NextResponse.json({ error: 'Doctor record not found' }, { status: 404 });
     }

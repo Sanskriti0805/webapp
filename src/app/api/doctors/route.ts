@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoService } from '@/lib/db/mongoService'
-import { MockDatabase } from '@/lib/db/mockData'
+import { DatabaseService } from '@/lib/db/services/databaseService'
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,16 +8,15 @@ export async function GET(request: NextRequest) {
 
     let doctors
     if (specialty) {
-      doctors = await MongoService.getDoctorsBySpecialty(specialty)
+      doctors = await DatabaseService.getDoctorsBySpecialty(specialty)
     } else {
-      doctors = await MongoService.getDoctors()
+      doctors = await DatabaseService.getDoctors()
     }
 
     // Filter out doctors who have no availability configured
-    doctors = doctors.filter(doctor => 
-      doctor.availability && 
-      doctor.availability.length > 0 && 
-      doctor.availability.some(day => day.isAvailable)
+    doctors = doctors.filter((doctor: IDoctor) => 
+      doctor.slots && 
+      doctor.slots.length > 0
     )
 
     return NextResponse.json({
@@ -26,39 +24,10 @@ export async function GET(request: NextRequest) {
       data: doctors
     })
   } catch (error) {
-    console.error('Error fetching doctors from MongoDB:', error)
-    
-    // Fallback to mock data if MongoDB is not available
-    try {
-      console.log('Falling back to mock data...')
-      const { searchParams } = new URL(request.url)
-      const specialty = searchParams.get('specialty')
-
-      let doctors
-      if (specialty) {
-        doctors = MockDatabase.getDoctorsBySpecialty(specialty)
-      } else {
-        doctors = MockDatabase.getDoctors()
-      }
-
-      // Filter out doctors who have no availability configured
-      doctors = doctors.filter(doctor => 
-        doctor.availability && 
-        doctor.availability.length > 0 && 
-        doctor.availability.some(day => day.isAvailable)
-      )
-
-      return NextResponse.json({
-        success: true,
-        data: doctors,
-        note: 'Using mock data (MongoDB not available)'
-      })
-    } catch (fallbackError) {
-      console.error('Error with fallback to mock data:', fallbackError)
-      return NextResponse.json(
-        { error: 'Failed to fetch doctors from both MongoDB and mock data' },
-        { status: 500 }
-      )
-    }
+    console.error('Error fetching doctors from database:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch doctors from database' },
+      { status: 500 }
+    )
   }
 } 

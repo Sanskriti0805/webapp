@@ -8,8 +8,8 @@ export interface AuthenticatedUser {
   firstName?: string
   lastName?: string
   role: 'doctor' | 'patient' | null
-  doctorRecord?: Doctor
-  patientRecord?: Patient
+  doctorRecord?: IDoctor
+  patientRecord?: any
 }
 
 export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
@@ -19,14 +19,14 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
 
     const role = user.unsafeMetadata?.role as 'doctor' | 'patient' | null
     
-    let doctorRecord: Doctor | undefined = undefined
-    let patientRecord: Patient | undefined = undefined
+    let doctorRecord: IDoctor | undefined = undefined
+    let patientRecord: any = undefined
 
     if (role === 'doctor') {
-      const doctor = await DatabaseService.getDoctorByClerkId(user.id)
+      const doctor = await DatabaseService.getDoctorByClerkUserId(user.id)
       doctorRecord = doctor || undefined
     } else if (role === 'patient') {
-      const patient = await DatabaseService.getPatientByClerkId(user.id)
+      const patient = await DatabaseService.getPatientByClerkUserId(user.id)
       patientRecord = patient || undefined
     }
 
