@@ -36,7 +36,7 @@ interface IAvailabilitySlot {
   isRecurring: boolean;
   repeatUntil?: string;
   frequency: 'weekly' | 'monthly';
-  timeRanges: string | IAvailabilityTimeRange[]; // Stored as JSON string in DB, parsed to array in API
+  timeRanges: IAvailabilityTimeRange[]; // Always an array in frontend format
   timeZone: string;
 }
 

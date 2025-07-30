@@ -32,7 +32,7 @@ export async function POST() {
     // Extract phone number from Clerk user data
     const primaryPhone = user.phoneNumbers?.[0]?.phoneNumber || ''
     
-    // Create doctor data with default values and slots
+    // Create doctor data with default values (no slots - doctor must configure availability)
     const doctorData = {
       clerkUserId: user.id,
       name: `Dr. ${firstName} ${lastName}`.trim() || 'Dr. Unknown',
@@ -46,21 +46,7 @@ export async function POST() {
       bio: 'Professional healthcare provider', // Will be updated later
       education: ['Medical Degree'], // Will be updated later
       languages: ['English'], // Default
-      slots: [
-        // Default availability: Monday to Friday, 9 AM to 5 PM
-        {
-          startDate: new Date().toISOString().split('T')[0], // Today's date
-          timeRanges: JSON.stringify([
-            { start: '09:00', end: '12:00' },
-            { start: '13:00', end: '17:00' }
-          ]),
-          daysOfWeek: [1, 2, 3, 4, 5], // Monday to Friday
-          isRecurring: true,
-          repeatUntil: new Date(new Date().getFullYear() + 1, 11, 31).toISOString().split('T')[0], // End of next year
-          frequency: 'weekly',
-          timeZone: 'America/New_York'
-        }
-      ],
+      // No slots - doctor must configure availability settings
       isActive: true
     }
 

@@ -1,0 +1,52 @@
+import { PrismaClient } from '@prisma/client'
+import { RRuleSlotManager } from '../src/lib/utils/rruleSlots'
+
+const prisma = new PrismaClient()
+
+async function testRRule() {
+  try {
+    console.log('Testing RRULE system...')
+    
+    // Get the doctor slot from database
+    const slot = await prisma.doctorSlot.findFirst({
+      where: { doctorId: 'cmdq8pk800002jfebs8z6rns7' }
+    })
+    
+    if (!slot) {
+      console.log('No slot found')
+      return
+    }
+    
+    console.log('Found slot:', {
+      id: slot.id,
+      startDate: slot.startDate,
+      endDate: slot.endDate,
+      timeRanges: slot.timeRanges,
+      rrule: slot.rrule,
+      timeZone: slot.timeZone
+    })
+    
+    // Parse time ranges
+    const timeRanges = RRuleSlotManager.parseTimeRanges(slot.timeRanges)
+    console.log('Parsed time ranges:', timeRanges)
+    
+    // Generate availability slots
+    const availability = RRuleSlotManager.generateAvailabilitySlots(
+      slot.startDate,
+      slot.endDate,
+      timeRanges,
+      slot.rrule,
+      14
+    )
+    
+    console.log('Generated availability:', availability)
+    
+  } catch (error) {
+    console.error('Error testing RRULE:', error)
+  } finally {
+    await prisma.$disconnect()
+  }
+}
+
+// Run the test
+testRRule() 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { DatabaseService } from '@/lib/db/services/databaseService'
 import { currentUser } from '@clerk/nextjs/server'
+import { RRuleSlotManager } from '@/lib/utils/rruleSlots'
 
 export async function GET() {
   try {
@@ -14,39 +15,14 @@ export async function GET() {
       return NextResponse.json({ error: 'Doctor not found' }, { status: 404 })
     }
 
-    // Parse timeRanges back from JSON string to objects in GET response
-    const processedSlots = (doctor.slots || []).map(slot => {
-      let parsedTimeRanges = []
-      if (typeof slot.timeRanges === 'string') {
-        try {
-          parsedTimeRanges = JSON.parse(slot.timeRanges)
-        } catch (error) {
-          console.error('Error parsing timeRanges in GET:', error)
-          parsedTimeRanges = []
-        }
-      } else {
-        parsedTimeRanges = slot.timeRanges || []
-      }
-      
-      return {
-        ...slot,
-        timeRanges: parsedTimeRanges
-      }
-    })
-
-    // Return both old and new format for backward compatibility
-    const normalizedAvailability = doctor.availability?.map(day => ({
-      ...day,
-      isAvailable: day.isAvailable !== undefined ? day.isAvailable : true
-    })) || []
+    // DatabaseService already converts slots from RRULE format to frontend format
+    const processedSlots = doctor.slots || []
 
     return NextResponse.json({
       success: true,
       data: {
-        availability: normalizedAvailability, // Keep for backward compatibility
-        slots: processedSlots, // Parsed timeRanges from JSON string
+        slots: processedSlots, // Already converted from RRULE format by DatabaseService
         defaultSessionDuration: doctor.defaultSessionDuration,
-        timezone: doctor.timezone,
         maxPatientsPerDay: doctor.maxPatientsPerDay,
         advanceBookingDays: doctor.advanceBookingDays
       }
@@ -150,14 +126,43 @@ export async function PUT(request: NextRequest) {
 
     // Update with new slots format if provided
     if (slots !== undefined) {
-      // Stringify timeRanges in each slot before saving
-      const processedSlots = slots.map(slot => ({
-        ...slot,
-        timeRanges: JSON.stringify(slot.timeRanges || [])
-      }))
+      // Convert new slot format to RRULE format for database storage
+      const processedSlots = slots.map(slot => {
+        // Generate RRULE string from slot configuration
+        let rruleString = ''
+        
+        if (slot.isRecurring && slot.daysOfWeek && slot.daysOfWeek.length > 0) {
+          // For recurring slots, create RRULE with specified days of week
+          const startDate = new Date(slot.startDate)
+          const endDate = slot.repeatUntil ? new Date(slot.repeatUntil) : undefined
+          
+          rruleString = RRuleSlotManager.createRRuleString({
+            startDate,
+            endDate,
+            daysOfWeek: slot.daysOfWeek,
+            frequency: slot.frequency || 'weekly'
+          })
+        } else {
+          // For non-recurring slots, create RRULE for just the specific date
+          const startDate = new Date(slot.startDate)
+          const dayOfWeek = startDate.getDay() === 0 ? 7 : startDate.getDay() // Convert Sunday from 0 to 7
+          
+          rruleString = RRuleSlotManager.createRRuleString({
+            startDate,
+            daysOfWeek: [dayOfWeek],
+            frequency: 'weekly'
+          })
+        }
+        
+        return {
+          id: slot.id,
+          timeRanges: JSON.stringify(slot.timeRanges || []),
+          rrule: rruleString
+        }
+      })
       
       updateData.slots = processedSlots
-      console.log('PUT /api/doctors/availability - Setting slots in updateData (with stringified timeRanges):', processedSlots)
+      console.log('PUT /api/doctors/availability - Setting slots in updateData (with RRULE):', processedSlots)
     }
     
     console.log('PUT /api/doctors/availability - Final updateData:', updateData)
@@ -170,9 +175,7 @@ export async function PUT(request: NextRequest) {
     if (defaultSessionDuration !== undefined) {
       updateData.defaultSessionDuration = defaultSessionDuration
     }
-    if (timezone !== undefined) {
-      updateData.timezone = timezone
-    }
+    // Note: timezone is not stored in the database schema, so we skip it
     if (maxPatientsPerDay !== undefined) {
       updateData.maxPatientsPerDay = maxPatientsPerDay
     }
@@ -193,28 +196,9 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to update doctor' }, { status: 500 })
     }
 
-    // Parse timeRanges back from JSON string to objects in response
-    const processedSlots = (updatedDoctor?.slots || []).map(slot => {
-      let parsedTimeRanges = []
-      if (typeof slot.timeRanges === 'string') {
-        try {
-          parsedTimeRanges = JSON.parse(slot.timeRanges)
-        } catch (error) {
-          console.error('Error parsing timeRanges in PUT response:', error)
-          parsedTimeRanges = []
-        }
-      } else {
-        parsedTimeRanges = slot.timeRanges || []
-      }
-      
-      return {
-        ...slot,
-        timeRanges: parsedTimeRanges
-      }
-    })
-
+    // DatabaseService already converts slots from RRULE format to frontend format
     const responseData = {
-      slots: processedSlots,
+      slots: updatedDoctor?.slots || [],
       defaultSessionDuration: updatedDoctor?.defaultSessionDuration || 30,
       maxPatientsPerDay: updatedDoctor?.maxPatientsPerDay || 20,
       advanceBookingDays: updatedDoctor?.advanceBookingDays || 30,

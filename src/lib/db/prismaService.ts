@@ -1,4 +1,5 @@
 import prisma from './prisma'
+import { RRule } from 'rrule'
 
 // Type definitions for function parameters
 type CreateDoctorData = {
@@ -20,13 +21,8 @@ type CreateDoctorData = {
   maxPatientsPerDay?: number
   advanceBookingDays?: number
   slots?: Array<{
-    startDate: string
     timeRanges: string
-    daysOfWeek: number[]
-    isRecurring: boolean
-    repeatUntil?: string | null
-    frequency: string
-    timeZone: string
+    rrule: string
   }>
 }
 
@@ -85,6 +81,101 @@ type CreateAppointmentData = {
 type UpdateAppointmentData = Partial<CreateAppointmentData>
 
 export class PrismaService {
+  // Helper function to parse RRULE and reconstruct expected interface
+  static parseSlotFromRRule(slot: { id: string; timeRanges: string; rrule: string }) {
+    // Parse timeRanges from JSON string to array
+    let parsedTimeRanges = []
+    if (typeof slot.timeRanges === 'string') {
+      try {
+        parsedTimeRanges = JSON.parse(slot.timeRanges)
+      } catch (error) {
+        console.error('Error parsing timeRanges in parseSlotFromRRule:', error)
+        parsedTimeRanges = []
+      }
+    } else {
+      parsedTimeRanges = slot.timeRanges || []
+    }
+
+    try {
+      if (!slot.rrule) {
+        // Fallback for slots without RRULE
+        return {
+          id: slot.id,
+          startDate: new Date().toISOString().split('T')[0], // Today as fallback
+          daysOfWeek: [],
+          isRecurring: false,
+          frequency: 'weekly' as const,
+          timeRanges: parsedTimeRanges,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+        }
+      }
+
+      // Parse RRULE
+      const rrule = RRule.fromString(slot.rrule)
+      const options = rrule.origOptions
+
+      // Extract start date from DTSTART
+      const dtstartMatch = slot.rrule.match(/DTSTART[^:]*:([^\r\n]+)/)
+      let startDate = new Date().toISOString().split('T')[0] // Default to today
+      if (dtstartMatch) {
+        const startDateStr = dtstartMatch[1]
+        // Parse YYYYMMDDTHHMMSS format
+        const year = startDateStr.substring(0, 4)
+        const month = startDateStr.substring(4, 6)
+        const day = startDateStr.substring(6, 8)
+        startDate = `${year}-${month}-${day}`
+      }
+
+      // Extract days of week from RRULE
+      const daysOfWeek: number[] = []
+      if (options.byweekday) {
+        const weekdays = [RRule.MO, RRule.TU, RRule.WE, RRule.TH, RRule.FR, RRule.SA, RRule.SU]
+        const byweekdayArray = Array.isArray(options.byweekday) ? options.byweekday : [options.byweekday]
+        byweekdayArray.forEach((day: any) => {
+          const index = weekdays.indexOf(day)
+          if (index !== -1) {
+            daysOfWeek.push(index + 1) // Convert to 1-7 format
+          }
+        })
+      }
+
+      // Determine frequency
+      let frequency: 'weekly' | 'monthly' = 'weekly'
+      if (options.freq === RRule.MONTHLY) {
+        frequency = 'monthly'
+      }
+
+      // Extract end date from UNTIL
+      let repeatUntil: string | undefined
+      if (options.until) {
+        repeatUntil = options.until.toISOString().split('T')[0]
+      }
+
+      return {
+        id: slot.id,
+        startDate,
+        daysOfWeek,
+        isRecurring: daysOfWeek.length > 0 || frequency !== 'weekly',
+        frequency,
+        repeatUntil,
+        timeRanges: parsedTimeRanges,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+      }
+    } catch (error) {
+      console.error('Error parsing RRULE for slot:', slot.id, error)
+      // Fallback for parsing errors
+      return {
+        id: slot.id,
+        startDate: new Date().toISOString().split('T')[0],
+        daysOfWeek: [],
+        isRecurring: false,
+        frequency: 'weekly' as const,
+        timeRanges: parsedTimeRanges,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+      }
+    }
+  }
+
   // Doctor operations
   static async getDoctors() {
     const doctors = await prisma.doctor.findMany({
@@ -97,16 +188,7 @@ export class PrismaService {
     return doctors.map((doc) => ({
       ...doc,
       id: doc.id,
-      slots: doc.doctorSlots.map((slot) => ({
-        id: slot.id,
-        startDate: slot.startDate,
-        timeRanges: slot.timeRanges,
-        daysOfWeek: slot.daysOfWeek as number[],
-        isRecurring: slot.isRecurring,
-        repeatUntil: slot.repeatUntil,
-        frequency: slot.frequency,
-        timeZone: slot.timeZone
-      }))
+      slots: doc.doctorSlots.map((slot) => this.parseSlotFromRRule(slot))
     }))
   }
 
@@ -122,16 +204,7 @@ export class PrismaService {
     
     return {
       ...doctor,
-      slots: doctor.doctorSlots.map(slot => ({
-        id: slot.id,
-        startDate: slot.startDate,
-        timeRanges: slot.timeRanges,
-        daysOfWeek: slot.daysOfWeek as number[],
-        isRecurring: slot.isRecurring,
-        repeatUntil: slot.repeatUntil,
-        frequency: slot.frequency,
-        timeZone: slot.timeZone
-      }))
+      slots: doctor.doctorSlots.map(slot => this.parseSlotFromRRule(slot))
     }
   }
 
@@ -147,16 +220,7 @@ export class PrismaService {
     
     return {
       ...doctor,
-      slots: doctor.doctorSlots.map(slot => ({
-        id: slot.id,
-        startDate: slot.startDate,
-        timeRanges: slot.timeRanges,
-        daysOfWeek: slot.daysOfWeek as number[],
-        isRecurring: slot.isRecurring,
-        repeatUntil: slot.repeatUntil,
-        frequency: slot.frequency,
-        timeZone: slot.timeZone
-      }))
+      slots: doctor.doctorSlots.map(slot => this.parseSlotFromRRule(slot))
     }
   }
 
@@ -179,13 +243,8 @@ export class PrismaService {
       await prisma.doctorSlot.createMany({
         data: slots.map((slot) => ({
           doctorId: doctor.id,
-          startDate: slot.startDate,
           timeRanges: slot.timeRanges,
-          daysOfWeek: slot.daysOfWeek,
-          isRecurring: slot.isRecurring,
-          repeatUntil: slot.repeatUntil,
-          frequency: slot.frequency,
-          timeZone: slot.timeZone
+          rrule: slot.rrule
         }))
       })
     }
@@ -220,13 +279,8 @@ export class PrismaService {
         await prisma.doctorSlot.createMany({
           data: slots.map((slot: any) => ({
             doctorId: id,
-            startDate: slot.startDate,
             timeRanges: slot.timeRanges,
-            daysOfWeek: slot.daysOfWeek,
-            isRecurring: slot.isRecurring,
-            repeatUntil: slot.repeatUntil,
-            frequency: slot.frequency,
-            timeZone: slot.timeZone
+            rrule: slot.rrule
           }))
         })
       }
@@ -486,16 +540,7 @@ export class PrismaService {
     
     return doctors.map(doc => ({
       ...doc,
-      slots: doc.doctorSlots.map(slot => ({
-        id: slot.id,
-        startDate: slot.startDate,
-        timeRanges: slot.timeRanges,
-        daysOfWeek: slot.daysOfWeek as number[],
-        isRecurring: slot.isRecurring,
-        repeatUntil: slot.repeatUntil,
-        frequency: slot.frequency,
-        timeZone: slot.timeZone
-      }))
+      slots: doc.doctorSlots.map(slot => this.parseSlotFromRRule(slot))
     }))
   }
 

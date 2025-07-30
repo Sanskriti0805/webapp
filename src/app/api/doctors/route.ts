@@ -14,10 +14,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Filter out doctors who have no availability configured
-    doctors = doctors.filter((doctor: IDoctor) => 
-      doctor.slots && 
-      doctor.slots.length > 0
-    )
+    // doctors = doctors.filter((doctor: IDoctor) => 
+    //   doctor.slots && 
+    //   doctor.slots.length > 0
+    // )
 
     return NextResponse.json({
       success: true,
@@ -25,9 +25,9 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Error fetching doctors from database:', error)
-    return NextResponse.json(
+      return NextResponse.json(
       { error: 'Failed to fetch doctors from database' },
-      { status: 500 }
-    )
+        { status: 500 }
+      )
   }
 } 
