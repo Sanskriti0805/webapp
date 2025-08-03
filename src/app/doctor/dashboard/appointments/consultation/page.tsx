@@ -16,7 +16,6 @@ const ConsultationPage: React.FC = () => {
   const router = useRouter();
 
   const handleStartConsultation = (appointment: AppointmentDisplay) => {
-    console.log("amit----appointmentappointment", appointment);
     setAppointment({
       id: appointment.id,
       patientName: appointment.patientName || "Unknown Patient",

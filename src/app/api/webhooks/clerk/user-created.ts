@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if doctor already exists
-    const existingDoctor = await DatabaseService.getDoctorByClerkId(user.id);
+    const existingDoctor = await DatabaseService.getDoctorByClerkUserId(user.id);
     if (existingDoctor) {
       return NextResponse.json({ success: true, message: 'Doctor already exists.' });
     }

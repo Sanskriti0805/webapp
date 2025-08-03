@@ -15,7 +15,7 @@ export async function GET() {
     }
 
     // Get existing doctor record
-    const doctor = await DatabaseService.getDoctorByClerkId(user.id)
+    const doctor = await DatabaseService.getDoctorByClerkUserId(user.id)
     
     if (!doctor) {
       return NextResponse.json(

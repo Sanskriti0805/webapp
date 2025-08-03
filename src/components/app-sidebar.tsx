@@ -112,6 +112,18 @@ const data = {
       ],
     },
     {
+      title: "Availability",
+      url: "/doctor/dashboard/availability",
+      icon: Clock,
+      iconClass: "sidebar-icon-availability",
+      items: [
+        {
+          title: "Schedule Settings",
+          url: "/doctor/dashboard/availability",
+        },
+      ],
+    },
+    {
       title: "Medical Records",
       url: "/doctor/dashboard/records",
       icon: FileText,

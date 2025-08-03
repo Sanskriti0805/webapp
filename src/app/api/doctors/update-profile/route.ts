@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
 import { DatabaseService } from '@/lib/db/services/databaseService';
 
-export async function POST(request: NextRequest) {
+export async function PUT(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const doctor = await DatabaseService.getDoctorByClerkId(user.id);
+    const doctor = await DatabaseService.getDoctorByClerkUserId(user.id);
     if (!doctor) {
       return NextResponse.json({ error: 'Doctor record not found' }, { status: 404 });
     }

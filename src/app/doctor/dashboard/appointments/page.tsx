@@ -241,7 +241,6 @@ export default function DoctorAppointments() {
 
   // Add handler for starting consultation
   const handleStartConsultation = (appointment: Appointment) => {
-    console.log("amit----appointmentappointment", appointment);
     setAppointment({
       id: appointment.id,
       patientName: appointment.patient?.name || "Unknown Patient",

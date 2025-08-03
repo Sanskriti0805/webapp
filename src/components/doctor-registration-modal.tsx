@@ -1,79 +1,77 @@
-import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+"use client";
+
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { doctorRegistrationSchema, DoctorRegistrationData } from '@/lib/validation/doctor';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { doctorRegistrationSchema, type DoctorRegistrationData } from '@/lib/validation/schemas';
+import { useAppSelector } from '@/store/hooks';
+import { updateDoctorProfile } from '@/store/api/doctorApi';
 
 interface DoctorRegistrationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
-  initialData?: Partial<DoctorRegistrationData>;
 }
 
-export default function DoctorRegistrationModal({ isOpen, onClose, onSuccess, initialData }: DoctorRegistrationModalProps) {
+export default function DoctorRegistrationModal({ isOpen, onClose, }: DoctorRegistrationModalProps) {
+  const doctor = useAppSelector((state) => state.doctor.doctor.data);
+  const error = useAppSelector((state) => state.doctor.doctor.error);
+  
   const form = useForm<DoctorRegistrationData>({
     resolver: zodResolver(doctorRegistrationSchema),
     defaultValues: {
-      name: initialData?.name || '',
-      email: initialData?.email || '',
-      phone: initialData?.phone || '',
-      specialty: initialData?.specialty || '',
-      experience: initialData?.experience || 0,
-      rating: initialData?.rating || 0,
-      consultationFee: initialData?.consultationFee || 0,
-      location: initialData?.location || '',
-      bio: initialData?.bio || '',
-      education: initialData?.education || [''],
-      languages: initialData?.languages || ['English'],
-      availability: initialData?.availability || [],
+      name: doctor?.name || '',
+      email: doctor?.email || '',
+      phone: doctor?.phone || '',
+      specialty: doctor?.specialty || '',
+      experience: doctor?.experience || 0,
+      rating: doctor?.rating || 0,
+      consultationFee: doctor?.consultationFee || 0,
+      location: doctor?.location || '',
+      bio: doctor?.bio || '',
+      education: doctor?.education || [''],
+      languages: doctor?.languages || ['English'],
+      availability: doctor?.availability || [],
     },
   });
-  const [loading, setLoading] = useState(false);
 
   // Autofill form when initialData changes
   useEffect(() => {
-    if (initialData) {
+    if (doctor) {
       form.reset({
-        name: initialData.name || '',
-        email: initialData.email || '',
-        phone: initialData.phone || '',
-        specialty: initialData.specialty || '',
-        experience: initialData.experience || 0,
-        rating: initialData.rating || 0,
-        consultationFee: initialData.consultationFee || 0,
-        location: initialData.location || '',
-        bio: initialData.bio || '',
-        education: initialData.education || [''],
-        languages: initialData.languages || ['English'],
-        availability: initialData.availability || [],
+        name: doctor.name || '',
+        email: doctor.email || '',
+        phone: doctor.phone || '',
+        specialty: doctor.specialty || '',
+        experience: doctor.experience || 0,
+        rating: doctor.rating || 0,
+        consultationFee: doctor.consultationFee || 0,
+        location: doctor.location || '',
+        bio: doctor.bio || '',
+        education: doctor.education || [''],
+        languages: doctor.languages || ['English'],
+        availability: doctor.availability || [],
       });
     }
-  }, [initialData, form]);
+  }, [doctor, form]);
 
   const onSubmit = async (values: DoctorRegistrationData) => {
-    setLoading(true);
     try {
-      const response = await fetch('/api/doctors/update-profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      if (response.ok) {
-        onSuccess();
+      const result = await updateDoctorProfile(values);
+      if (result) {
         onClose();
-      } else {
-        const error = await response.json();
-        alert(error.error || 'Failed to update doctor profile.');
       }
-    } catch {
-      alert('An error occurred. Please try again.');
-    } finally {
-      setLoading(false);
+    } catch (error) {
+      console.error('Failed to update doctor profile:', error);
     }
   };
 
@@ -83,56 +81,168 @@ export default function DoctorRegistrationModal({ isOpen, onClose, onSuccess, in
         <DialogHeader>
           <DialogTitle>Edit Doctor Profile</DialogTitle>
         </DialogHeader>
+        
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          {/* Basic Information */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="name">Full Name *</Label>
-              <Input id="name" {...form.register('name')} required />
+              <Label htmlFor="name">Full Name</Label>
+              <Input
+                id="name"
+                {...form.register('name')}
+                placeholder="Dr. John Doe"
+              />
+              {form.formState.errors.name && (
+                <p className="text-red-500 text-sm mt-1">{form.formState.errors.name.message}</p>
+              )}
             </div>
+            
             <div>
-              <Label htmlFor="email">Email *</Label>
-              <Input id="email" type="email" {...form.register('email')} required readOnly />
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                {...form.register('email')}
+                placeholder="doctor@example.com"
+              />
+              {form.formState.errors.email && (
+                <p className="text-red-500 text-sm mt-1">{form.formState.errors.email.message}</p>
+              )}
             </div>
+            
             <div>
-              <Label htmlFor="phone">Phone *</Label>
-              <Input id="phone" {...form.register('phone')} required readOnly />
+              <Label htmlFor="phone">Phone</Label>
+              <Input
+                id="phone"
+                {...form.register('phone')}
+                placeholder="+1 (555) 123-4567"
+              />
+              {form.formState.errors.phone && (
+                <p className="text-red-500 text-sm mt-1">{form.formState.errors.phone.message}</p>
+              )}
             </div>
+            
             <div>
-              <Label htmlFor="specialty">Specialty *</Label>
-              <Input id="specialty" {...form.register('specialty')} required />
+              <Label htmlFor="specialty">Specialty</Label>
+              <Input
+                id="specialty"
+                {...form.register('specialty')}
+                placeholder="Cardiology"
+              />
+              {form.formState.errors.specialty && (
+                <p className="text-red-500 text-sm mt-1">{form.formState.errors.specialty.message}</p>
+              )}
             </div>
+            
             <div>
-              <Label htmlFor="experience">Experience (years) *</Label>
-              <Input id="experience" type="number" min={0} {...form.register('experience', { valueAsNumber: true })} required />
+              <Label htmlFor="experience">Years of Experience</Label>
+              <Input
+                id="experience"
+                type="number"
+                {...form.register('experience', { valueAsNumber: true })}
+                placeholder="5"
+              />
+              {form.formState.errors.experience && (
+                <p className="text-red-500 text-sm mt-1">{form.formState.errors.experience.message}</p>
+              )}
             </div>
+            
             <div>
-              <Label htmlFor="consultationFee">Consultation Fee ($) *</Label>
-              <Input id="consultationFee" type="number" min={0} {...form.register('consultationFee', { valueAsNumber: true })} required />
+              <Label htmlFor="rating">Rating</Label>
+              <Input
+                id="rating"
+                type="number"
+                step="0.1"
+                min="0"
+                max="5"
+                {...form.register('rating', { valueAsNumber: true })}
+                placeholder="4.5"
+              />
+              {form.formState.errors.rating && (
+                <p className="text-red-500 text-sm mt-1">{form.formState.errors.rating.message}</p>
+              )}
             </div>
+            
             <div>
-              <Label htmlFor="location">Location *</Label>
-              <Input id="location" {...form.register('location')} required />
+              <Label htmlFor="consultationFee">Consultation Fee ($)</Label>
+              <Input
+                id="consultationFee"
+                type="number"
+                {...form.register('consultationFee', { valueAsNumber: true })}
+                placeholder="150"
+              />
+              {form.formState.errors.consultationFee && (
+                <p className="text-red-500 text-sm mt-1">{form.formState.errors.consultationFee.message}</p>
+              )}
             </div>
+            
             <div>
-              <Label htmlFor="languages">Languages</Label>
-              <Input id="languages" {...form.register('languages.0')} placeholder="English" />
+              <Label htmlFor="location">Location</Label>
+              <Input
+                id="location"
+                {...form.register('location')}
+                placeholder="New York, NY"
+              />
+              {form.formState.errors.location && (
+                <p className="text-red-500 text-sm mt-1">{form.formState.errors.location.message}</p>
+              )}
             </div>
           </div>
+          
+          {/* Bio */}
           <div>
             <Label htmlFor="bio">Bio</Label>
-            <Textarea id="bio" {...form.register('bio')} rows={3} />
+            <Textarea
+              id="bio"
+              {...form.register('bio')}
+              placeholder="Tell patients about your background, expertise, and approach to care..."
+              rows={4}
+            />
+            {form.formState.errors.bio && (
+              <p className="text-red-500 text-sm mt-1">{form.formState.errors.bio.message}</p>
+            )}
           </div>
+          
+          {/* Education */}
           <div>
-            <Label>Education</Label>
-            <Input {...form.register('education.0')} placeholder="Medical Degree" />
+            <Label htmlFor="education">Education (one per line)</Label>
+            <Textarea
+              id="education"
+              {...form.register('education')}
+              placeholder="Medical Degree from Harvard Medical School&#10;Residency at Johns Hopkins Hospital"
+              rows={3}
+            />
+            {form.formState.errors.education && (
+              <p className="text-red-500 text-sm mt-1">{form.formState.errors.education.message}</p>
+            )}
           </div>
-          {/* TODO: Add UI for editing availability array */}
-          <div className="flex justify-end space-x-2 pt-4">
+          
+          {/* Languages */}
+          <div>
+            <Label htmlFor="languages">Languages (comma-separated)</Label>
+            <Input
+              id="languages"
+              {...form.register('languages')}
+              placeholder="English, Spanish, French"
+            />
+            {form.formState.errors.languages && (
+              <p className="text-red-500 text-sm mt-1">{form.formState.errors.languages.message}</p>
+            )}
+          </div>
+          
+          {/* Form Actions */}
+          <div className="flex justify-end space-x-2">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Saving...' : 'Save Profile'}
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? 'Saving...' : 'Save Profile'}
             </Button>
           </div>
         </form>

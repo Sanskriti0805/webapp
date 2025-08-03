@@ -1,216 +1,253 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Calendar, Clock, User, Mail, Phone, ArrowLeft, ArrowRight, CheckCircle, Star, MapPin, DollarSign } from 'lucide-react'
+import { useState, useEffect } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Calendar,
+  Clock,
+  User,
+  Mail,
+  Phone,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle,
+  Star,
+  MapPin,
+  DollarSign,
+} from "lucide-react";
 // Global types are now available without imports
-import { Logo } from '@/components/ui/logo'
-
-
+import { Logo } from "@/components/ui/logo";
 
 // Email and phone validation helpers
 const validateEmail = (email: string) => {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-}
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+};
 
 const validatePhone = (phone: string) => {
   // Accepts 10-15 digits, optional +, no letters
-  return /^\+?\d{10,15}$/.test(phone.replace(/\s|-/g, ''))
-}
+  return /^\+?\d{10,15}$/.test(phone.replace(/\s|-/g, ""));
+};
 
 export default function BookAppointment() {
-  const [currentStep, setCurrentStep] = useState(1)
-  const [doctors, setDoctors] = useState<Doctor[]>([])
-  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null)
-  const [availability, setAvailability] = useState<DaySchedule[]>([])
-  const [selectedDate, setSelectedDate] = useState<string>("")
-  const [selectedTime, setSelectedTime] = useState<string>("")
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  
-  // Guest information
-  const [guestName, setGuestName] = useState('')
-  const [guestEmail, setGuestEmail] = useState('')
-  const [guestPhone, setGuestPhone] = useState('')
-  const [fieldErrors, setFieldErrors] = useState<{ email?: string; phone?: string }>({})
+  const [currentStep, setCurrentStep] = useState(1);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+  const [availability, setAvailability] = useState<DaySchedule[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string>("");
+  const [selectedTime, setSelectedTime] = useState<string>("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const [bookedAppointments, setBookedAppointments] = useState<Appointment[]>([])
+  // Guest information
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    phone?: string;
+  }>({});
+
+  const [bookedAppointments, setBookedAppointments] = useState<Appointment[]>(
+    []
+  );
 
   // Fetch doctors on component mount
   useEffect(() => {
-    fetchDoctors()
-  }, [])
+    fetchDoctors();
+  }, []);
 
   // Fetch booked appointments for selected doctor and date
   useEffect(() => {
     const fetchBookedAppointments = async () => {
       if (selectedDoctor && selectedDate) {
         try {
-          const response = await fetch(`/api/appointments?doctorId=${selectedDoctor.id}&date=${selectedDate}`)
-          const data = await response.json()
+          const response = await fetch(
+            `/api/appointments?doctorId=${selectedDoctor.id}&date=${selectedDate}`
+          );
+          const data = await response.json();
           if (data.success) {
-            setBookedAppointments(data.data)
+            setBookedAppointments(data.data);
           } else {
-            setBookedAppointments([])
+            setBookedAppointments([]);
           }
         } catch {
-          setBookedAppointments([])
+          setBookedAppointments([]);
         }
       } else {
-        setBookedAppointments([])
+        setBookedAppointments([]);
       }
-    }
-    fetchBookedAppointments()
-  }, [selectedDoctor, selectedDate])
+    };
+    fetchBookedAppointments();
+  }, [selectedDoctor, selectedDate]);
 
   // Helper to check if a slot is booked
   const isSlotBooked = (date: string, time: string) => {
     return bookedAppointments.some((apt: Appointment) => {
       if (apt.date && apt.startTime && apt.endTime) {
         // Format appointment date consistently to avoid timezone issues
-        const aptDate = new Date(apt.date)
-        const aptYear = aptDate.getFullYear()
-        const aptMonth = (aptDate.getMonth() + 1).toString().padStart(2, '0')
-        const aptDay = aptDate.getDate().toString().padStart(2, '0')
-        const aptDateStr = `${aptYear}-${aptMonth}-${aptDay}`
-        
-        if (aptDateStr !== date) return false
+        const aptDate = new Date(apt.date);
+        const aptYear = aptDate.getFullYear();
+        const aptMonth = (aptDate.getMonth() + 1).toString().padStart(2, "0");
+        const aptDay = aptDate.getDate().toString().padStart(2, "0");
+        const aptDateStr = `${aptYear}-${aptMonth}-${aptDay}`;
+
+        if (aptDateStr !== date) return false;
         // Compare times as strings (HH:mm)
-        return time >= apt.startTime && time < apt.endTime
+        return time >= apt.startTime && time < apt.endTime;
       }
-      return false
-    })
-  }
+      return false;
+    });
+  };
 
   const fetchDoctors = async () => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const response = await fetch('/api/doctors')
-      const data = await response.json()
-      
+      const response = await fetch("/api/doctors");
+      const data = await response.json();
+
       if (data.success) {
-        setDoctors(data.data)
+        setDoctors(data.data);
       } else {
-        setError('Failed to load doctors')
+        setError("Failed to load doctors");
       }
     } catch {
-      setError('Failed to load doctors')
+      setError("Failed to load doctors");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const fetchDoctorAvailability = async (doctorId: string) => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const response = await fetch(`/api/doctors/${doctorId}/availability`)
-      const data = await response.json()
-      
+      const response = await fetch(`/api/doctors/${doctorId}/availability`);
+      const data = await response.json();
+
       if (data.success) {
-        setAvailability(data.data.availability)
+        setAvailability(data.data.availability);
       } else {
-        setError('Failed to load availability')
+        setError("Failed to load availability");
       }
     } catch {
-      setError('Failed to load availability')
+      setError("Failed to load availability");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleDoctorSelect = async (doctor: Doctor) => {
-    setSelectedDoctor(doctor)
-    setSelectedDate("")
-    setSelectedTime("")
-    setCurrentStep(2)
-    await fetchDoctorAvailability(doctor.id)
-  }
+    setSelectedDoctor(doctor);
+    setSelectedDate("");
+    setSelectedTime("");
+    setCurrentStep(2);
+    await fetchDoctorAvailability(doctor.id);
+  };
 
   const handleTimeSlotSelect = async (date: string, time: string) => {
     // Refresh availability to ensure slot is still available
     if (selectedDoctor) {
-      setLoading(true)
-      await fetchDoctorAvailability(selectedDoctor.id)
-      setLoading(false)
-      
+      setLoading(true);
+      await fetchDoctorAvailability(selectedDoctor.id);
+      setLoading(false);
+
       // Find the specific slot to check if it's still available
-      const dayAvailability = availability.find((day: DaySchedule) => day.date === date)
-      const slot = dayAvailability?.slots.find((s: TimeSlot) => s.time === time)
-      
+      const dayAvailability = availability.find(
+        (day: DaySchedule) => day.date === date
+      );
+      const slot = dayAvailability?.slots.find(
+        (s: TimeSlot) => s.time === time
+      );
+
       if (!slot?.isAvailable) {
-        setError('This time slot is no longer available. Please select another time.')
-        return
+        setError(
+          "This time slot is no longer available. Please select another time."
+        );
+        return;
       }
     }
-    
-    setSelectedDate(date)
-    setSelectedTime(time)
-    setCurrentStep(3)
-    setError(null)
-  }
+
+    setSelectedDate(date);
+    setSelectedTime(time);
+    setCurrentStep(3);
+    setError(null);
+  };
 
   const handleDetailsSubmit = () => {
-    const errors: { email?: string; phone?: string } = {}
+    const errors: { email?: string; phone?: string } = {};
     if (!guestName || !guestEmail || !guestPhone) {
-      setError('Please fill in all required fields.')
-      return
+      setError("Please fill in all required fields.");
+      return;
     }
     if (!validateEmail(guestEmail)) {
-      errors.email = 'Please enter a valid email address.'
+      errors.email = "Please enter a valid email address.";
     }
     if (!validatePhone(guestPhone)) {
-      errors.phone = 'Please enter a valid phone number (10-15 digits, numbers only).'
+      errors.phone =
+        "Please enter a valid phone number (10-15 digits, numbers only).";
     }
-    setFieldErrors(errors)
+    setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
-      setError('Please correct the highlighted errors.')
-      return
+      setError("Please correct the highlighted errors.");
+      return;
     }
-    setCurrentStep(4)
-    setError(null)
-  }
+    setCurrentStep(4);
+    setError(null);
+  };
 
   const handlePayment = async () => {
-    if (!selectedDoctor || !selectedDate || !selectedTime) return
+    if (!selectedDoctor || !selectedDate || !selectedTime) return;
 
-    const errors: { email?: string; phone?: string } = {}
+    const errors: { email?: string; phone?: string } = {};
     if (!guestName || !guestEmail || !guestPhone) {
-      setError('Please fill in all guest information fields.')
-      return
+      setError("Please fill in all guest information fields.");
+      return;
     }
     if (!validateEmail(guestEmail)) {
-      errors.email = 'Please enter a valid email address.'
+      errors.email = "Please enter a valid email address.";
     }
     if (!validatePhone(guestPhone)) {
-      errors.phone = 'Please enter a valid phone number (10-15 digits, numbers only).'
+      errors.phone =
+        "Please enter a valid phone number (10-15 digits, numbers only).";
     }
-    setFieldErrors(errors)
+    setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
-      setError('Please correct the highlighted errors.')
-      return
+      setError("Please correct the highlighted errors.");
+      return;
     }
 
-    setLoading(true)
+    setLoading(true);
     try {
       // Refresh availability one more time before payment
-      await fetchDoctorAvailability(selectedDoctor.id)
-      const dayAvailability = availability.find((day: DaySchedule) => day.date === selectedDate)
-      const slot = dayAvailability?.slots.find((s: TimeSlot) => s.time === selectedTime)
+      await fetchDoctorAvailability(selectedDoctor.id);
+      const dayAvailability = availability.find(
+        (day: DaySchedule) => day.date === selectedDate
+      );
+      const slot = dayAvailability?.slots.find(
+        (s: TimeSlot) => s.time === selectedTime
+      );
       if (!slot?.isAvailable || isSlotBooked(selectedDate, selectedTime)) {
-        setError('This time slot is no longer available. Please select another time.')
-        setCurrentStep(2)
-        setLoading(false)
-        return
+        setError(
+          "This time slot is no longer available. Please select another time."
+        );
+        setCurrentStep(2);
+        setLoading(false);
+        return;
       }
 
-      const response = await fetch('/api/create-checkout-session', {
-        method: 'POST',
+      const response = await fetch("/api/create-checkout-session", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           amount: selectedDoctor.consultationFee * 100,
@@ -223,42 +260,46 @@ export default function BookAppointment() {
           guestEmail,
           guestPhone,
           isGuest: true,
-          reason: 'General consultation',
+          reason: "General consultation",
         }),
-      })
+      });
       if (!response.ok) {
-        throw new Error(`Server error: ${response.status}`)
+        throw new Error(`Server error: ${response.status}`);
       }
-      const data = await response.json()
+      const data = await response.json();
       if (data.error) {
-        throw new Error(data.error)
+        throw new Error(data.error);
       }
       if (data.url) {
-        window.location.href = data.url
+        window.location.href = data.url;
       } else {
-        throw new Error('No checkout URL received')
+        throw new Error("No checkout URL received");
       }
     } catch (error) {
-      console.error('Payment error:', error)
-      setError(error instanceof Error ? error.message : 'Payment failed')
+      console.error("Payment error:", error);
+      setError(error instanceof Error ? error.message : "Payment failed");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const calculateEndTime = (startTime: string) => {
-    const [hours, minutes] = startTime.split(':').map(Number)
-    const endMinutes = minutes + 30
-    const endHours = hours + Math.floor(endMinutes / 60)
-    const finalMinutes = endMinutes % 60
-    return `${endHours.toString().padStart(2, '0')}:${finalMinutes.toString().padStart(2, '0')}`
-  }
+    const [hours, minutes] = startTime.split(":").map(Number);
+    const endMinutes = minutes + 30;
+    const endHours = hours + Math.floor(endMinutes / 60);
+    const finalMinutes = endMinutes % 60;
+    return `${endHours.toString().padStart(2, "0")}:${finalMinutes
+      .toString()
+      .padStart(2, "0")}`;
+  };
 
   const renderDoctorSelection = () => (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-gray-900">Select a Doctor</h2>
-        <p className="text-gray-600">Choose from our qualified healthcare professionals</p>
+        <p className="text-gray-600">
+          Choose from our qualified healthcare professionals
+        </p>
       </div>
 
       {error && (
@@ -274,8 +315,8 @@ export default function BookAppointment() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {doctors.map((doctor) => (
-            <Card 
-              key={doctor.id} 
+            <Card
+              key={doctor.id}
               className="cursor-pointer hover:shadow-lg transition-shadow"
               onClick={() => handleDoctorSelect(doctor)}
             >
@@ -298,10 +339,14 @@ export default function BookAppointment() {
                     <Badge variant="secondary">{doctor.specialty}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">{doctor.experience} years experience</span>
+                    <span className="text-sm text-gray-600">
+                      {doctor.experience} years experience
+                    </span>
                     <div className="flex items-center gap-1">
                       <DollarSign className="h-4 w-4 text-green-600" />
-                      <span className="font-semibold">${doctor.consultationFee}</span>
+                      <span className="font-semibold">
+                        ${doctor.consultationFee}
+                      </span>
                     </div>
                   </div>
                   <Button className="w-full" variant="outline">
@@ -315,7 +360,7 @@ export default function BookAppointment() {
         </div>
       )}
     </div>
-  )
+  );
 
   const renderTimeSelection = () => (
     <div className="space-y-6">
@@ -326,7 +371,9 @@ export default function BookAppointment() {
         </Button>
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Select Time</h2>
-          <p className="text-gray-600">Choose your preferred appointment time</p>
+          <p className="text-gray-600">
+            Choose your preferred appointment time
+          </p>
         </div>
       </div>
 
@@ -354,6 +401,10 @@ export default function BookAppointment() {
         <div className="flex items-center justify-center h-64">
           <div className="text-lg">Loading availability...</div>
         </div>
+      ) : availability.length === 0 ? (
+        <div className="flex items-center justify-center h-64">
+          <div className="text-lg">No availability found</div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {availability.map((day) => (
@@ -361,10 +412,10 @@ export default function BookAppointment() {
               <CardHeader className="bg-gray-50">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Calendar className="h-5 w-5" />
-                  {new Date(day.date).toLocaleDateString('en-US', { 
-                    weekday: 'short', 
-                    month: 'short', 
-                    day: 'numeric' 
+                  {new Date(day.date).toLocaleDateString("en-US", {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
                   })}
                 </CardTitle>
               </CardHeader>
@@ -373,15 +424,25 @@ export default function BookAppointment() {
                   {day.slots.map((slot: TimeSlot) => (
                     <Button
                       key={slot.time}
-                      variant={slot.isAvailable && !isSlotBooked(day.date, slot.time) ? "default" : "outline"}
-                      disabled={!slot.isAvailable || isSlotBooked(day.date, slot.time)}
+                      variant={
+                        slot.isAvailable && !isSlotBooked(day.date, slot.time)
+                          ? "default"
+                          : "outline"
+                      }
+                      disabled={
+                        !slot.isAvailable || isSlotBooked(day.date, slot.time)
+                      }
                       className="w-full justify-start"
                       onClick={() => handleTimeSlotSelect(day.date, slot.time)}
                     >
                       <Clock className="h-4 w-4 mr-2" />
                       {slot.time}
-                      {!slot.isAvailable && <span className="ml-2 text-xs">(Unavailable)</span>}
-                      {isSlotBooked(day.date, slot.time) && <span className="ml-2 text-xs">(Booked)</span>}
+                      {!slot.isAvailable && (
+                        <span className="ml-2 text-xs">(Unavailable)</span>
+                      )}
+                      {isSlotBooked(day.date, slot.time) && (
+                        <span className="ml-2 text-xs">(Booked)</span>
+                      )}
                     </Button>
                   ))}
                 </div>
@@ -391,7 +452,7 @@ export default function BookAppointment() {
         </div>
       )}
     </div>
-  )
+  );
 
   const renderDetailsForm = () => (
     <div className="space-y-6">
@@ -402,7 +463,9 @@ export default function BookAppointment() {
         </Button>
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Your Information</h2>
-          <p className="text-gray-600">Please provide your details for the appointment</p>
+          <p className="text-gray-600">
+            Please provide your details for the appointment
+          </p>
         </div>
       </div>
 
@@ -439,11 +502,13 @@ export default function BookAppointment() {
                 value={guestEmail}
                 onChange={(e) => setGuestEmail(e.target.value)}
                 placeholder="Enter your email address"
-                className={`pl-10 ${fieldErrors.email ? 'border-red-500' : ''}`}
+                className={`pl-10 ${fieldErrors.email ? "border-red-500" : ""}`}
                 required
               />
             </div>
-            {fieldErrors.email && <p className="text-red-500 text-xs mt-1">{fieldErrors.email}</p>}
+            {fieldErrors.email && (
+              <p className="text-red-500 text-xs mt-1">{fieldErrors.email}</p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -456,15 +521,17 @@ export default function BookAppointment() {
                 value={guestPhone}
                 onChange={(e) => setGuestPhone(e.target.value)}
                 placeholder="Enter your phone number"
-                className={`pl-10 ${fieldErrors.phone ? 'border-red-500' : ''}`}
+                className={`pl-10 ${fieldErrors.phone ? "border-red-500" : ""}`}
                 required
               />
             </div>
-            {fieldErrors.phone && <p className="text-red-500 text-xs mt-1">{fieldErrors.phone}</p>}
+            {fieldErrors.phone && (
+              <p className="text-red-500 text-xs mt-1">{fieldErrors.phone}</p>
+            )}
           </div>
 
-          <Button 
-            className="w-full bg-blue-600 hover:bg-blue-700" 
+          <Button
+            className="w-full bg-blue-600 hover:bg-blue-700"
             size="lg"
             onClick={handleDetailsSubmit}
           >
@@ -474,7 +541,7 @@ export default function BookAppointment() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 
   const renderPaymentConfirmation = () => (
     <div className="space-y-6">
@@ -484,8 +551,12 @@ export default function BookAppointment() {
           Back to Details
         </Button>
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Payment Confirmation</h2>
-          <p className="text-gray-600">Review your appointment details and proceed to payment</p>
+          <h2 className="text-2xl font-bold text-gray-900">
+            Payment Confirmation
+          </h2>
+          <p className="text-gray-600">
+            Review your appointment details and proceed to payment
+          </p>
         </div>
       </div>
 
@@ -505,21 +576,25 @@ export default function BookAppointment() {
               <User className="h-5 w-5 text-blue-600" />
               <div>
                 <p className="font-semibold">{selectedDoctor?.name}</p>
-                <p className="text-sm text-gray-600">{selectedDoctor?.specialty}</p>
+                <p className="text-sm text-gray-600">
+                  {selectedDoctor?.specialty}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <Calendar className="h-5 w-5 text-green-600" />
               <div>
                 <p className="font-semibold">
-                  {new Date(selectedDate).toLocaleDateString('en-US', { 
-                    weekday: 'long', 
-                    year: 'numeric', 
-                    month: 'long', 
-                    day: 'numeric' 
+                  {new Date(selectedDate).toLocaleDateString("en-US", {
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
                   })}
                 </p>
-                <p className="text-sm text-gray-600">{selectedTime} - {calculateEndTime(selectedTime)}</p>
+                <p className="text-sm text-gray-600">
+                  {selectedTime} - {calculateEndTime(selectedTime)}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -540,7 +615,9 @@ export default function BookAppointment() {
           <CardContent className="space-y-4">
             <div className="flex justify-between items-center">
               <span>Consultation Fee</span>
-              <span className="font-semibold">${selectedDoctor?.consultationFee}</span>
+              <span className="font-semibold">
+                ${selectedDoctor?.consultationFee}
+              </span>
             </div>
             <div className="flex justify-between items-center">
               <span>Tax</span>
@@ -552,20 +629,20 @@ export default function BookAppointment() {
                 <span>${selectedDoctor?.consultationFee}</span>
               </div>
             </div>
-            <Button 
-              className="w-full bg-green-600 hover:bg-green-700" 
+            <Button
+              className="w-full bg-green-600 hover:bg-green-700"
               size="lg"
               onClick={handlePayment}
               disabled={loading}
             >
-              {loading ? 'Processing...' : 'Proceed to Payment'}
+              {loading ? "Processing..." : "Proceed to Payment"}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </CardContent>
         </Card>
       </div>
     </div>
-  )
+  );
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -573,8 +650,12 @@ export default function BookAppointment() {
         {/* Header with Logo */}
         <div className="text-center mb-8">
           <Logo size="lg" className="mx-auto mb-4" />
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Book Your Appointment</h1>
-          <p className="text-gray-600">Schedule your consultation with our expert healthcare professionals</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Book Your Appointment
+          </h1>
+          <p className="text-gray-600">
+            Schedule your consultation with our expert healthcare professionals
+          </p>
         </div>
 
         {/* Progress Indicator */}
@@ -582,11 +663,13 @@ export default function BookAppointment() {
           <div className="flex items-center justify-center space-x-4">
             {[1, 2, 3, 4].map((step) => (
               <div key={step} className="flex items-center">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                  currentStep >= step 
-                    ? 'bg-blue-600 text-white' 
-                    : 'bg-gray-200 text-gray-600'
-                }`}>
+                <div
+                  className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                    currentStep >= step
+                      ? "bg-blue-600 text-white"
+                      : "bg-gray-200 text-gray-600"
+                  }`}
+                >
                   {currentStep > step ? (
                     <CheckCircle className="h-5 w-5" />
                   ) : (
@@ -594,24 +677,42 @@ export default function BookAppointment() {
                   )}
                 </div>
                 {step < 4 && (
-                  <div className={`w-16 h-1 mx-2 ${
-                    currentStep > step ? 'bg-blue-600' : 'bg-gray-200'
-                  }`} />
+                  <div
+                    className={`w-16 h-1 mx-2 ${
+                      currentStep > step ? "bg-blue-600" : "bg-gray-200"
+                    }`}
+                  />
                 )}
               </div>
             ))}
           </div>
           <div className="flex justify-center mt-4 space-x-8 text-sm">
-            <span className={currentStep >= 1 ? 'text-blue-600 font-medium' : 'text-gray-500'}>
+            <span
+              className={
+                currentStep >= 1 ? "text-blue-600 font-medium" : "text-gray-500"
+              }
+            >
               Select Doctor
             </span>
-            <span className={currentStep >= 2 ? 'text-blue-600 font-medium' : 'text-gray-500'}>
+            <span
+              className={
+                currentStep >= 2 ? "text-blue-600 font-medium" : "text-gray-500"
+              }
+            >
               Choose Time
             </span>
-            <span className={currentStep >= 3 ? 'text-blue-600 font-medium' : 'text-gray-500'}>
+            <span
+              className={
+                currentStep >= 3 ? "text-blue-600 font-medium" : "text-gray-500"
+              }
+            >
               Your Details
             </span>
-            <span className={currentStep >= 4 ? 'text-blue-600 font-medium' : 'text-gray-500'}>
+            <span
+              className={
+                currentStep >= 4 ? "text-blue-600 font-medium" : "text-gray-500"
+              }
+            >
               Payment
             </span>
           </div>
@@ -624,5 +725,5 @@ export default function BookAppointment() {
         {currentStep === 4 && renderPaymentConfirmation()}
       </div>
     </div>
-  )
-} 
+  );
+}

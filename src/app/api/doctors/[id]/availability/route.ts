@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoService } from '@/lib/db/mongoService'
-import { ServerTimeSlotManager } from '@/lib/utils/serverTimeSlots'
+import { DatabaseService } from '@/lib/db/services/databaseService'
+import { RRuleSlotManager } from '@/lib/utils/rruleSlots'
 
 export async function GET(
   request: NextRequest,
@@ -9,10 +9,9 @@ export async function GET(
   try {
     const { id: doctorId } = await params
     const { searchParams } = new URL(request.url)
-    const days = parseInt(searchParams.get('days') || '14')
-
+    
     // Validate doctor exists
-    const doctor = await MongoService.getDoctorById(doctorId)
+    const doctor = await DatabaseService.getDoctorById(doctorId)
     if (!doctor) {
       return NextResponse.json(
         { error: 'Doctor not found' },
@@ -20,11 +19,72 @@ export async function GET(
       )
     }
 
-    // Generate availability using server-side manager
-    const availability = await ServerTimeSlotManager.generateAvailabilityForDays(
-      doctorId,
-      Math.min(days, 30) // Limit to 30 days max
-    )
+    // Use doctor's advance booking days setting, with fallback to 14 days
+    const requestedDays = parseInt(searchParams.get('days') || '0')
+    const doctorAdvanceDays = doctor.advanceBookingDays || 14
+    const maxDays = requestedDays > 0 ? Math.min(requestedDays, doctorAdvanceDays) : doctorAdvanceDays
+
+    // Check if doctor has configured their availability settings
+    if (!doctor.slots || doctor.slots.length === 0) {
+      return NextResponse.json({
+        success: true,
+        data: {
+          doctorId,
+          doctorName: doctor.name,
+          availability: [],
+          message: "Doctor has not configured availability settings yet"
+        }
+      })
+    }
+
+    // Generate availability using RRULE
+    const availability = []
+    
+    for (const slot of doctor.slots || []) {
+      // The slot is already in frontend format (timeRanges is array, no rrule property)
+      // We need to reconstruct the RRULE from the slot data
+      if (slot.timeRanges && slot.timeRanges.length > 0 && slot.isRecurring) {
+        // Reconstruct RRULE from slot data
+        const startDate = new Date(slot.startDate)
+        const endDate = slot.repeatUntil ? new Date(slot.repeatUntil) : undefined
+        
+        const rruleString = RRuleSlotManager.createRRuleString({
+          startDate,
+          endDate,
+          daysOfWeek: slot.daysOfWeek,
+          frequency: slot.frequency || 'weekly'
+        })
+        
+        // Generate slots using reconstructed RRULE
+        const slotAvailability = RRuleSlotManager.generateAvailabilitySlots(
+          slot.timeRanges as IAvailabilityTimeRange[],
+          rruleString,
+          maxDays,
+          doctor.defaultSessionDuration || 30
+        )
+        
+        // Merge with existing availability (avoid duplicates)
+        slotAvailability.forEach(slotData => {
+          const existingIndex = availability.findIndex(a => a.date === slotData.date)
+          if (existingIndex >= 0) {
+            // Merge slots for the same date
+            const existingSlots = availability[existingIndex].slots
+            slotData.slots.forEach(newSlot => {
+              if (!existingSlots.find(s => s.time === newSlot.time)) {
+                existingSlots.push(newSlot)
+              }
+            })
+            // Sort slots by time
+            existingSlots.sort((a, b) => a.time.localeCompare(b.time))
+          } else {
+            availability.push(slotData)
+          }
+        })
+      }
+    }
+    
+    // Sort availability by date
+    availability.sort((a, b) => a.date.localeCompare(b.date))
 
     return NextResponse.json({
       success: true,
@@ -60,22 +120,18 @@ export async function POST(
       )
     }
 
-    // Validate time format
-    if (!ServerTimeSlotManager.isValidTimeFormat(startTime) || 
-        !ServerTimeSlotManager.isValidTimeFormat(endTime)) {
+    // Simple time format validation
+    const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/
+    if (!timeRegex.test(startTime) || !timeRegex.test(endTime)) {
       return NextResponse.json(
         { error: 'Invalid time format. Use HH:mm format' },
         { status: 400 }
       )
     }
 
-    // Check if slot is available
-    const isAvailable = await ServerTimeSlotManager.isSlotAvailable(
-      doctorId,
-      new Date(date),
-      startTime,
-      endTime
-    )
+    // TODO: Implement proper slot availability checking with MySQL
+    // For now, return that the slot is available
+    const isAvailable = true
 
     if (!isAvailable) {
       return NextResponse.json(

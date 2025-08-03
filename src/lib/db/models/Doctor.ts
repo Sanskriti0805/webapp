@@ -1,44 +1,16 @@
-import mongoose, { Schema, Document, Model } from 'mongoose'
+import mongoose, { Schema, Model } from 'mongoose'
 
-export interface IDoctor extends Document {
-  clerkUserId?: string
-  name: string
-  email: string
-  phone?: string
-  specialty: string
-  experience: number
-  rating: number
-  consultationFee: number
-  location: string
-  bio: string
-  education: string[]
-  languages: string[]
-  availability: {
-    dayOfWeek: number
-    startTime: string
-    endTime: string
-    slotDuration: number
-    breakTimes?: {
-      startTime: string
-      endTime: string
-    }[]
-  }[]
-  image?: string
-  isActive: boolean
-  createdAt: Date
-  updatedAt: Date
-}
-
-const DoctorAvailabilitySchema = new Schema({
-  dayOfWeek: { type: Number, required: true }, // 0 = Sunday, 1 = Monday, etc.
-  startTime: { type: String, required: true }, // "09:00"
-  endTime: { type: String, required: true }, // "17:00"
-  slotDuration: { type: Number, required: true }, // in minutes, e.g., 30
-  breakTimes: [{
-    startTime: { type: String, required: true },
-    endTime: { type: String, required: true }
-  }]
-})
+// Define the slot schema for embedded documents
+const DoctorSlotSchema = new Schema({
+  id: { type: String, required: true },
+  startDate: { type: String, required: true },
+  timeRanges: { type: String, default: '[]' }, // Store as JSON string
+  daysOfWeek: [{ type: Number, min: 1, max: 7 }],
+  isRecurring: { type: Boolean, default: false },
+  repeatUntil: { type: String, required: false },
+  frequency: { type: String, enum: ['weekly', 'monthly'], default: 'weekly' },
+  timeZone: { type: String, required: true }
+}, { _id: false })
 
 const DoctorSchema = new Schema<IDoctor>({
   clerkUserId: { type: String, unique: true, sparse: true },
@@ -53,11 +25,15 @@ const DoctorSchema = new Schema<IDoctor>({
   bio: { type: String, required: true },
   education: [{ type: String, required: true }],
   languages: [{ type: String, required: true }],
-  availability: [DoctorAvailabilitySchema],
-  image: { type: String },
+  slots: [DoctorSlotSchema], // Use proper embedded schema
+  image: { type: String, required: false },
   isActive: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now },
-  updatedAt: { type: Date, default: Date.now }
+  updatedAt: { type: Date, default: Date.now },
+  // Add missing fields
+  defaultSessionDuration: { type: Number, default: 30 },
+  maxPatientsPerDay: { type: Number, default: 20 },
+  advanceBookingDays: { type: Number, default: 30 }
 })
 
 // Update the updatedAt field before saving

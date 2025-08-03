@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if user already has a patient record
-    const existingPatient = await DatabaseService.getPatientByClerkId(user.id)
+    const existingPatient = await DatabaseService.getPatientByClerkUserId(user.id)
     if (existingPatient) {
       return NextResponse.json(
         { error: 'Patient record already exists' },

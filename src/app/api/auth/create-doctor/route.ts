@@ -15,7 +15,7 @@ export async function POST() {
     }
 
     // Check if user already has a doctor record
-    const existingDoctor = await DatabaseService.getDoctorByClerkId(user.id)
+    const existingDoctor = await DatabaseService.getDoctorByClerkUserId(user.id)
     if (existingDoctor) {
       return NextResponse.json(
         { error: 'Doctor record already exists' },
@@ -32,7 +32,7 @@ export async function POST() {
     // Extract phone number from Clerk user data
     const primaryPhone = user.phoneNumbers?.[0]?.phoneNumber || ''
     
-    // Create doctor data with default values and availability
+    // Create doctor data with default values (no slots - doctor must configure availability)
     const doctorData = {
       clerkUserId: user.id,
       name: `Dr. ${firstName} ${lastName}`.trim() || 'Dr. Unknown',
@@ -46,48 +46,11 @@ export async function POST() {
       bio: 'Professional healthcare provider', // Will be updated later
       education: ['Medical Degree'], // Will be updated later
       languages: ['English'], // Default
-      availability: [
-        // Default availability: Monday to Friday, 9 AM to 5 PM
-        { 
-          dayOfWeek: 1, 
-          startTime: '09:00', 
-          endTime: '17:00', 
-          slotDuration: 30,
-          breakTimes: [{ startTime: '12:00', endTime: '13:00' }]
-        },
-        { 
-          dayOfWeek: 2, 
-          startTime: '09:00', 
-          endTime: '17:00', 
-          slotDuration: 30,
-          breakTimes: [{ startTime: '12:00', endTime: '13:00' }]
-        },
-        { 
-          dayOfWeek: 3, 
-          startTime: '09:00', 
-          endTime: '17:00', 
-          slotDuration: 30,
-          breakTimes: [{ startTime: '12:00', endTime: '13:00' }]
-        },
-        { 
-          dayOfWeek: 4, 
-          startTime: '09:00', 
-          endTime: '17:00', 
-          slotDuration: 30,
-          breakTimes: [{ startTime: '12:00', endTime: '13:00' }]
-        },
-        { 
-          dayOfWeek: 5, 
-          startTime: '09:00', 
-          endTime: '17:00', 
-          slotDuration: 30,
-          breakTimes: [{ startTime: '12:00', endTime: '13:00' }]
-        }
-      ],
+      // No slots - doctor must configure availability settings
       isActive: true
     }
 
-    // Create the doctor record in MongoDB
+    // Create the doctor record in MySQL database
     const newDoctor = await DatabaseService.createDoctor(doctorData)
     
     console.log(`Created doctor record for user ${user.id}`)

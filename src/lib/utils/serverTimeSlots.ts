@@ -12,10 +12,11 @@ export interface DaySchedule {
 }
 
 export interface DoctorAvailability {
-  dayOfWeek: number
+  dayOfWeek: number // 1=Monday, 2=Tuesday, ..., 7=Sunday
   startTime: string
   endTime: string
   slotDuration: number
+  isAvailable: boolean // whether this day is available
   breakTimes?: Array<{
     startTime: string
     endTime: string
@@ -45,8 +46,8 @@ export class ServerTimeSlotManager {
     
     const dayAvailability = availability.find(avail => avail.dayOfWeek === dayOfWeek)
     
-    if (!dayAvailability) {
-      console.log(`No availability found for day ${dayOfWeek}`)
+    if (!dayAvailability || !dayAvailability.isAvailable) {
+      console.log(`No availability found for day ${dayOfWeek} or day is not available`)
       return {
         date: dateStr,
         slots: []
@@ -119,14 +120,43 @@ export class ServerTimeSlotManager {
 
       console.log(`Doctor availability:`, doctor.availability)
 
+      // Check if doctor has set an available until date
+      const today = new Date()
+      today.setHours(0, 0, 0, 0) // Reset time to start of day
+      
+      if (doctor.availableUntil) {
+        const availableUntilDate = new Date(doctor.availableUntil)
+        availableUntilDate.setHours(0, 0, 0, 0)
+        
+        if (today > availableUntilDate) {
+          console.log(`Doctor is no longer available after ${doctor.availableUntil}`)
+          return []
+        }
+        
+        // Calculate how many days we can show (up to available until date)
+        const daysUntilUnavailable = Math.ceil((availableUntilDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+        numberOfDays = Math.min(numberOfDays, daysUntilUnavailable)
+        console.log(`Limited to ${numberOfDays} days due to available until date: ${doctor.availableUntil}`)
+      }
+
       const availability: DaySchedule[] = []
       
       for (let i = 0; i < numberOfDays; i++) {
         // Create date consistently in local timezone to avoid timezone issues
-        const today = new Date()
         const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
         
         console.log(`Processing date: ${date.toDateString()}`)
+        
+        // Check if this date is beyond the available until date
+        if (doctor.availableUntil) {
+          const availableUntilDate = new Date(doctor.availableUntil)
+          availableUntilDate.setHours(0, 0, 0, 0)
+          
+          if (date > availableUntilDate) {
+            console.log(`Skipping date ${date.toDateString()} - beyond available until date`)
+            continue
+          }
+        }
         
         // Get appointments for this specific date with proper filtering
         const dayAppointments = await MongoService.getAppointmentsByDoctorAndDate(doctorId, date)
