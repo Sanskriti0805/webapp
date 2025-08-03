@@ -38,29 +38,42 @@ export async function GET(
     }
 
     // Generate availability using RRULE
-    const availability = []
+    const availability: Array<{ date: string; slots: Array<{ time: string; isAvailable: boolean }> }> = []
     
     for (const slot of doctor.slots || []) {
       // The slot is already in frontend format (timeRanges is array, no rrule property)
       // We need to reconstruct the RRULE from the slot data
-      if (slot.timeRanges && slot.timeRanges.length > 0 && slot.isRecurring) {
+      if (slot.timeRanges && slot.timeRanges.length > 0 ) {
         // Reconstruct RRULE from slot data
-        const startDate = new Date(slot.startDate)
-        const endDate = slot.repeatUntil ? new Date(slot.repeatUntil) : undefined
+        // Create dates in local timezone to avoid timezone conversion issues
+        // Parse the date components and create in UTC to avoid timezone issues
+        const [startYear, startMonth, startDay] = slot.startDate.split('-').map(Number)
+        // Create date in UTC but account for timezone offset (Asia/Calcutta is UTC+5:30)
+        // Use 5:30 AM UTC to represent midnight in local time
+        const startDate = new Date(Date.UTC(startYear, startMonth - 1, startDay, 5, 30, 0))
+        
+        let endDate = undefined
+        if (slot.repeatUntil) {
+          const [endYear, endMonth, endDay] = slot.repeatUntil.split('-').map(Number)
+          endDate = new Date(Date.UTC(endYear, endMonth - 1, endDay, 5, 30, 0))
+        }
         
         const rruleString = RRuleSlotManager.createRRuleString({
           startDate,
           endDate,
           daysOfWeek: slot.daysOfWeek,
-          frequency: slot.frequency || 'weekly'
+          frequency: slot.isRecurring ? (slot.frequency || 'weekly') : 'daily'
         })
         
+        
+        
         // Generate slots using reconstructed RRULE
-        const slotAvailability = RRuleSlotManager.generateAvailabilitySlots(
+        const slotAvailability = await RRuleSlotManager.generateAvailabilitySlots(
           slot.timeRanges as IAvailabilityTimeRange[],
           rruleString,
           maxDays,
-          doctor.defaultSessionDuration || 30
+          doctor.defaultSessionDuration || 30, 
+          doctorId
         )
         
         // Merge with existing availability (avoid duplicates)

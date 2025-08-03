@@ -233,26 +233,6 @@ export default function AvailabilityPage() {
         JSON.stringify(settings)
       );
 
-      if (response.ok) {
-        const result = await response.json();
-        console.log("Save response:", result);
-        toast.success("Availability settings saved successfully");
-        if (result.data) {
-          // Update local state with the saved data from server
-          setSettings({
-            slots: result.data.slots || [],
-            defaultSessionDuration: result.data.defaultSessionDuration || 30,
-            timezone: result.data.timezone || "UTC",
-            maxPatientsPerDay: result.data.maxPatientsPerDay || 20,
-            advanceBookingDays: result.data.advanceBookingDays || 30,
-          });
-        }
-        // Refresh Redux state to ensure UI is updated
-        await fetchDoctorAvailability();
-      } else {
-        const error = await response.json();
-        toast.error(error.error || "Failed to save availability settings");
-      }
     } catch (error) {
       console.error("Error saving availability settings:", error);
       toast.error("Failed to save availability settings");

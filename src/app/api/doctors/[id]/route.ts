@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoService } from '@/lib/db/mongoService'
+import { DatabaseService } from '@/lib/db/services/databaseService'
 
 export async function GET(
   request: NextRequest,
@@ -7,7 +7,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    const doctor = await MongoService.getDoctorById(id)
+    const doctor = await DatabaseService.getDoctorById(id)
     console.log('doctor', doctor)
 
     if (!doctor) {

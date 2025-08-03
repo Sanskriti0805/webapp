@@ -1,4 +1,5 @@
 import { RRule } from 'rrule'
+import { DatabaseService } from '../db/services/databaseService'
 
 export interface TimeRange {
   startTime: string
@@ -17,12 +18,13 @@ export class RRuleSlotManager {
   /**
    * Generate availability slots based on RRULE and time ranges
    */
-  static generateAvailabilitySlots(
+  static async generateAvailabilitySlots(
     timeRanges: TimeRange[],
     rruleString: string,
     maxDays: number = 14,
-    sessionDuration: number = 30
-  ): AvailabilitySlot[] {
+    sessionDuration: number = 30,
+    doctorId: string
+  ): Promise<AvailabilitySlot[]> {
     try {
       // Validate inputs
       if (!rruleString || !timeRanges || timeRanges.length === 0) {
@@ -53,16 +55,34 @@ export class RRuleSlotManager {
       const rrule = RRule.fromString(cleanRruleString)
       
       // Get occurrence dates from RRULE
+      console.log('RRULE object:', rrule.toString())
+      console.log('Search range:', {
+        start: new Date().toISOString(),
+        end: new Date(Date.now() + maxDays * 24 * 60 * 60 * 1000).toISOString()
+      })
+      
       const occurrenceDates = rrule.between(
         new Date(), // Start from today
         new Date(Date.now() + maxDays * 24 * 60 * 60 * 1000), // End after maxDays
         true // Include start date
       )
 
+      const appointments = await DatabaseService.getAppointments({ doctorId });
+      const appointmentsMap = new Map();
+      appointments.forEach(appointment => {
+        const dateStr = appointment.date.toLocaleDateString('en-CA');
+        const appointmentKey = `${dateStr}-${appointment.startTime}-${appointment.endTime}`;
+        appointmentsMap.set(appointmentKey, appointment);
+      });
+
       const availability: AvailabilitySlot[] = []
 
       occurrenceDates.forEach(date => {
-        const dateStr = date.toISOString().split('T')[0]
+        // Use local date string to avoid timezone conversion issues
+        const dateStr = date.toLocaleDateString('en-CA') // YYYY-MM-DD format
+        console.log('RRule occurrence date:', date)
+        console.log('RRule occurrence date.toISOString():', date.toISOString())
+        console.log('RRule occurrence dateStr:', dateStr)
         
         // Generate time slots for this date
         const slots: Array<{ time: string; isAvailable: boolean }> = []
@@ -80,20 +100,23 @@ export class RRuleSlotManager {
             
             const [endHours, endMinutes] = endTime.split(':').map(Number)
             const endTotalMinutes = endHours * 60 + endMinutes
-            
-            // Only create slot if we have enough time for a complete session
-            if (endTotalMinutes - currentTotalMinutes >= sessionDuration) {
-              slots.push({
-                time: currentTime,
-                isAvailable: true
-              })
-            }
-            
             // Add session duration minutes
             const nextMinutes = currentMinutes + sessionDuration
             const nextHours = currentHours + Math.floor(nextMinutes / 60)
-            const finalMinutes = nextMinutes % 60
-            currentTime = `${nextHours.toString().padStart(2, '0')}:${finalMinutes.toString().padStart(2, '0')}`
+            const finalMinutes = nextMinutes % 60;
+            const newCurrentTime = `${nextHours.toString().padStart(2, '0')}:${finalMinutes.toString().padStart(2, '0')}`;  
+            
+            // Only create slot if we have enough time for a complete session
+            if (endTotalMinutes - currentTotalMinutes >= sessionDuration) {
+              const appointmentKey = `${dateStr}-${currentTime}-${newCurrentTime}`;              
+              slots.push({
+                time: currentTime,
+                isAvailable: appointmentsMap.has(appointmentKey) ? false : true,
+              })
+            }
+            
+          
+            currentTime = newCurrentTime;
           }
         })
 
@@ -122,8 +145,7 @@ export class RRuleSlotManager {
     frequency: 'daily' | 'weekly' | 'monthly' | 'yearly'
     interval?: number
   }): string {
-    const { startDate, endDate, daysOfWeek, frequency, interval = 1 } = config
-
+    const { startDate, endDate, daysOfWeek, frequency, interval = 1 } = config;
     const rrule = new RRule({
       freq: frequency === 'daily' ? RRule.DAILY :
             frequency === 'weekly' ? RRule.WEEKLY :
@@ -147,7 +169,9 @@ export class RRuleSlotManager {
       })
     })
 
-    return rrule.toString()
+    const rruleString = rrule.toString()
+    console.log('Generated RRULE string:', rruleString)
+    return rruleString
   }
 
   /**

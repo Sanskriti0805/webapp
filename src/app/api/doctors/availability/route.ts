@@ -44,13 +44,11 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json()
-    console.log('PUT /api/doctors/availability - Request body:', body)
 
     
     const {
       slots,
       defaultSessionDuration,
-      timezone,
       maxPatientsPerDay,
       advanceBookingDays
     } = body
@@ -65,7 +63,6 @@ export async function PUT(request: NextRequest) {
           daysOfWeek,
           isRecurring,
           frequency,
-          repeatUntil
         } = slot;
 
         if (!id || !startDate || !timeRanges.length || !daysOfWeek ) {
@@ -142,30 +139,27 @@ export async function PUT(request: NextRequest) {
             daysOfWeek: slot.daysOfWeek,
             frequency: slot.frequency || 'weekly'
           })
-        } else {
-          // For non-recurring slots, create RRULE for just the specific date
-          const startDate = new Date(slot.startDate)
-          const dayOfWeek = startDate.getDay() === 0 ? 7 : startDate.getDay() // Convert Sunday from 0 to 7
-          
+        }else{
           rruleString = RRuleSlotManager.createRRuleString({
-            startDate,
-            daysOfWeek: [dayOfWeek],
-            frequency: 'weekly'
+            startDate: new Date(slot.startDate),
+            endDate: new Date(slot.startDate),
+            daysOfWeek: slot.daysOfWeek,
+            frequency: slot.frequency || 'weekly'
           })
         }
         
         return {
           id: slot.id,
           timeRanges: JSON.stringify(slot.timeRanges || []),
-          rrule: rruleString
+          rrule: rruleString,
+          startDate: slot.startDate,
+          repeatUntil: slot.repeatUntil
         }
       })
       
       updateData.slots = processedSlots
-      console.log('PUT /api/doctors/availability - Setting slots in updateData (with RRULE):', processedSlots)
     }
     
-    console.log('PUT /api/doctors/availability - Final updateData:', updateData)
 
     // Update with old availability format if provided
     // if (availability !== undefined) {
@@ -190,7 +184,6 @@ export async function PUT(request: NextRequest) {
     
     // Update using DatabaseService with proper schema
     const updatedDoctor = await DatabaseService.updateDoctor(doctor.id, updateData as Partial<IDoctor>)
-    console.log('PUT /api/doctors/availability - Updated doctor:', updatedDoctor)
     
     if (!updatedDoctor) {
       return NextResponse.json({ error: 'Failed to update doctor' }, { status: 500 })
@@ -198,14 +191,13 @@ export async function PUT(request: NextRequest) {
 
     // DatabaseService already converts slots from RRULE format to frontend format
     const responseData = {
-      slots: updatedDoctor?.slots || [],
+      slots: slots || [],
       defaultSessionDuration: updatedDoctor?.defaultSessionDuration || 30,
       maxPatientsPerDay: updatedDoctor?.maxPatientsPerDay || 20,
       advanceBookingDays: updatedDoctor?.advanceBookingDays || 30,
     }
     
-    console.log('PUT /api/doctors/availability - Response data:', responseData)
-
+    
     return NextResponse.json({
       success: true,
       data: responseData

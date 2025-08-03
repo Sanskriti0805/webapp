@@ -82,7 +82,7 @@ type UpdateAppointmentData = Partial<CreateAppointmentData>
 
 export class PrismaService {
   // Helper function to parse RRULE and reconstruct expected interface
-  static parseSlotFromRRule(slot: { id: string; timeRanges: string; rrule: string }) {
+  static parseSlotFromRRule(slot: { id: string; timeRanges: string; rrule: string; startDate?: string }) {
     // Parse timeRanges from JSON string to array
     let parsedTimeRanges = []
     if (typeof slot.timeRanges === 'string') {
@@ -101,7 +101,7 @@ export class PrismaService {
         // Fallback for slots without RRULE
         return {
           id: slot.id,
-          startDate: new Date().toISOString().split('T')[0], // Today as fallback
+          startDate: slot.startDate ?? new Date().toISOString().split('T')[0], // Today as fallback
           daysOfWeek: [],
           isRecurring: false,
           frequency: 'weekly' as const,
@@ -113,6 +113,7 @@ export class PrismaService {
       // Parse RRULE
       const rrule = RRule.fromString(slot.rrule)
       const options = rrule.origOptions
+      console.log('parseSlotFromRRule - options:', options)
 
       // Extract start date from DTSTART
       const dtstartMatch = slot.rrule.match(/DTSTART[^:]*:([^\r\n]+)/)
@@ -155,7 +156,7 @@ export class PrismaService {
         id: slot.id,
         startDate,
         daysOfWeek,
-        isRecurring: daysOfWeek.length > 0 || frequency !== 'weekly',
+        isRecurring: startDate !== repeatUntil,
         frequency,
         repeatUntil,
         timeRanges: parsedTimeRanges,
