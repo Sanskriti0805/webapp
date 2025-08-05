@@ -9,6 +9,7 @@ import { useAppointment } from "@/context/AppointmentContext";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { generateMedicalReportPDF } from "@/lib/pdf-generator";
 import { cn } from "@/lib/utils";
+import DoctorVideoTile from "@/components/video/DoctorVideoTile";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -978,10 +979,10 @@ export default function EnhancedConsultationPage({
                     connectionStatus === "connected"
                       ? "bg-green-500"
                       : connectionStatus === "connecting"
-                      ? "bg-yellow-500"
-                      : connectionStatus === "error"
-                      ? "bg-red-500"
-                      : "bg-gray-400"
+                        ? "bg-yellow-500"
+                        : connectionStatus === "error"
+                          ? "bg-red-500"
+                          : "bg-gray-400"
                   )}
                 />
                 <span className="text-sm font-medium">
@@ -1107,10 +1108,10 @@ export default function EnhancedConsultationPage({
                   connectionStatus === "connected"
                     ? "bg-green-500"
                     : connectionStatus === "connecting"
-                    ? "bg-yellow-500"
-                    : connectionStatus === "error"
-                    ? "bg-red-500"
-                    : "bg-gray-400"
+                      ? "bg-yellow-500"
+                      : connectionStatus === "error"
+                        ? "bg-red-500"
+                        : "bg-gray-400"
                 )}
               />
               <span className="text-sm font-medium truncate">
@@ -1156,6 +1157,15 @@ export default function EnhancedConsultationPage({
       </div>
 
       <div className="flex flex-col xl:flex-row xl:items-start gap-4">
+        {/* Video Consultation */}
+        <div className="xl:flex-[1] mb-4 xl:mb-0">
+          <DoctorVideoTile
+            appointmentId={appointment.id}
+            patientName={appointment.patientName}
+            doctorName="Dr. Smith" // Replace with actual doctor name from context/auth
+          />
+        </div>
+
         {/* Main Chat Area */}
         <div className="flex-1 xl:flex-[2] flex flex-col gap-4">
           {/* Mobile-Optimized Recording Status */}
@@ -1199,10 +1209,10 @@ export default function EnhancedConsultationPage({
                         {connectionStatus === "connecting"
                           ? "Connecting..."
                           : isRecording
-                          ? "Pause"
-                          : recordingState === "paused"
-                          ? "Resume"
-                          : "Start"}
+                            ? "Pause"
+                            : recordingState === "paused"
+                              ? "Resume"
+                              : "Start"}
                       </Button>
                     </motion.div>
 
@@ -1531,8 +1541,8 @@ export default function EnhancedConsultationPage({
                                   group.speaker === "Doctor"
                                     ? "bg-gradient-to-br from-blue-500 to-blue-600"
                                     : group.speaker === "Patient"
-                                    ? "bg-gradient-to-br from-green-500 to-green-600"
-                                    : "bg-gradient-to-br from-gray-400 to-gray-500"
+                                      ? "bg-gradient-to-br from-green-500 to-green-600"
+                                      : "bg-gradient-to-br from-gray-400 to-gray-500"
                                 )}
                                 initial={{ scale: 0 }}
                                 animate={{ scale: 1 }}
@@ -1563,8 +1573,8 @@ export default function EnhancedConsultationPage({
                                       group.speaker === "Doctor"
                                         ? "text-blue-700"
                                         : group.speaker === "Patient"
-                                        ? "text-green-700"
-                                        : "text-gray-700"
+                                          ? "text-green-700"
+                                          : "text-gray-700"
                                     )}
                                   >
                                     {group.speaker}
@@ -1580,12 +1590,12 @@ export default function EnhancedConsultationPage({
                                         ? "bg-blue-200 border-2 border-blue-500 shadow-lg"
                                         : "bg-blue-50 hover:bg-blue-100 border border-blue-200"
                                       : group.speaker === "Patient"
-                                      ? isCurrentlyPlaying
-                                        ? "bg-green-200 border-2 border-green-500 shadow-lg"
-                                        : "bg-green-50 hover:bg-green-100 border border-green-200"
-                                      : isCurrentlyPlaying
-                                      ? "bg-orange-200 border-2 border-orange-500 shadow-lg"
-                                      : "bg-gray-50 hover:bg-gray-100 border border-gray-200",
+                                        ? isCurrentlyPlaying
+                                          ? "bg-green-200 border-2 border-green-500 shadow-lg"
+                                          : "bg-green-50 hover:bg-green-100 border border-green-200"
+                                        : isCurrentlyPlaying
+                                          ? "bg-orange-200 border-2 border-orange-500 shadow-lg"
+                                          : "bg-gray-50 hover:bg-gray-100 border border-gray-200",
                                     !isCurrentlyPlaying &&
                                       "group-hover:shadow-md"
                                   )}
@@ -1835,10 +1845,10 @@ export default function EnhancedConsultationPage({
                         connectionStatus === "connected"
                           ? "bg-green-500"
                           : connectionStatus === "connecting"
-                          ? "bg-yellow-500"
-                          : connectionStatus === "error"
-                          ? "bg-red-500"
-                          : "bg-gray-400"
+                            ? "bg-yellow-500"
+                            : connectionStatus === "error"
+                              ? "bg-red-500"
+                              : "bg-gray-400"
                       )}
                     />
                     <span className="text-sm font-bold">
@@ -1907,8 +1917,8 @@ export default function EnhancedConsultationPage({
                       connectionStatus === "connected"
                         ? "text-green-600"
                         : connectionStatus === "error"
-                        ? "text-red-600"
-                        : "text-gray-600"
+                          ? "text-red-600"
+                          : "text-gray-600"
                     }`}
                   >
                     {connectionStatus}

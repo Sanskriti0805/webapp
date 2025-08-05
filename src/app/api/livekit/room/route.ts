@@ -1,0 +1,107 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { RoomServiceClient } from 'livekit-server-sdk';
+
+const livekitHost = process.env.LIVEKIT_WS_URL || 'ws://localhost:7880';
+const apiKey = process.env.LIVEKIT_API_KEY;
+const apiSecret = process.env.LIVEKIT_API_SECRET;
+
+if (!apiKey || !apiSecret) {
+  throw new Error('LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set');
+}
+
+const roomClient = new RoomServiceClient(livekitHost, apiKey, apiSecret);
+
+export async function POST(request: NextRequest) {
+  try {
+    const { roomName, appointmentId, maxParticipants = 10 } = await request.json();
+
+    if (!roomName) {
+      return NextResponse.json(
+        { error: 'roomName is required' },
+        { status: 400 }
+      );
+    }
+
+    // Create room with appointment metadata
+    const room = await roomClient.createRoom({
+      name: roomName,
+      maxParticipants,
+      metadata: JSON.stringify({
+        appointmentId,
+        createdAt: new Date().toISOString(),
+        type: 'consultation',
+      }),
+    });
+
+    return NextResponse.json({
+      room: {
+        name: room.name,
+        sid: room.sid,
+        maxParticipants: room.maxParticipants,
+        creationTime: room.creationTime,
+        metadata: room.metadata,
+      },
+    });
+  } catch (error) {
+    console.error('Error creating LiveKit room:', error);
+    return NextResponse.json(
+      { error: 'Failed to create room' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const roomName = searchParams.get('roomName');
+
+    if (!roomName) {
+      // List all rooms
+      const rooms = await roomClient.listRooms();
+      return NextResponse.json({ rooms });
+    }
+
+    // Get specific room
+    const participants = await roomClient.listParticipants(roomName);
+    const room = await roomClient.listRooms([roomName]);
+
+    return NextResponse.json({
+      room: room[0] || null,
+      participants,
+    });
+  } catch (error) {
+    console.error('Error fetching LiveKit room:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch room' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const roomName = searchParams.get('roomName');
+
+    if (!roomName) {
+      return NextResponse.json(
+        { error: 'roomName is required' },
+        { status: 400 }
+      );
+    }
+
+    await roomClient.deleteRoom(roomName);
+
+    return NextResponse.json({
+      success: true,
+      message: `Room ${roomName} deleted successfully`,
+    });
+  } catch (error) {
+    console.error('Error deleting LiveKit room:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete room' },
+      { status: 500 }
+    );
+  }
+}

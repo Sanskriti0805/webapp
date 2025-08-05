@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { DatabaseService } from '@/lib/db/services/databaseService'
 import { appointmentQuerySchema, appointmentBookingSchema, guestAppointmentSchema } from '@/lib/validation/schemas'
 import { APPOINTMENT_STATUS, APPOINTMENT_TYPE, PAYMENT_STATUS } from '../../../../types'
+import { sendAppointmentConfirmationEmail } from '@/lib/email'
 // Global types are now available without imports
 
 export async function GET(request: NextRequest) {
@@ -181,6 +182,40 @@ export async function POST(request: NextRequest) {
 
     // Create the appointment
     const newAppointment = await DatabaseService.createAppointment(appointmentData)
+
+    // Send email with meeting room link after successful appointment creation
+    try {
+      // Create meeting room URL
+      const meetingRoomUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/consultation/appointment-${newAppointment.id}?patientName=${encodeURIComponent(guestName || 'Patient')}&doctorName=${encodeURIComponent('Doctor')}&date=${encodeURIComponent(date)}&time=${encodeURIComponent(startTime)}&appointmentId=${newAppointment.id}`
+
+      // Get doctor information for email
+      let doctorName = 'Doctor'
+      try {
+        const doctor = await DatabaseService.getDoctorById(doctorId)
+        if (doctor) {
+          doctorName = doctor.name
+        }
+      } catch (error) {
+        console.warn('Could not fetch doctor information for email:', error)
+      }
+
+      // Send confirmation email with meeting room link
+      if (guestEmail) {
+        await sendAppointmentConfirmationEmail({
+          patientName: guestName || 'Patient',
+          patientEmail: guestEmail,
+          doctorName,
+          appointmentDate: date,
+          appointmentTime: startTime,
+          meetingRoomUrl,
+          appointmentId: newAppointment.id
+        })
+        console.log('Appointment confirmation email sent to:', guestEmail)
+      }
+    } catch (emailError) {
+      // Don't fail the appointment creation if email fails
+      console.error('Failed to send confirmation email:', emailError)
+    }
 
     return NextResponse.json({
       success: true,
