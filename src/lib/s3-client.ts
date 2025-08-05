@@ -1,11 +1,21 @@
 import AWS from 'aws-sdk';
 
-// Configure AWS SDK with your credentials
-const s3 = new AWS.S3({
-  accessKeyId: 'AKIAWFIPSVCNHCIIS2WX',
-  secretAccessKey: 'Qu0b4X4/JLhoctiDDyabOvWt529ZzClhPXTORkol',
-  region: 'ap-south-1', // Default to ap-south-1 based on your URLs
+// 🔐 AWS S3 Configuration - CREDENTIALS ARE SET HERE  
+const s3Config = {
+  accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'AKIAWFIPSVCNHCIIS2WX',
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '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',
+  region: process.env.AWS_REGION || 'ap-south-1',
+};
+
+// ⚠️ WARNING: Remove hardcoded credentials in production!
+console.log('🔐 S3 Client Configuration:', {
+  region: s3Config.region,
+  accessKeyId: s3Config.accessKeyId ? `${s3Config.accessKeyId.substring(0, 8)}...` : 'NOT SET',
+  secretKeyConfigured: !!s3Config.secretAccessKey,
+  usingEnvironmentVars: !!process.env.AWS_ACCESS_KEY_ID
 });
+
+const s3 = new AWS.S3(s3Config);
 
 /**
  * Extract bucket and key from S3 URL
@@ -107,14 +117,11 @@ export async function fetchImageFromS3(s3Url: string): Promise<string> {
  * @returns Promise<string> - Presigned URL or empty string on error
  */
 export async function generatePresignedUrl(s3Url: string, expiresIn: number = 3600): Promise<string> {
+  const startTime = Date.now();
+  
   try {
-    // // Check if AWS credentials are available
-    // if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
-    //   console.warn('⚠️ AWS credentials not available for presigned URL generation');
-    //   return '';
-    // }
-    
-    console.log('🔗 Generating presigned URL for:', s3Url);
+    console.log(`🔗 [S3-CLIENT] Generating presigned URL for: ${s3Url}`);
+    console.log(`⏰ [S3-CLIENT] URL will expire in: ${expiresIn}s (${(expiresIn / 3600).toFixed(1)} hours)`);
     
     const parsedUrl = parseS3Url(s3Url);
     if (!parsedUrl) {
@@ -122,7 +129,7 @@ export async function generatePresignedUrl(s3Url: string, expiresIn: number = 36
     }
     
     const { bucket, key } = parsedUrl;
-    console.log('🪣 S3 Bucket:', bucket, 'Key:', key);
+    console.log(`🪣 [S3-CLIENT] S3 Bucket: ${bucket}, Key: ${key}`);
     
     // Generate presigned URL
     const params = {
@@ -131,13 +138,23 @@ export async function generatePresignedUrl(s3Url: string, expiresIn: number = 36
       Expires: expiresIn, // URL expires in specified seconds
     };
     
-    const presignedUrl = await s3.getSignedUrlPromise('getObject', params);
+    console.log(`🎯 [S3-CLIENT] Generating signed URL with params:`, {
+      bucket: params.Bucket,
+      key: params.Key,
+      expires: `${params.Expires}s`
+    });
     
-    console.log('✅ Presigned URL generated successfully');
+    const presignedUrl = await s3.getSignedUrlPromise('getObject', params);
+    const processingTime = Date.now() - startTime;
+    
+    console.log(`✅ [S3-CLIENT] Presigned URL generated successfully in ${processingTime}ms`);
+    console.log(`🔗 [S3-CLIENT] URL length: ${presignedUrl.length} characters`);
+    
     return presignedUrl;
     
   } catch (error) {
-    console.error('❌ Error generating presigned URL:', error);
+    const processingTime = Date.now() - startTime;
+    console.error(`❌ [S3-CLIENT] Error generating presigned URL after ${processingTime}ms:`, error);
     return '';
   }
 }

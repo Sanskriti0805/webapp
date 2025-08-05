@@ -51,5 +51,9 @@ interface IAvailabilitySlotForm {
 }
 
 
+// Type alias for consistency with other types (Appointment, Patient)
+type Doctor = IDoctor;
+
 // API response types
-type IDoctorsResponse = IApiResponse<IDoctor[]>; 
+type IDoctorsResponse = IApiResponse<IDoctor[]>;
+type DoctorsResponse = IApiResponse<Doctor[]>; 
