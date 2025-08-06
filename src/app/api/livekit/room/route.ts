@@ -8,7 +8,6 @@ const apiSecret = process.env.LIVEKIT_API_SECRET;
 if (!apiKey || !apiSecret) {
   throw new Error('LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set');
 }
-
 const roomClient = new RoomServiceClient(livekitHost, apiKey, apiSecret);
 
 export async function POST(request: NextRequest) {
@@ -21,8 +20,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-
-    // Create room with appointment metadata
+   // Create room with appointment metadata
     const room = await roomClient.createRoom({
       name: roomName,
       maxParticipants,
@@ -34,13 +32,7 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({
-      room: {
-        name: room.name,
-        sid: room.sid,
-        maxParticipants: room.maxParticipants,
-        creationTime: room.creationTime,
-        metadata: room.metadata,
-      },
+      room
     });
   } catch (error) {
     console.error('Error creating LiveKit room:', error);

@@ -138,6 +138,7 @@ export default function DoctorVideoTile({
             height: 720,
           },
         },
+
       });
 
       setRoom(newRoom);
@@ -160,6 +161,7 @@ export default function DoctorVideoTile({
         RoomEvent.ParticipantDisconnected,
         (participant: RemoteParticipant) => {
           console.log("Participant disconnected:", participant.identity);
+          cleanupParticipantAudio(participant.sid);
           updateParticipants(newRoom);
         }
       );
@@ -171,7 +173,14 @@ export default function DoctorVideoTile({
           publication: RemoteTrackPublication,
           participant: RemoteParticipant
         ) => {
-          console.log("Track subscribed:", track.kind, participant.identity);
+          console.log("🎬 Doctor: Track subscribed:", track.kind, participant.identity);
+          
+          // Subscribe to all video qualities for better reliability
+          if (track.kind === Track.Kind.Video && publication instanceof RemoteTrackPublication) {
+            publication.setSubscribed(true);
+            console.log("🎬 Doctor: Explicitly subscribed to video track");
+          }
+          
           updateParticipants(newRoom);
           attachTrack(track, participant);
         }
@@ -186,7 +195,7 @@ export default function DoctorVideoTile({
         ) => {
           console.log("Track unsubscribed:", track.kind, participant.identity);
           updateParticipants(newRoom);
-          detachTrack(track, participant);
+          detachTrack(track);
         }
       );
 
@@ -198,6 +207,29 @@ export default function DoctorVideoTile({
           if (publication.track) {
             attachLocalTrack(publication.track);
           }
+        }
+      );
+
+      // Add track muted/unmuted event listeners
+      newRoom.on(
+        RoomEvent.TrackMuted,
+        (publication: TrackPublication, participant: Participant) => {
+          console.log(`Track muted: ${publication.kind} for ${participant.identity}`);
+          if (participant === newRoom.localParticipant) {
+            updateLocalTrackStates();
+          }
+          updateParticipants(newRoom);
+        }
+      );
+
+      newRoom.on(
+        RoomEvent.TrackUnmuted,
+        (publication: TrackPublication, participant: Participant) => {
+          console.log(`Track unmuted: ${publication.kind} for ${participant.identity}`);
+          if (participant === newRoom.localParticipant) {
+            updateLocalTrackStates();
+          }
+          updateParticipants(newRoom);
         }
       );
 
@@ -218,48 +250,164 @@ export default function DoctorVideoTile({
   const updateParticipants = (currentRoom: Room) => {
     const participantInfos: ParticipantInfo[] = [];
 
+    console.log("🔄 Doctor: Updating participants...");
+
     // Add local participant
     if (currentRoom.localParticipant) {
+      const localVideoTrack = currentRoom.localParticipant.getTrackPublication(
+        Track.Source.Camera
+      )?.track;
+      const localAudioTrack = currentRoom.localParticipant.getTrackPublication(
+        Track.Source.Microphone
+      )?.track;
+
+      console.log("🔄 Doctor local video track:", localVideoTrack);
+      console.log("🔄 Doctor local audio track:", localAudioTrack);
+
       participantInfos.push({
         participant: currentRoom.localParticipant,
-        videoTrack: currentRoom.localParticipant.getTrackPublication(
-          Track.Source.Camera
-        )?.track,
-        audioTrack: currentRoom.localParticipant.getTrackPublication(
-          Track.Source.Microphone
-        )?.track,
+        videoTrack: localVideoTrack,
+        audioTrack: localAudioTrack,
       });
+
+      // Immediately attach local video track if available
+      if (localVideoTrack && localVideoRef.current) {
+        console.log("🎥 Doctor: Attaching local video track in updateParticipants");
+        try {
+          localVideoTrack.attach(localVideoRef.current);
+        } catch (error) {
+          console.error("🎥 Doctor: Failed to attach local video track:", error);
+        }
+      }
     }
 
     // Add remote participants
     currentRoom.remoteParticipants.forEach((participant) => {
+      const remoteVideoTrack = participant.getTrackPublication(Track.Source.Camera)?.track;
+      const remoteAudioTrack = participant.getTrackPublication(Track.Source.Microphone)?.track;
+
+      console.log(`🔄 Doctor remote participant ${participant.identity}:`, {
+        videoTrack: remoteVideoTrack,
+        audioTrack: remoteAudioTrack,
+      });
+
       participantInfos.push({
         participant,
-        videoTrack: participant.getTrackPublication(Track.Source.Camera)?.track,
-        audioTrack: participant.getTrackPublication(Track.Source.Microphone)
-          ?.track,
+        videoTrack: remoteVideoTrack,
+        audioTrack: remoteAudioTrack,
       });
+
+      // Immediately attach remote video track if available
+      if (remoteVideoTrack) {
+        const videoElement = remoteVideoRefs.current.get(participant.sid);
+        if (videoElement) {
+          console.log(`🎥 Doctor: Attaching remote video track for ${participant.identity}`);
+          try {
+            remoteVideoTrack.attach(videoElement);
+          } catch (error) {
+            console.error(`🎥 Doctor: Failed to attach remote video track for ${participant.identity}:`, error);
+          }
+        }
+      }
     });
 
     setParticipants(participantInfos);
   };
 
+  // Update local track states based on actual LiveKit track status
+  const updateLocalTrackStates = () => {
+    if (!localParticipant) return;
+
+    const videoPublication = localParticipant.getTrackPublication(Track.Source.Camera);
+    const audioPublication = localParticipant.getTrackPublication(Track.Source.Microphone);
+
+    const videoEnabled = videoPublication?.track && !videoPublication.isMuted;
+    const audioEnabled = audioPublication?.track && !audioPublication.isMuted;
+
+    console.log("🎮 Doctor: Updating track states - Video:", videoEnabled, "Audio:", audioEnabled);
+
+    setIsVideoEnabled(!!videoEnabled);
+    setIsAudioEnabled(!!audioEnabled);
+  };
+
   const attachTrack = (track: Track, participant: Participant) => {
+    console.log(`🎥 Doctor: attachTrack called for ${participant.identity}, track kind: ${track.kind}`);
+    
     if (track.kind === Track.Kind.Video) {
-      const videoRef = remoteVideoRefs.current.get(participant.sid);
-      if (videoRef) {
-        track.attach(videoRef);
+      const isLocal = participant === room?.localParticipant;
+      
+      if (isLocal && localVideoRef.current) {
+        console.log("🎥 Doctor: Attaching local video track");
+        try {
+          track.attach(localVideoRef.current);
+        } catch (error) {
+          console.error("🎥 Doctor: Failed to attach local video track:", error);
+        }
+      } else if (!isLocal) {
+        const videoRef = remoteVideoRefs.current.get(participant.sid);
+        if (videoRef) {
+          console.log(`🎥 Doctor: Attaching remote video track for ${participant.identity}`);
+          try {
+            track.attach(videoRef);
+          } catch (error) {
+            console.error(`🎥 Doctor: Failed to attach remote video track for ${participant.identity}:`, error);
+          }
+        } else {
+          console.warn(`🎥 Doctor: No video element found for participant ${participant.identity}`);
+        }
+      }
+    } else if (track.kind === Track.Kind.Audio) {
+      const isLocal = participant === room?.localParticipant;
+      
+      if (!isLocal) {
+        console.log(`🔊 Doctor: Attaching remote audio track for ${participant.identity}`);
+        try {
+          // Create or get audio element for remote participant
+          let audioElement = document.getElementById(`audio-${participant.sid}`) as HTMLAudioElement;
+          if (!audioElement) {
+            audioElement = document.createElement('audio');
+            audioElement.id = `audio-${participant.sid}`;
+            audioElement.autoplay = true;
+            audioElement.setAttribute('playsinline', 'true');
+            document.body.appendChild(audioElement);
+            console.log(`🔊 Doctor: Created audio element for ${participant.identity}`);
+          }
+          track.attach(audioElement);
+        } catch (error) {
+          console.error(`🔊 Doctor: Failed to attach remote audio track for ${participant.identity}:`, error);
+        }
       }
     }
   };
 
-  const detachTrack = (track: Track, participant: Participant) => {
-    track.detach();
+  const detachTrack = (track: Track) => {
+    console.log(`🎥 Doctor: detachTrack called for track kind: ${track.kind}`);
+    try {
+      track.detach();
+    } catch (error) {
+      console.error(`🎥 Doctor: Failed to detach track:`, error);
+    }
+  };
+
+  // Cleanup audio elements when participant disconnects
+  const cleanupParticipantAudio = (participantSid: string) => {
+    const audioElement = document.getElementById(`audio-${participantSid}`);
+    if (audioElement) {
+      console.log(`🔊 Doctor: Removing audio element for participant ${participantSid}`);
+      audioElement.remove();
+    }
   };
 
   const attachLocalTrack = (track: LocalTrack) => {
+    console.log(`🎥 Doctor: attachLocalTrack called, track kind: ${track.kind}`);
+    
     if (track.kind === Track.Kind.Video && localVideoRef.current) {
-      track.attach(localVideoRef.current);
+      console.log("🎥 Doctor: Attaching local track to video element");
+      try {
+        track.attach(localVideoRef.current);
+      } catch (error) {
+        console.error("🎥 Doctor: Failed to attach local track:", error);
+      }
     }
   };
 
@@ -281,27 +429,112 @@ export default function DoctorVideoTile({
     }
   };
 
+  // Ensure video tracks are properly attached when participants change
+  useEffect(() => {
+    if (!room) return;
+
+    participants.forEach((participantInfo) => {
+      const isLocal = participantInfo.participant === localParticipant;
+      
+      if (participantInfo.videoTrack) {
+        if (isLocal && localVideoRef.current) {
+          // Re-attach local video if not already attached
+          const videoElement = localVideoRef.current;
+          if (!videoElement.srcObject) {
+            console.log("🎥 Doctor: Re-attaching local video track");
+            try {
+              participantInfo.videoTrack.attach(videoElement);
+            } catch (error) {
+              console.error("🎥 Doctor: Failed to re-attach local video:", error);
+            }
+          }
+        } else if (!isLocal) {
+          const videoElement = remoteVideoRefs.current.get(participantInfo.participant.sid);
+          if (videoElement && !videoElement.srcObject) {
+            console.log(`🎥 Doctor: Re-attaching remote video for ${participantInfo.participant.identity}`);
+            try {
+              participantInfo.videoTrack.attach(videoElement);
+            } catch (error) {
+              console.error(`🎥 Doctor: Failed to re-attach remote video for ${participantInfo.participant.identity}:`, error);
+            }
+          }
+        }
+      }
+    });
+  }, [participants, localParticipant, room]);
+
   const toggleVideo = async () => {
     if (localParticipant) {
-      if (isVideoEnabled) {
-        await localParticipant.setCameraEnabled(false);
-      } else {
-        await localParticipant.setCameraEnabled(true);
+      try {
+        if (isVideoEnabled) {
+          await localParticipant.setCameraEnabled(false);
+        } else {
+          await localParticipant.setCameraEnabled(true);
+        }
+        // State will be updated via event listeners
+        console.log("🎮 Doctor: Video toggle completed");
+      } catch (error) {
+        console.error("🎮 Doctor: Failed to toggle video:", error);
       }
-      setIsVideoEnabled(!isVideoEnabled);
     }
   };
 
   const toggleAudio = async () => {
     if (localParticipant) {
-      if (isAudioEnabled) {
-        await localParticipant.setMicrophoneEnabled(false);
-      } else {
-        await localParticipant.setMicrophoneEnabled(true);
+      try {
+        if (isAudioEnabled) {
+          await localParticipant.setMicrophoneEnabled(false);
+        } else {
+          await localParticipant.setMicrophoneEnabled(true);
+        }
+        // State will be updated via event listeners
+        console.log("🎮 Doctor: Audio toggle completed");
+      } catch (error) {
+        console.error("🎮 Doctor: Failed to toggle audio:", error);
       }
-      setIsAudioEnabled(!isAudioEnabled);
     }
   };
+
+  // Sync track states when local participant changes
+  useEffect(() => {
+    if (localParticipant) {
+      updateLocalTrackStates();
+    }
+  }, [localParticipant]);
+
+  // Monitor track publications and ensure proper track states
+  useEffect(() => {
+    if (!localParticipant) return;
+
+    const checkTrackPublications = () => {
+      const videoPublication = localParticipant.getTrackPublication(Track.Source.Camera);
+      const audioPublication = localParticipant.getTrackPublication(Track.Source.Microphone);
+
+      // Log track publication status
+      console.log("🔍 Doctor: Track publications check:", {
+        video: {
+          publication: !!videoPublication,
+          track: !!videoPublication?.track,
+          muted: videoPublication?.isMuted,
+        },
+        audio: {
+          publication: !!audioPublication,
+          track: !!audioPublication?.track,
+          muted: audioPublication?.isMuted,
+        },
+      });
+
+      updateLocalTrackStates();
+    };
+
+    // Check immediately
+    checkTrackPublications();
+
+    // Set up a periodic check for track publications
+    const interval = setInterval(checkTrackPublications, 1000);
+
+    return () => clearInterval(interval);
+  }, [localParticipant]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -309,6 +542,12 @@ export default function DoctorVideoTile({
       if (room) {
         room.disconnect();
       }
+      // Cleanup all audio elements created by this component
+      const audioElements = document.querySelectorAll('audio[id^="audio-"]');
+      audioElements.forEach((audioElement) => {
+        console.log(`🔊 Doctor: Cleaning up audio element on unmount`);
+        audioElement.remove();
+      });
     };
   }, [room]);
 
