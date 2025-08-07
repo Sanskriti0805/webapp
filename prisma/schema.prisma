@@ -35,6 +35,7 @@ model Doctor {
   // Relationships
   appointments Appointment[]
   doctorSlots  DoctorSlot[]
+  fileMetadata FileMetadata[]
 
   @@map("doctors")
 }
@@ -78,6 +79,7 @@ model Patient {
 
   // Relationships
   appointments Appointment[]
+  fileMetadata FileMetadata[]
 
   @@map("patients")
 }
@@ -114,4 +116,42 @@ model Appointment {
   doctor  Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
 
   @@map("appointments")
+}
+
+model FileMetadata {
+  id                String   @id @default(cuid())
+  uuid              String   @unique @default(cuid()) // UUID for S3 file identification
+  fileName          String                              // Original file name
+  fileExtension     String?                             // File extension (e.g., 'pdf', 'jpg')
+  fileSize          Int?                                // File size in bytes
+  mimeType          String?                             // MIME type (e.g., 'application/pdf')
+  s3Key             String                              // S3 object key/path
+  s3Bucket          String                              // S3 bucket name
+  s3Url             String?                             // Full S3 URL (optional)
+  tenantId          String?                             // Multi-tenant support
+  patientId         String?                             // Associated patient (optional)
+  doctorId          String?                             // Associated doctor (optional)
+  category          String   @default("other")          // File category ('medical_record', 'lab_result', etc.)
+  description       String?  @db.Text                   // File description
+  isUpdated         Boolean  @default(false)            // Flag for updated status
+  isActive          Boolean  @default(true)             // Soft delete flag
+  uploadedBy        String?                             // User who uploaded the file
+  uploadedAt        DateTime @default(now())            // Upload timestamp
+  lastAccessedAt    DateTime?                           // Last access timestamp
+  accessCount       Int      @default(0)                // Number of times accessed
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relationships (optional foreign keys)
+  patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  doctor  Doctor?  @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+
+  // Indexes for performance
+  @@index([uuid])
+  @@index([tenantId, patientId])
+  @@index([tenantId, doctorId])
+  @@index([isActive, uploadedAt])
+  @@index([s3Key, s3Bucket])
+  
+  @@map("file_metadata")
 }
