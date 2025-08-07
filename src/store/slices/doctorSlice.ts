@@ -1,4 +1,4 @@
-import { CREATE_DOCTOR, DOCTOR_AVAILABILITY, GET_DOCTOR, GET_DOCTORS, UPDATE_DOCTOR } from '../actions/doctor';
+import { CREATE_DOCTOR, DOCTOR_AVAILABILITY, FETCH_DOCTOR_METRICS, GET_DOCTOR, GET_DOCTORS, UPDATE_DOCTOR } from '../actions/doctor';
 import { IN_PROGRESS, SUCCESS, ERROR } from '../utils/actionTypes';
 // Action-specific state interface
 interface ActionState<T> {
@@ -13,27 +13,53 @@ interface DoctorState {
   // Individual action states
   getDoctors: ActionState<IDoctor[]>;
   doctor: ActionState<IDoctor>;
-  doctorAvailability: ActionState<Partial<IDoctor>>;
+  doctorAvailability: ActionState<IDoctorAvailability>;
+  doctorMetrics: ActionState<IDoctorMetrics>;
 }
 
 // Initial action state
-const initialActionStateDoctor: ActionState<Doctor> = {
+const initialActionStateDoctor: ActionState<IDoctor> = {
   loading: false,
   success: false,
   error: null,
   data: null,
 };
-const initialActionStateGetDoctors: ActionState<Doctor[]> = {
+const initialActionStateGetDoctors: ActionState<IDoctor[]> = {
   loading: false,
   success: false,
   error: null,
   data: null,
 };
-const initialActionStateDoctorAvailability: ActionState<Partial<IDoctor>> = {
+const initialActionStateDoctorAvailability: ActionState<IDoctorAvailability> = {
   loading: false,
   success: false,
   error: null,
   data: null,
+};
+const initialActionStateDoctorMetrics: ActionState<IDoctorMetrics> = {
+  loading: false,
+  success: false,
+  error: null,
+  data: {
+    totalAppointments: {
+      count: 0,
+      growth: 0,
+      growthText: "+0 from last month",
+    },
+    todaySchedule: {
+      count: 0,
+      text: "appointments today",
+    },
+    revenue: {
+      total: 0,
+      growth: 0,
+      growthText: "+0 from last month",
+    },
+    patients: {
+      total: 0,
+      newThisMonth: 0,
+    },
+  },
 };
 
 // Initial state
@@ -42,6 +68,7 @@ const initialState: DoctorState = {
   doctor: initialActionStateDoctor,
   getDoctors: initialActionStateGetDoctors,
   doctorAvailability: initialActionStateDoctorAvailability,
+  doctorMetrics: initialActionStateDoctorMetrics,
 };
 
 // Manual switch cases organized by action type
@@ -56,7 +83,7 @@ const doctorSlice = (state = initialState, action: { type: string; payload?: unk
     case GET_DOCTOR + SUCCESS:
       return { 
         ...state, 
-        doctor: { ...state.doctor, loading: false, success: true, error: null, data: action.payload as Doctor }
+        doctor: { ...state.doctor, loading: false, success: true, error: null, data: action.payload as IDoctor }
       };
     case GET_DOCTOR + ERROR:
       return { 
@@ -73,7 +100,7 @@ const doctorSlice = (state = initialState, action: { type: string; payload?: unk
     case GET_DOCTORS + SUCCESS:
       return { 
         ...state, 
-        getDoctors: { ...state.getDoctors, loading: false, success: true, error: null, data: action.payload as Doctor[] }
+        getDoctors: { ...state.getDoctors, loading: false, success: true, error: null, data: action.payload as IDoctor[] }
       };
     case GET_DOCTORS + ERROR:
       return { 
@@ -88,7 +115,7 @@ const doctorSlice = (state = initialState, action: { type: string; payload?: unk
         doctor: { ...state.doctor, loading: true, success: false, error: null }
       };
     case CREATE_DOCTOR + SUCCESS:
-      const newDoctor = action.payload as Doctor;
+      const newDoctor = action.payload as IDoctor;
       return { 
         ...state, 
         doctor: { ...state.doctor, loading: false, success: true, error: null, data: newDoctor }
@@ -106,7 +133,7 @@ const doctorSlice = (state = initialState, action: { type: string; payload?: unk
         doctor: { ...state.doctor, loading: true, success: false, error: null }
       };
     case UPDATE_DOCTOR + SUCCESS:
-      const updatedDoctor = action.payload as Doctor;
+      const updatedDoctor = action.payload as IDoctor;
       return { 
         ...state, 
         doctor: { ...state.doctor, loading: false, success: true, error: null, data: updatedDoctor }
@@ -126,12 +153,30 @@ const doctorSlice = (state = initialState, action: { type: string; payload?: unk
     case DOCTOR_AVAILABILITY + SUCCESS:
       return { 
         ...state, 
-        doctorAvailability: { ...state.doctorAvailability, loading: false, success: true, error: null, data: action.payload as DoctorAvailability }
+        doctorAvailability: { ...state.doctorAvailability, loading: false, success: true, error: null, data: action.payload as IDoctorAvailability }
       };
     case DOCTOR_AVAILABILITY + ERROR:
       return { 
         ...state, 
         doctorAvailability: { ...state.doctorAvailability, loading: false, success: false, error: action.payload as string }
+      };
+
+
+    // FETCH_DOCTOR_METRICS actions
+    case FETCH_DOCTOR_METRICS + IN_PROGRESS:
+      return { 
+        ...state, 
+        doctorMetrics: { ...state.doctorMetrics, loading: true, success: false, error: null }
+      };
+    case FETCH_DOCTOR_METRICS + SUCCESS:
+      return { 
+        ...state, 
+        doctorMetrics: { ...state.doctorMetrics, loading: false, success: true, error: null, data: action.payload as IDoctorMetrics }
+      };
+    case FETCH_DOCTOR_METRICS + ERROR:
+      return { 
+        ...state, 
+        doctorMetrics: { ...state.doctorMetrics, loading: false, success: false, error: action.payload as string }
       };
     default:
       return state;

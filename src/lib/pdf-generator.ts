@@ -15,6 +15,239 @@ interface MedicalReportData {
   }>;
 }
 
+interface AppointmentConfirmationData {
+  appointmentId: string;
+  doctorName: string;
+  date: string;
+  time: string;
+  endTime: string;
+  patientName: string;
+  patientEmail: string;
+  patientPhone: string;
+  amount: number;
+  sessionId: string;
+  meetingLink?: string;
+}
+
+// Helper function to create clinic logo as base64 data for PDF
+const createClinicLogoData = (): string => {
+  // Create a canvas to draw the clinic logo (heart icon with "MediCare" text)
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  
+  if (!ctx) return '';
+  
+  canvas.width = 200;
+  canvas.height = 60;
+  
+  // Clear canvas
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // Draw heart icon circle background
+  const centerX = 30;
+  const centerY = 30;
+  const radius = 20;
+  
+  ctx.fillStyle = '#2563eb'; // blue-600
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+  ctx.fill();
+  
+  // Draw heart shape (simplified)
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '20px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('♥', centerX, centerY + 7);
+  
+  // Draw "MediCare" text
+  ctx.fillStyle = '#2563eb';
+  ctx.font = 'bold 24px Arial';
+  ctx.textAlign = 'left';
+  ctx.fillText('MediCare', 65, 38);
+  
+  return canvas.toDataURL('image/png');
+};
+
+export async function generateAppointmentConfirmationPDF(data: AppointmentConfirmationData): Promise<void> {
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 20;
+  const lineHeight = 6;
+  let yPosition = margin;
+
+  // Add clinic logo at the top
+  try {
+    const logoData = createClinicLogoData();
+    if (logoData) {
+      pdf.addImage(logoData, 'PNG', margin, yPosition, 50, 15);
+      yPosition += 25;
+    }
+  } catch (error) {
+    console.warn('Failed to add logo to PDF:', error);
+    // Continue without logo
+  }
+
+  // Header
+  pdf.setFontSize(20);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Appointment Confirmation', margin, yPosition);
+  yPosition += lineHeight * 2;
+
+  // Add a line separator
+  pdf.setLineWidth(0.5);
+  pdf.line(margin, yPosition, pageWidth - margin, yPosition);
+  yPosition += lineHeight * 2;
+
+  // Appointment Details Section
+  pdf.setFontSize(14);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Appointment Details', margin, yPosition);
+  yPosition += lineHeight * 1.5;
+
+  pdf.setFontSize(11);
+  pdf.setFont('helvetica', 'normal');
+  
+  // Appointment ID
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Appointment ID:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(data.appointmentId, margin + 40, yPosition);
+  yPosition += lineHeight;
+
+  // Doctor Name
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Healthcare Provider:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(data.doctorName, margin + 40, yPosition);
+  yPosition += lineHeight;
+
+  // Date
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Date:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  const formattedDate = new Date(data.date).toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  pdf.text(formattedDate, margin + 40, yPosition);
+  yPosition += lineHeight;
+
+  // Time
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Time:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(`${data.time} - ${data.endTime} (30 minutes)`, margin + 40, yPosition);
+  yPosition += lineHeight;
+
+  // Meeting Link
+  if (data.meetingLink) {
+    pdf.setFont('helvetica', 'bold');
+    pdf.text('Meeting Link:', margin, yPosition);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setTextColor(0, 0, 255); // Blue color for link
+    pdf.text(data.meetingLink, margin + 40, yPosition);
+    pdf.setTextColor(0, 0, 0); // Reset to black
+    yPosition += lineHeight;
+  }
+  
+  yPosition += lineHeight;
+
+  // Patient Information Section
+  pdf.setFontSize(14);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Patient Information', margin, yPosition);
+  yPosition += lineHeight * 1.5;
+
+  pdf.setFontSize(11);
+  pdf.setFont('helvetica', 'normal');
+
+  // Patient Name
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Name:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(data.patientName, margin + 40, yPosition);
+  yPosition += lineHeight;
+
+  // Email
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Email:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(data.patientEmail, margin + 40, yPosition);
+  yPosition += lineHeight;
+
+  // Phone
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Phone:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(data.patientPhone, margin + 40, yPosition);
+  yPosition += lineHeight * 2;
+
+  // Payment Information Section
+  pdf.setFontSize(14);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Payment Information', margin, yPosition);
+  yPosition += lineHeight * 1.5;
+
+  pdf.setFontSize(11);
+  pdf.setFont('helvetica', 'normal');
+
+  // Amount
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Amount Paid:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(`$${data.amount}`, margin + 40, yPosition);
+  yPosition += lineHeight;
+
+  // Transaction ID
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Transaction ID:', margin, yPosition);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(data.sessionId, margin + 40, yPosition);
+  yPosition += lineHeight * 3;
+
+  // Important Information Section
+  pdf.setFontSize(14);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Important Information', margin, yPosition);
+  yPosition += lineHeight * 1.5;
+
+  pdf.setFontSize(10);
+  pdf.setFont('helvetica', 'normal');
+
+  const importantNotes = [
+    '• Please arrive 10 minutes before your scheduled appointment time',
+    '• Bring a valid photo ID and your insurance card (if applicable)',
+    '• You will receive a reminder email 24 hours before your appointment',
+    '• To reschedule or cancel, please contact us at least 24 hours in advance',
+    '• If you need to cancel, please call us at (555) 123-4567'
+  ];
+
+  importantNotes.forEach(note => {
+    pdf.text(note, margin, yPosition);
+    yPosition += lineHeight;
+  });
+
+  yPosition += lineHeight;
+
+  // Footer
+  pdf.setFontSize(8);
+  pdf.setFont('helvetica', 'italic');
+  pdf.text(`Generated on: ${new Date().toLocaleString()}`, margin, yPosition);
+  
+  // Footer at bottom of page
+  pdf.setFontSize(8);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text('MediCare - Your Health, Our Priority', margin, pageHeight - 15);
+  pdf.text('For questions, contact us at info@medicare.com | (555) 123-4567', margin, pageHeight - 10);
+
+  // Save the PDF
+  pdf.save(`appointment-confirmation-${data.appointmentId}.pdf`);
+}
+
 export async function generateMedicalReportPDF(data: MedicalReportData): Promise<jsPDF> {
   const pdf = new jsPDF('p', 'mm', 'a4');
   const pageWidth = pdf.internal.pageSize.getWidth();

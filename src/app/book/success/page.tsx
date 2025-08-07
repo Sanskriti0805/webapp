@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
+import { generateAppointmentConfirmationPDF } from "@/lib/pdf-generator";
 
 interface AppointmentDetails {
   id: string;
@@ -57,6 +58,7 @@ function BookingSuccessContent() {
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const hasRunForSession = useRef<string | null>(null);
+
 
   const verifyPaymentAndCreateAppointment = useCallback(async () => {
     if (processing || !sessionId || hasRunForSession.current === sessionId)
@@ -166,6 +168,32 @@ function BookingSuccessContent() {
       setProcessing(false);
     }
   }, [sessionId, guestSessionId, processing]);
+
+
+  const handleDownloadPDF = async () => {
+    if (!appointmentDetails) return;
+    
+    try {
+      const meetingLink = `${window.location.origin}/consultation/appointment-${appointmentDetails.id}`;
+      
+      await generateAppointmentConfirmationPDF({
+        appointmentId: appointmentDetails.id,
+        doctorName: appointmentDetails.doctorName,
+        date: appointmentDetails.date,
+        time: appointmentDetails.time,
+        endTime: calculateEndTime(appointmentDetails.time),
+        patientName: appointmentDetails.guestName || "Guest",
+        patientEmail: appointmentDetails.guestEmail || "N/A",
+        patientPhone: appointmentDetails.guestPhone || "N/A",
+        amount: appointmentDetails.amount,
+        sessionId: appointmentDetails.sessionId || "N/A",
+        meetingLink: meetingLink,
+      });
+    } catch (error) {
+      console.error("Failed to generate PDF:", error);
+      alert("Failed to generate PDF. Please try again.");
+    } 
+  };
 
   useEffect(() => {
     if (sessionId) {
@@ -388,30 +416,7 @@ function BookingSuccessContent() {
         <div className="flex flex-col sm:flex-row gap-4 mt-8 justify-center">
           <Button
             className="bg-blue-600 hover:bg-blue-700"
-            onClick={() => {
-              // Generate and download appointment confirmation
-              const confirmationData = {
-                appointmentId: appointmentDetails.id,
-                doctorName: appointmentDetails.doctorName,
-                date: appointmentDetails.date,
-                time: appointmentDetails.time,
-                patientName: appointmentDetails.guestName,
-                amount: appointmentDetails.amount,
-              };
-
-              const blob = new Blob(
-                [JSON.stringify(confirmationData, null, 2)],
-                { type: "application/json" }
-              );
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `appointment-${appointmentDetails.id}.json`;
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
-              URL.revokeObjectURL(url);
-            }}
+            onClick={handleDownloadPDF}
           >
             <Download className="h-4 w-4 mr-2" />
             Download Confirmation

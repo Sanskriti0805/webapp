@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Card,
   CardContent,
@@ -7,8 +9,58 @@ import {
 } from "@/components/ui/card";
 import { CreditCard, DollarSign, Users, Activity } from "lucide-react";
 import AnimatedNumber from "@/components/ui/animated-number";
+import { useUser } from '@clerk/nextjs';
+import { useEffect, useState } from 'react';
+
+interface DashboardMetrics {
+  totalAppointments: {
+    count: number;
+    growth: number;
+    growthText: string;
+  };
+  todaySchedule: {
+    count: number;
+    text: string;
+  };
+  revenue: {
+    total: number;
+    growth: number;
+    growthText: string;
+  };
+  patients: {
+    total: number;
+    newThisMonth: number;
+  };
+}
 
 const OverviewPage: React.FC = () => {
+  const { user } = useUser();
+  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+  const [metricsLoading, setMetricsLoading] = useState(true);
+
+  // Fetch dashboard metrics
+  useEffect(() => {
+    if (user) {
+      fetchDashboardMetrics();
+    }
+  }, [user]);
+
+  const fetchDashboardMetrics = async () => {
+    try {
+      setMetricsLoading(true);
+      const response = await fetch('/api/doctors/metrics');
+      if (!response.ok) {
+        throw new Error('Failed to fetch metrics');
+      }
+      const data = await response.json();
+      setMetrics(data.metrics);
+    } catch (error) {
+      console.error('Error fetching dashboard metrics:', error);
+    } finally {
+      setMetricsLoading(false);
+    }
+  };
+
   return (
     <div className="grid gap-6 dashboard-content min-h-full">
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -19,74 +71,101 @@ const OverviewPage: React.FC = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-medium">
-              <AnimatedNumber
-                value={452511.89123}
-                prefix="$"
-                className="font-medium"
-                fontSize={24}
-              />
+              {metricsLoading ? (
+                <span className="text-muted-foreground">Loading...</span>
+              ) : (
+                <AnimatedNumber
+                  value={metrics?.revenue.total || 0}
+                  prefix="$"
+                  className="font-medium"
+                  fontSize={24}
+                />
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
-              <AnimatedNumber
-                value={20.1}
-                prefix="+"
-                fontSize={12}
-                suffix="%"
-                delay={0.2}
-              />{" "}
-              from last month
+              {metricsLoading ? (
+                "Loading..."
+              ) : (
+                <>
+                  <AnimatedNumber
+                    value={Math.abs(metrics?.revenue.growth || 0)}
+                    prefix={metrics?.revenue.growth && metrics.revenue.growth >= 0 ? "+" : "-"}
+                    fontSize={12}
+                    suffix=" USD"
+                    delay={0.2}
+                  />{" "}
+                  from last month
+                </>
+              )}
             </p>
           </CardContent>
         </Card>
         <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-medium">New Patients</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
             <Users className="h-5 w-5 dashboard-icon-patients" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-medium">
-              <AnimatedNumber
-                value={2350}
-                prefix="+"
-                className="font-medium"
-                fontSize={24}
-              />
+              {metricsLoading ? (
+                <span className="text-muted-foreground">Loading...</span>
+              ) : (
+                <AnimatedNumber
+                  value={metrics?.patients.total || 0}
+                  className="font-medium"
+                  fontSize={24}
+                />
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
-              <AnimatedNumber
-                value={180.1}
-                prefix="+"
-                fontSize={12}
-                suffix="%"
-                delay={0.4}
-              />{" "}
-              from last month
+              {metricsLoading ? (
+                "Loading..."
+              ) : (
+                <>
+                  <AnimatedNumber
+                    value={metrics?.patients.newThisMonth || 0}
+                    prefix="+"
+                    fontSize={12}
+                    suffix=" new"
+                    delay={0.4}
+                  />{" "}
+                  this month
+                </>
+              )}
             </p>
           </CardContent>
         </Card>
         <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-medium">Appointments</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Appointments</CardTitle>
             <CreditCard className="h-5 w-5 dashboard-icon-appointments" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-medium">
-              <AnimatedNumber
-                value={12234}
-                prefix="+"
-                className="font-medium"
-                fontSize={24}
-              />
+              {metricsLoading ? (
+                <span className="text-muted-foreground">Loading...</span>
+              ) : (
+                <AnimatedNumber
+                  value={metrics?.totalAppointments.count || 0}
+                  className="font-medium"
+                  fontSize={24}
+                />
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
-              <AnimatedNumber
-                value={19}
-                prefix="+"
-                fontSize={12}
-                suffix="%"
-                delay={0.6}
-              />
-              &nbsp;from last month
+              {metricsLoading ? (
+                "Loading..."
+              ) : (
+                <>
+                  <AnimatedNumber
+                    value={Math.abs(metrics?.totalAppointments.growth || 0)}
+                    prefix={metrics?.totalAppointments.growth && metrics.totalAppointments.growth >= 0 ? "+" : "-"}
+                    fontSize={12}
+                    delay={0.6}
+                  />
+                  &nbsp;from last month
+                </>
+              )}
             </p>
           </CardContent>
         </Card>
@@ -137,8 +216,12 @@ const OverviewPage: React.FC = () => {
             <CardTitle>Recent Appointments</CardTitle>
             <CardDescription className="flex items-center">
               You have&nbsp;
-              <AnimatedNumber value={265} fontSize={14} delay={1} />
-              &nbsp;appointments this month.
+              {metricsLoading ? (
+                <span>...</span>
+              ) : (
+                <AnimatedNumber value={metrics?.todaySchedule.count || 0} fontSize={14} delay={1} />
+              )}
+              &nbsp;appointments today.
             </CardDescription>
           </CardHeader>
           <CardContent>

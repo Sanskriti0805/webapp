@@ -50,6 +50,31 @@ interface IAvailabilitySlotForm {
   timeRanges: IAvailabilityTimeRange[];
 }
 
+interface IDoctorMetrics {
+  totalAppointments: {
+    count: number;
+    growth: number;
+    growthText: string;
+  };
+  todaySchedule: {
+    count: number;
+    text: string;
+  };
+  revenue: {
+    total: number;
+    growth: number;
+    growthText: string;
+  };
+  patients: {
+    total: number;
+    newThisMonth: number;
+  };
+}
+
+interface IDoctorAvailability {
+  doctorId: string;
+  availability: IAvailabilitySlot[];
+}
 
 // API response types
 type IDoctorsResponse = IApiResponse<IDoctor[]>; 

@@ -12,7 +12,6 @@ import {
   RemoteTrack,
   LocalTrackPublication,
   LocalTrack,
-  VideoPresets,
   TrackPublication,
   Participant,
 } from "livekit-client";
@@ -29,10 +28,8 @@ import {
   Users,
   Maximize2,
   Minimize2,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 interface DoctorVideoTileProps {
   appointmentId: string;
@@ -65,8 +62,6 @@ export default function DoctorVideoTile({
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [token, setToken] = useState<string>("");
-  const [wsUrl, setWsUrl] = useState<string>("");
   const [isConnecting, setIsConnecting] = useState(false);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -112,21 +107,22 @@ export default function DoctorVideoTile({
       }
 
       const tokenData = await tokenResponse.json();
-      setToken(tokenData.token);
-      setWsUrl(tokenData.wsUrl);
 
-      return true;
+      return {success: true, token: tokenData.token, wsUrl: tokenData.wsUrl};
     } catch (error) {
       console.error("Failed to initialize connection:", error);
-      return false;
+      return {success: false, error: error};
     } finally {
       setIsConnecting(false);
     }
   };
 
   // Connect to room
-  const connectToRoom = async () => {
-    if (!token || !wsUrl) return;
+  const connectToRoom = async (token: string, wsUrl: string) => {
+    if (!token || !wsUrl){
+      console.error("No token or wsUrl");
+      return;
+    } 
 
     try {
       const newRoom = new Room({
@@ -201,7 +197,7 @@ export default function DoctorVideoTile({
 
       newRoom.on(
         RoomEvent.LocalTrackPublished,
-        (publication: LocalTrackPublication, participant: LocalParticipant) => {
+        (publication: LocalTrackPublication) => {
           console.log("Local track published:", publication.kind);
           updateParticipants(newRoom);
           if (publication.track) {
@@ -412,9 +408,9 @@ export default function DoctorVideoTile({
   };
 
   const startCall = async () => {
-    const success = await initializeConnection();
-    if (success) {
-      await connectToRoom();
+    const response = await initializeConnection();
+    if (response.success) {
+      await connectToRoom(response.token, response.wsUrl);
     }
   };
 
@@ -558,82 +554,89 @@ export default function DoctorVideoTile({
   return (
     <motion.div
       layout
-      className={`bg-white rounded-lg shadow-lg border ${isExpanded ? "fixed inset-4 z-50" : "relative"}`}
+      className={`bg-white rounded-lg shadow-lg border ${isExpanded ? "fixed inset-2 sm:inset-4 z-50" : "relative"}`}
     >
       <Card className="h-full">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Video className="h-5 w-5" />
-              Video Consultation
+        <CardHeader className="pb-2 md:pb-3">
+            <CardTitle className="text-sm md:text-base lg:text-lg flex items-center gap-2 min-w-0 flex-1">
+              <Video className="h-4 w-4 md:h-5 md:w-5 flex-shrink-0" />
+              <span className="hidden md:inline truncate">Video Consultation</span>
+              <span className="md:hidden truncate">Video</span>
             </CardTitle>
-            <div className="flex items-center gap-2">
-              <Badge variant={isConnected ? "default" : "secondary"}>
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1 flex-shrink-0">
+              <Badge variant={isConnected ? "default" : "secondary"} className="text-xs px-1.5 py-0.5">
                 <div
-                  className={`w-2 h-2 rounded-full mr-2 ${
+                  className={`w-1.5 h-1.5 rounded-full mr-1 ${
                     isConnected ? "bg-green-400" : "bg-gray-400"
                   }`}
                 ></div>
-                {isConnected ? "Connected" : "Disconnected"}
+                <span className="hidden md:inline text-xs">{isConnected ? "Connected" : "Disconnected"}</span>
+                <span className="md:hidden text-xs">{isConnected ? "On" : "Off"}</span>
               </Badge>
               {isConnected && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsExpanded(!isExpanded)}
+                  className="h-7 w-7 p-0 md:h-8 md:w-auto md:px-2"
+                  title={isExpanded ? "Minimize" : "Expand"}
                 >
                   {isExpanded ? (
-                    <Minimize2 className="h-4 w-4" />
+                    <Minimize2 className="h-3 w-3" />
                   ) : (
-                    <Maximize2 className="h-4 w-4" />
+                    <Maximize2 className="h-3 w-3" />
                   )}
+                  <span className="hidden lg:inline ml-1 text-xs">{isExpanded ? "Min" : "Expand"}</span>
                 </Button>
               )}
             </div>
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-3 md:space-y-4 px-3 md:px-6">
           {!isConnected ? (
             // Not connected state
-            <div className="text-center py-8 space-y-4">
-              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto">
-                <Video className="h-8 w-8 text-gray-400" />
+            <div className="text-center py-6 md:py-8 space-y-3 md:space-y-4">
+              <div className="w-12 h-12 md:w-16 md:h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto">
+                <Video className="h-6 w-6 md:h-8 md:w-8 text-gray-400" />
               </div>
-              <div>
-                <h3 className="font-medium text-gray-900 mb-1">
+              <div className="px-4">
+                <h3 className="font-medium text-gray-900 mb-1 text-sm md:text-base">
                   Ready to start consultation
                 </h3>
-                <p className="text-sm text-gray-500">
+                <p className="text-xs md:text-sm text-gray-500">
                   Click to start video call with {patientName}
                 </p>
               </div>
               <Button
                 onClick={startCall}
                 disabled={isConnecting_state}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2 h-9 text-sm"
               >
                 {isConnecting_state ? (
                   <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
-                    Connecting...
+                    <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-2 border-white border-t-transparent" />
+                    <span className="hidden md:inline">Connecting...</span>
+                    <span className="md:hidden">Connecting</span>
                   </>
                 ) : (
                   <>
-                    <Phone className="h-4 w-4" />
-                    Start Video Call
+                    <Phone className="h-3 w-3 md:h-4 md:w-4" />
+                    <span className="hidden md:inline">Start Video Call</span>
+                    <span className="md:hidden">Start Call</span>
                   </>
                 )}
               </Button>
             </div>
           ) : (
             // Connected state
-            <div className="space-y-4">
+            <div className="space-y-3 md:space-y-4">
               {/* Video Participants */}
               <div
-                className={`grid gap-3 ${isExpanded ? "grid-cols-1 md:grid-cols-2 h-96" : "grid-cols-1"}`}
+                className={`grid gap-2 md:gap-3 ${isExpanded ? "grid-cols-1 md:grid-cols-2 h-[60vh] md:h-96" : "grid-cols-1"}`}
               >
-                {participants.map((participantInfo, index) => {
+                {participants.map((participantInfo) => {
                   const isLocal =
                     participantInfo.participant === localParticipant;
                   return (
@@ -642,7 +645,7 @@ export default function DoctorVideoTile({
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
                       className={`relative bg-gray-900 rounded-lg overflow-hidden ${
-                        isExpanded ? "h-full" : "h-48"
+                        isExpanded ? "h-full" : "h-32 md:h-40 lg:h-48"
                       }`}
                     >
                       <video
@@ -664,22 +667,22 @@ export default function DoctorVideoTile({
                       />
 
                       {/* Participant Info */}
-                      <div className="absolute bottom-2 left-2 bg-black bg-opacity-50 text-white px-2 py-1 rounded text-xs">
+                      <div className="absolute bottom-1 left-1 md:bottom-2 md:left-2 bg-black bg-opacity-50 text-white px-1 py-0.5 md:px-2 md:py-1 rounded text-xs">
                         {isLocal
                           ? `Dr. ${doctorName} (You)`
                           : participantInfo.participant.identity}
                       </div>
 
                       {/* Status Indicators */}
-                      <div className="absolute top-2 right-2 flex gap-1">
+                      <div className="absolute top-1 right-1 md:top-2 md:right-2 flex gap-1">
                         {!participantInfo.videoTrack && (
-                          <div className="bg-red-500 p-1 rounded">
-                            <VideoOff className="h-3 w-3 text-white" />
+                          <div className="bg-red-500 p-0.5 md:p-1 rounded">
+                            <VideoOff className="h-2 w-2 md:h-3 md:w-3 text-white" />
                           </div>
                         )}
                         {!participantInfo.audioTrack && (
-                          <div className="bg-red-500 p-1 rounded">
-                            <MicOff className="h-3 w-3 text-white" />
+                          <div className="bg-red-500 p-0.5 md:p-1 rounded">
+                            <MicOff className="h-2 w-2 md:h-3 md:w-3 text-white" />
                           </div>
                         )}
                       </div>
@@ -689,51 +692,84 @@ export default function DoctorVideoTile({
               </div>
 
               {/* Controls */}
-              <div className="flex items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2 border-t">
                 <Button
                   variant={isVideoEnabled ? "default" : "destructive"}
                   size="sm"
                   onClick={toggleVideo}
-                  className="rounded-full"
+                  className="h-8 md:h-9"
                 >
                   {isVideoEnabled ? (
-                    <Video className="h-4 w-4" />
+                    <Video className="h-3 w-3 md:h-4 md:w-4 md:mr-2" />
                   ) : (
-                    <VideoOff className="h-4 w-4" />
+                    <VideoOff className="h-3 w-3 md:h-4 md:w-4 md:mr-2" />
                   )}
+                  <span className="hidden md:inline">{isVideoEnabled ? "Video On" : "Video Off"}</span>
                 </Button>
 
                 <Button
                   variant={isAudioEnabled ? "default" : "destructive"}
                   size="sm"
                   onClick={toggleAudio}
-                  className="rounded-full"
+                  className="h-8 md:h-9"
                 >
                   {isAudioEnabled ? (
-                    <Mic className="h-4 w-4" />
+                    <Mic className="h-3 w-3 md:h-4 md:w-4 md:mr-2" />
                   ) : (
-                    <MicOff className="h-4 w-4" />
+                    <MicOff className="h-3 w-3 md:h-4 md:w-4 md:mr-2" />
                   )}
+                  <span className="hidden md:inline">{isAudioEnabled ? "Mic On" : "Mic Off"}</span>
                 </Button>
 
                 <Button
                   variant="destructive"
                   size="sm"
                   onClick={endCall}
-                  className="rounded-full"
+                  className="h-8 md:h-9"
                 >
-                  <PhoneOff className="h-4 w-4" />
+                  <PhoneOff className="h-3 w-3 md:h-4 md:w-4 md:mr-2" />
+                  <span className="hidden md:inline">End Call</span>
+                  <span className="md:hidden">End</span>
                 </Button>
               </div>
 
-              {/* Participant Count */}
-              <div className="text-center">
-                <Badge variant="outline">
-                  <Users className="h-3 w-3 mr-1" />
-                  {participants.length} participant
-                  {participants.length !== 1 ? "s" : ""}
-                </Badge>
-              </div>
+              {/* Participant List */}
+              {participants.length > 0 && (
+                <div className="bg-gray-50 rounded-lg p-2 md:p-3">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Users className="h-3 w-3 md:h-4 md:w-4 text-gray-600" />
+                    <span className="text-xs md:text-sm font-medium text-gray-700">
+                      Participants ({participants.length})
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {participants.map((participantInfo) => {
+                      const isLocal =
+                        participantInfo.participant === localParticipant;
+                      return (
+                        <div
+                          key={participantInfo.participant.sid}
+                          className="flex items-center justify-between text-xs md:text-sm"
+                        >
+                          <span className="text-gray-700">
+                            {isLocal
+                              ? `Dr. ${doctorName} (You)`
+                              : participantInfo.participant.identity}
+                          </span>
+                          <div className="flex gap-1">
+                            {participantInfo.videoTrack && (
+                              <Video className="h-3 w-3 text-green-600" />
+                            )}
+                            {participantInfo.audioTrack && (
+                              <Mic className="h-3 w-3 text-green-600" />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </CardContent>

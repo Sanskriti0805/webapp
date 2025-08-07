@@ -7,7 +7,7 @@ import { Calendar, Clock, DollarSign, Mail, MapPin, Phone, Star, Users } from 'l
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useAppSelector } from '@/store/hooks';
-import { createDoctor, fetchDoctorInfo } from '@/store/api/doctorApi';
+import { createDoctor, fetchDoctorInfo, fetchDoctorMetrics } from '@/store/api/doctorApi';
 
 export default function DoctorDashboard() {
   const { user, isLoaded } = useUser();
@@ -18,9 +18,11 @@ export default function DoctorDashboard() {
   const loading = useAppSelector((state) => state.doctor.doctor.loading);
   const error = useAppSelector((state) => state.doctor.doctor.error);
   const doctorSpecialty = useAppSelector((state) => state.doctor.doctor.data?.specialty);
-  const doctorAvailability = useAppSelector((state) => state.doctor.doctor.data?.availability);
+  const doctorAvailability = useAppSelector((state) => state.doctor.doctorAvailability.data?.availability);
+  const doctorMetrics = useAppSelector((state) => state.doctor.doctorMetrics.data);
+  const doctorMetricsLoading = useAppSelector((state) => state.doctor.doctorMetrics.loading);
   const isFetchDoctorDataCalled = useRef(false);
-  
+
 
   useEffect(() => {
     if (isLoaded && user && !isFetchDoctorDataCalled.current) {
@@ -29,6 +31,13 @@ export default function DoctorDashboard() {
       fetchDoctorData();
     }
   }, [isLoaded, user]);
+
+  // Fetch dashboard metrics when doctor data is available
+  useEffect(() => {
+    if (doctor && user) {
+      fetchDashboardMetrics()
+    }
+  }, [doctor, user]);
 
   const fetchDoctorData = async () => {
     try {
@@ -50,6 +59,14 @@ export default function DoctorDashboard() {
       isFetchDoctorDataCalled.current = false;
     }
   }
+
+  const fetchDashboardMetrics = async () => {
+    try {
+      await fetchDoctorMetrics();
+    } catch (error) {
+      console.error('Error fetching dashboard metrics:', error);
+    }
+  };
 
   if (!isLoaded || loading) {
     return (
@@ -92,9 +109,11 @@ export default function DoctorDashboard() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">24</div>
+            <div className="text-2xl font-bold">
+              {doctorMetricsLoading ? "..." : doctorMetrics?.totalAppointments?.count || 0}
+            </div>
             <p className="text-xs text-muted-foreground">
-              +2 from last month
+              {doctorMetricsLoading ? "Loading..." : doctorMetrics?.totalAppointments?.growthText || "+0 from last month"}
             </p>
           </CardContent>
         </Card>
@@ -104,9 +123,11 @@ export default function DoctorDashboard() {
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">8</div>
+            <div className="text-2xl font-bold">
+              {doctorMetricsLoading ? "..." : doctorMetrics?.todaySchedule.count || 0}
+            </div>
             <p className="text-xs text-muted-foreground">
-              appointments today
+              {doctorMetricsLoading ? "Loading..." : doctorMetrics?.todaySchedule.text || "appointments today"}
             </p>
           </CardContent>
         </Card>
@@ -116,9 +137,11 @@ export default function DoctorDashboard() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${doctor.consultationFee * 24}</div>
+            <div className="text-2xl font-bold">
+              {doctorMetricsLoading ? "..." : `$${doctorMetrics?.revenue.total || 0}`}
+            </div>
             <p className="text-xs text-muted-foreground">
-              +$180 from last month
+              {doctorMetricsLoading ? "Loading..." : doctorMetrics?.revenue.growthText || "+$0 from last month"}
             </p>
           </CardContent>
         </Card>
