@@ -24,6 +24,7 @@ interface Appointment {
   guestName?: string
   guestEmail?: string
   guestPhone?: string
+  consultationSummaryFileUuid?: string
   createdAt: Date
   updatedAt: Date
 }
@@ -80,7 +81,8 @@ interface UpdateAppointmentRequest {
   prescription?: string;
   followUpRequired?: boolean;
   followUpDate?: string;
+  consultationSummaryFileUuid?: string;
 }
 
 // API response types
-type AppointmentsResponse = ApiResponse<AppointmentWithPatient[]>;
+type AppointmentsResponse = ApiResponse<AppointmentDisplay[]>;

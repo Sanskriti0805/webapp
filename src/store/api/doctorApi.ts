@@ -7,6 +7,7 @@ import {
   DELETE_DOCTOR,
   DOCTOR_AVAILABILITY,
   FETCH_DOCTOR_METRICS,
+  FETCH_DOCTOR_APPOINTMENTS,
 } from '../actions/doctor';
 
 // API functions
@@ -41,3 +42,6 @@ export const updateDoctorAvailability = (doctorData: unknown) =>
 
 export const fetchDoctorMetrics = () =>
   apiGet(FETCH_DOCTOR_METRICS, '/api/doctors/metrics');
+
+export const fetchDoctorAppointments = () =>
+  apiGet(FETCH_DOCTOR_APPOINTMENTS, '/api/doctors/appointments');

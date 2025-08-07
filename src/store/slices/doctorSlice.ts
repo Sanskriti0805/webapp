@@ -1,4 +1,4 @@
-import { CREATE_DOCTOR, DOCTOR_AVAILABILITY, FETCH_DOCTOR_METRICS, GET_DOCTOR, GET_DOCTORS, UPDATE_DOCTOR } from '../actions/doctor';
+import { CREATE_DOCTOR, DOCTOR_AVAILABILITY, FETCH_DOCTOR_APPOINTMENTS, FETCH_DOCTOR_METRICS, GET_DOCTOR, GET_DOCTORS, UPDATE_DOCTOR } from '../actions/doctor';
 import { IN_PROGRESS, SUCCESS, ERROR } from '../utils/actionTypes';
 // Action-specific state interface
 interface ActionState<T> {
@@ -15,6 +15,7 @@ interface DoctorState {
   doctor: ActionState<IDoctor>;
   doctorAvailability: ActionState<IDoctorAvailability>;
   doctorMetrics: ActionState<IDoctorMetrics>;
+  doctorAppointments: ActionState<AppointmentDisplay[]>;
 }
 
 // Initial action state
@@ -62,6 +63,13 @@ const initialActionStateDoctorMetrics: ActionState<IDoctorMetrics> = {
   },
 };
 
+const initialActionStateDoctorAppointments: ActionState<AppointmentDisplay[]> = {
+  loading: false,
+  success: false,
+  error: null,
+  data: null,
+};
+
 // Initial state
 const initialState: DoctorState = {
   // Initialize each action state
@@ -69,6 +77,7 @@ const initialState: DoctorState = {
   getDoctors: initialActionStateGetDoctors,
   doctorAvailability: initialActionStateDoctorAvailability,
   doctorMetrics: initialActionStateDoctorMetrics,
+  doctorAppointments: initialActionStateDoctorAppointments,
 };
 
 // Manual switch cases organized by action type
@@ -177,6 +186,23 @@ const doctorSlice = (state = initialState, action: { type: string; payload?: unk
       return { 
         ...state, 
         doctorMetrics: { ...state.doctorMetrics, loading: false, success: false, error: action.payload as string }
+      };
+
+    // FETCH_DOCTOR_APPOINTMENTS actions
+    case FETCH_DOCTOR_APPOINTMENTS + IN_PROGRESS:
+      return { 
+        ...state, 
+        doctorAppointments: { ...state.doctorAppointments, loading: true, success: false, error: null }
+      };
+    case FETCH_DOCTOR_APPOINTMENTS + SUCCESS:
+      return {
+        ...state, 
+        doctorAppointments: { ...state.doctorAppointments, loading: false, success: true, error: null, data: action.payload as AppointmentDisplay[] }
+      };
+    case FETCH_DOCTOR_APPOINTMENTS + ERROR:
+      return { 
+        ...state, 
+        doctorAppointments: { ...state.doctorAppointments, loading: false, success: false, error: action.payload as string }
       };
     default:
       return state;

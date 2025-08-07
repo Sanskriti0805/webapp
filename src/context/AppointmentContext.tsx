@@ -14,8 +14,8 @@ export interface Appointment {
 }
 
 interface AppointmentContextType {
-  appointment: Appointment | null;
-  setAppointment: (appointment: Appointment | null) => void;
+  appointment: AppointmentDisplay | null;
+  setAppointment: (appointment: AppointmentDisplay | null) => void;
 }
 
 const AppointmentContext = createContext<AppointmentContextType | undefined>(undefined);

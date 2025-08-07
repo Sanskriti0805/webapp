@@ -4,77 +4,75 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Play, Calendar, Clock, Sparkles } from "lucide-react";
+import { Play, Calendar, Clock, Sparkles, Check, Loader2, Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAppointment } from "../../../../../context/AppointmentContext";
 import { useRouter } from "next/navigation";
+import { fetchDoctorAppointments } from "../../../../../store/api/doctorApi";
+import { useSelector } from "react-redux";
+import { RootState } from "../../../../../store";
 
 const ConsultationPage: React.FC = () => {
-  const [appointments, setAppointments] = useState<AppointmentDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data : appointments = [], loading } = useSelector((state: RootState) => state.doctor.doctorAppointments);
   const { setAppointment } = useAppointment();
   const router = useRouter();
+  const [downloadingAppointments, setDownloadingAppointments] = useState<Set<string>>(new Set());
 
   const handleStartConsultation = (appointment: AppointmentDisplay) => {
-    setAppointment({
-      id: appointment.id,
-      patientName: appointment.patientName || "Unknown Patient",
-      time: appointment.time,
-      date: appointment.date,
-      status:
-        appointment.status === "completed" ||
-        appointment.status === "scheduled" ||
-        appointment.status === "in-progress"
-          ? appointment.status
-          : "scheduled",
-      type: "upcoming" as const,
-      duration: appointment.duration,
-      hasRecording: appointment.hasRecording || false,
-      hasReport: appointment.hasReport || false,
-    });
+    setAppointment(appointment);
     router.push(
       `/doctor/dashboard/appointments/consultation/${appointment.id}`
     );
   };
 
+  const handleDownloadSummary = async (appointmentId: string) => {
+    try {
+      setDownloadingAppointments(prev => new Set(prev).add(appointmentId));
+      
+      const response = await fetch(`/api/doctors/appointments/${appointmentId}/consultation-summary`);
+      const data = await response.json();
+      
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to get consultation summary');
+      }
+
+      // Download the file using the presigned URL
+      const downloadResponse = await fetch(data.presignedUrl);
+      if (!downloadResponse.ok) {
+        throw new Error('Failed to download file');
+      }
+
+      const blob = await downloadResponse.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = data.fileName || `consultation-summary-${appointmentId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      console.log('✅ Consultation summary downloaded successfully');
+
+    } catch (error) {
+      console.error('❌ Error downloading consultation summary:', error);
+      alert('Failed to download consultation summary. Please try again.');
+    } finally {
+      setDownloadingAppointments(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(appointmentId);
+        return newSet;
+      });
+    }
+  };
+
   useEffect(() => {
     const fetchAppointments = async () => {
-      setLoading(true);
+      
       try {
-        // Get current doctor
-        const doctorRes = await fetch("/api/auth/get-doctor");
-        if (!doctorRes.ok) throw new Error("Failed to fetch doctor");
-        const doctorData = await doctorRes.json();
-        const doctorId = doctorData.data.id;
-        // Fetch appointments for this doctor
-        const res = await fetch(`/api/doctors/${doctorId}/appointments`);
-        if (!res.ok) throw new Error("Failed to fetch appointments");
-        const data = await res.json();
-        // Map server data to UI format
-        const mapped: AppointmentDisplay[] = (data.data || []).map(
-          (apt: AppointmentWithPatient) => ({
-            id: apt.id,
-            patientName:
-              apt.patient?.name || apt.guestName || "Unknown Patient",
-            time: `${apt.startTime || ""}`,
-            date: apt.date ? new Date(apt.date).toLocaleDateString() : "",
-            status: apt.status,
-            duration: undefined, // Not available in Appointment type
-            hasRecording: false, // Not available in Appointment type
-            hasReport: false, // Not available in Appointment type
-            hasAI: true, // Example, adjust as needed
-            features: [
-              "Real-time transcription",
-              "AI suggested questions",
-              "Medical summary",
-            ],
-          })
-        );
-        setAppointments(mapped);
+        await fetchDoctorAppointments();
       } catch {
-        setAppointments([]);
-      } finally {
-        setLoading(false);
+        console.log("Error fetching appointments");
       }
     };
     fetchAppointments();
@@ -109,7 +107,7 @@ const ConsultationPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <h2 className="text-xl font-semibold">All Consultations</h2>
           <Badge variant="secondary" className="w-fit">
-            {appointments.length}
+            {appointments?.length}
           </Badge>
         </div>
 
@@ -121,7 +119,7 @@ const ConsultationPage: React.FC = () => {
               <p className="text-gray-600">Loading appointments...</p>
             </div>
           </div>
-        ) : appointments.length === 0 ? (
+        ) : appointments?.length === 0 ? (
           // Empty State
           <Card className="border-dashed">
             <CardContent className="py-12">
@@ -144,7 +142,7 @@ const ConsultationPage: React.FC = () => {
         ) : (
           // Appointments List - Mobile Optimized
           <div className="space-y-4">
-            {appointments.map((appointment) => (
+            {appointments?.map((appointment: AppointmentDisplay) => (
               <Card
                 key={appointment.id}
                 className="border-l-4 border-l-blue-500 hover:shadow-md transition-shadow"
@@ -182,16 +180,43 @@ const ConsultationPage: React.FC = () => {
                           </Badge>
                         )}
                       </div>
-
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => handleStartConsultation(appointment)}
-                        className="w-full sm:w-auto"
-                      >
-                        <Play className="h-4 w-4 mr-2" />
-                        Start Consultation
-                      </Button>
+                      {appointment.status === "completed" ? (
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <Badge className="bg-green-100 text-green-800 text-xs">
+                            <Check className="h-3 w-3 mr-1" />
+                            Completed
+                          </Badge>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDownloadSummary(appointment.id)}
+                            disabled={downloadingAppointments.has(appointment.id)}
+                            className="w-full sm:w-auto"
+                          >
+                            {downloadingAppointments.has(appointment.id) ? (
+                              <>
+                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                Downloading...
+                              </>
+                            ) : (
+                              <>
+                                <Download className="h-3 w-3 mr-1" />
+                                Download Summary
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => handleStartConsultation(appointment)}
+                          className="w-full sm:w-auto"
+                        >
+                          <Play className="h-4 w-4 mr-2" />
+                          Start Consultation
+                        </Button>
+                      )}
                     </div>
 
                     {/* AI Features Section */}
@@ -201,15 +226,17 @@ const ConsultationPage: React.FC = () => {
                           AI Features Available:
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1">
-                          {appointment.features.map((feature, idx) => (
-                            <Badge
-                              key={idx}
-                              variant="outline"
-                              className="text-xs justify-center sm:justify-start"
-                            >
-                              {feature}
-                            </Badge>
-                          ))}
+                          {appointment.features.map(
+                            (feature: string, idx: number) => (
+                              <Badge
+                                key={idx}
+                                variant="outline"
+                                className="text-xs justify-center sm:justify-start"
+                              >
+                                {feature}
+                              </Badge>
+                            )
+                          )}
                         </div>
                       </div>
                     )}

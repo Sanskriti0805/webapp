@@ -75,10 +75,9 @@ interface ConsultationPageProps {
 export default function EnhancedConsultationPage({
   params,
 }: ConsultationPageProps) {
-  const { appointment } = useAppointment();
+  const { appointment, setAppointment } = useAppointment();
   const [isValidating, setIsValidating] = useState(true);
   const [summary, setSummary] = useState<string>("");
-  const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
   const [suggestedQuestions, setSuggestedQuestions] = useState<
     QuestionCategory[]
   >([]);
@@ -95,6 +94,13 @@ export default function EnhancedConsultationPage({
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
+
+  // Add new state for PDF handling
+  const [uploadedPdfUuid, setUploadedPdfUuid] = useState<string | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [pdfGenerationMessage, setPdfGenerationMessage] = useState<string>("");
 
   const [awsEntities, setAwsEntities] = useState<{ Text: string }[]>([]);
   const [muscleTerms, setMuscleTerms] = useState<string[]>([]);
@@ -592,10 +598,108 @@ export default function EnhancedConsultationPage({
     console.log("⏹️ Ending consultation...");
     setRecordingState("stopped");
     stopStreaming();
+    setIsGeneratingPdf(true); // This will disable buttons
 
-    // Generate final summary
+    // Generate final summary and PDF
     if (messages.length > 0) {
-      await generateSummary();
+      try {
+        setIsGeneratingPdf(true);
+        setPdfGenerationMessage("Generating your medical report, please wait...");
+        
+        const resSummary = await generateSummary();
+        console.log("🔍 Summary generated:", resSummary);
+        
+        setPdfGenerationMessage("Creating PDF report...");
+        
+        // Generate PDF
+        const pdf = await generateMedicalReportPDF({
+          patientName: appointment?.patientName || "",
+          date: appointment?.date || "",
+          time: appointment?.time || "",
+          duration: appointment?.duration || "N/A",
+          sessionId: `session-${Date.now()}`,
+          summary: resSummary,
+          messages: messages.map((msg) => ({
+            speaker: msg.speaker,
+            text: msg.text,
+            timestamp: msg.timestamp,
+          })),
+        }, false);
+
+        setPdfGenerationMessage("Uploading report to secure storage...");
+        setIsGeneratingPdf(false);
+        setIsUploadingPdf(true);
+
+        // Convert PDF to blob
+        const pdfBlob = pdf.output('blob');
+        const fileName = `medical-report-${appointment?.patientName?.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`;
+
+        // Step 1: Get presigned upload URL
+        const uploadUrlResponse = await fetch('/api/files/generate-upload-url', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            fileName: fileName,
+            fileSize: pdfBlob.size,
+            mimeType: 'application/pdf',
+            category: 'medical_report',
+            description: `Medical consultation report for ${appointment?.patientName} on ${appointment?.date}`,
+            expiresIn: 3600
+          })
+        });
+
+        const uploadData = await uploadUrlResponse.json();
+        
+        if (!uploadData.success) {
+          throw new Error(uploadData.error || 'Failed to get upload URL');
+        }
+
+        console.log('✅ Upload URL generated:', uploadData);
+
+        // Step 2: Upload PDF directly to S3
+        const uploadToS3Response = await fetch(uploadData.upload.presignedUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/pdf'
+          },
+          body: pdfBlob
+        });
+
+        if (!uploadToS3Response.ok) {
+          throw new Error(`S3 upload failed: ${uploadToS3Response.status} ${uploadToS3Response.statusText}`);
+        }
+
+        console.log('✅ PDF uploaded to S3 successfully');
+        
+        // Store the uploaded file UUID for later download
+        setUploadedPdfUuid(uploadData.file.uuid);
+        setPdfGenerationMessage("Report generated and uploaded successfully!");
+        
+        // Update appointment with consultation summary file UUID and mark as completed
+        const statusUpdated = await updateAppointmentStatus('completed', uploadData.file.uuid);
+        if (statusUpdated) {
+          setPdfGenerationMessage("Report generated and consultation completed!");
+        }
+        
+        // Clear the message after 3 seconds
+        setTimeout(() => {
+          setPdfGenerationMessage("");
+        }, 3000);
+
+      } catch (error) {
+        console.error('❌ Error generating/uploading PDF:', error);
+        setPdfGenerationMessage("Error generating report. Please try again.");
+        
+        // Clear the error message after 5 seconds
+        setTimeout(() => {
+          setPdfGenerationMessage("");
+        }, 5000);
+      } finally {
+        setIsGeneratingPdf(false);
+        setIsUploadingPdf(false);
+      }
     }
   };
 
@@ -783,7 +887,6 @@ export default function EnhancedConsultationPage({
   const generateSummary = async () => {
     if (!messages.length) return;
 
-    setIsGeneratingSummary(true);
     try {
       const conversationText = messages
         .map((msg) => `${msg.speaker}: ${msg.text}`)
@@ -800,11 +903,10 @@ export default function EnhancedConsultationPage({
       if (response.ok) {
         const data = await response.json();
         setSummary(data.summary);
+        return data.summary;
       }
     } catch (error) {
       console.error("Error generating summary:", error);
-    } finally {
-      setIsGeneratingSummary(false);
     }
   };
 
@@ -827,6 +929,116 @@ export default function EnhancedConsultationPage({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const updateAppointmentStatus = async (status: string, consultationSummaryFileUuid?: string) => {
+    if (!appointment?.id) {
+      console.error('No appointment ID available for status update');
+      return false;
+    }
+
+    try {
+      const updateData: {
+        id: string;
+        status: string;
+        consultationSummaryFileUuid?: string;
+      } = {
+        id: appointment.id,
+        status: status
+      };
+
+      // Add consultation summary file UUID if provided
+      if (consultationSummaryFileUuid) {
+        updateData.consultationSummaryFileUuid = consultationSummaryFileUuid;
+      }
+
+      const response = await fetch('/api/appointments', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updateData)
+      });
+
+      const data = await response.json();
+      
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to update appointment status');
+      }
+
+      // Update the appointment context
+      if (appointment) {
+        setAppointment({
+          ...appointment,
+          status: status as "completed" | "scheduled" | "in-progress"
+        });
+      }
+
+      console.log('✅ Appointment status updated successfully');
+      return true;
+
+    } catch (error) {
+      console.error('❌ Error updating appointment status:', error);
+      return false;
+    }
+  };
+
+  const downloadMedicalReport = async () => {
+    if (!uploadedPdfUuid) {
+      console.error('No PDF UUID available for download');
+      return;
+    }
+
+    try {
+      setIsDownloadingPdf(true);
+      
+      // Get presigned download URL
+      const response = await fetch('/api/files/get-presigned-url', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          uuid: uploadedPdfUuid,
+          expiresIn: 3600
+        })
+      });
+
+      const data = await response.json();
+      
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to get download URL');
+      }
+
+      // Download the file using the presigned URL
+      const downloadResponse = await fetch(data.presignedUrl);
+      if (!downloadResponse.ok) {
+        throw new Error('Failed to download file');
+      }
+
+      const blob = await downloadResponse.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = data.fileName || `medical-report-${appointment?.patientName}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      console.log('✅ Medical report downloaded successfully');
+
+    } catch (error) {
+      console.error('❌ Error downloading medical report:', error);
+      alert('Failed to download medical report. Please try again.');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  // Helper function to check if consultation is completed
+  const isConsultationCompleted = () => {
+    return appointment?.status === 'completed';
   };
 
   // Handler for muscle click
@@ -946,7 +1158,7 @@ export default function EnhancedConsultationPage({
         {/* Desktop Header Layout */}
         <div className="hidden lg:flex lg:items-center lg:justify-between">
           <div className="flex items-center space-x-4">
-            <Link href="/dashboard/appointments">
+            <Link href="/doctor/dashboard/appointments/consultation">
               <motion.div
                 variants={buttonHoverVariants}
                 whileHover="hover"
@@ -1031,11 +1243,21 @@ export default function EnhancedConsultationPage({
                 variant={
                   appointment.status === "completed" ? "default" : "secondary"
                 }
-                className="flex items-center"
+                className={cn(
+                  "flex items-center",
+                  appointment.status === "completed" && "bg-green-500 text-white"
+                )}
               >
-                {appointment.status}
+                {appointment.status === "completed" ? (
+                  <div className="flex items-center space-x-1">
+                    <div className="w-2 h-2 bg-white rounded-full" />
+                    <span>Completed</span>
+                  </div>
+                ) : (
+                  appointment.status
+                )}
               </Badge>
-              {connectionStatus === "connected" && (
+              {connectionStatus === "connected" && appointment.status !== "completed" && (
                 <Badge
                   variant="default"
                   className="bg-green-500 flex items-center"
@@ -1073,11 +1295,21 @@ export default function EnhancedConsultationPage({
                 variant={
                   appointment.status === "completed" ? "default" : "secondary"
                 }
-                className="text-xs px-2 py-1"
+                className={cn(
+                  "text-xs px-2 py-1",
+                  appointment.status === "completed" && "bg-green-500 text-white"
+                )}
               >
-                {appointment.status}
+                {appointment.status === "completed" ? (
+                  <div className="flex items-center space-x-1">
+                    <div className="w-2 h-2 bg-white rounded-full" />
+                    <span>Completed</span>
+                  </div>
+                ) : (
+                  appointment.status
+                )}
               </Badge>
-              {connectionStatus === "connected" && (
+              {connectionStatus === "connected" && appointment.status !== "completed" && (
                 <Badge variant="default" className="bg-green-500 text-xs px-2 py-1">
                   <div className="flex items-center space-x-1">
                     <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
@@ -1194,7 +1426,7 @@ export default function EnhancedConsultationPage({
                         onClick={
                           isRecording ? pauseRecording : startConsultation
                         }
-                        disabled={connectionStatus === "connecting"}
+                        disabled={connectionStatus === "connecting" || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
                         variant={isRecording ? "secondary" : "default"}
                         size="sm"
                         className="min-w-[80px] h-9 text-xs md:text-sm"
@@ -1224,7 +1456,7 @@ export default function EnhancedConsultationPage({
                     >
                       <Button
                         onClick={stopRecording}
-                        disabled={recordingState === "stopped" || !isRecording}
+                        disabled={recordingState === "stopped" || !isRecording || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
                         variant="outline"
                         size="sm"
                         className="h-9 text-xs sm:text-sm"
@@ -1242,7 +1474,7 @@ export default function EnhancedConsultationPage({
                     >
                       <Button
                         onClick={endConsultation}
-                        disabled={!consultationStartTime}
+                        disabled={!consultationStartTime || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
                         variant="destructive"
                         size="sm"
                         className="h-9 text-xs sm:text-sm"
@@ -1265,7 +1497,7 @@ export default function EnhancedConsultationPage({
                         onClick={clearMessages}
                         variant="outline"
                         size="sm"
-                        disabled={messages.length === 0}
+                        disabled={messages.length === 0 || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
                         className="h-8 text-xs"
                       >
                         Clear
@@ -1280,7 +1512,7 @@ export default function EnhancedConsultationPage({
                         onClick={downloadTranscript}
                         variant="outline"
                         size="sm"
-                        disabled={messages.length === 0}
+                        disabled={messages.length === 0 || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
                         className="h-8 text-xs"
                       >
                         <Download className="h-3 w-3 mr-1 sm:mr-2" />
@@ -1394,6 +1626,7 @@ export default function EnhancedConsultationPage({
                               onClick={playAudio}
                               variant="outline"
                               size="sm"
+                              disabled={isGeneratingPdf || isUploadingPdf}
                               className="h-8 text-xs"
                             >
                               <Volume2 className="h-3 w-3 mr-1" />
@@ -1409,6 +1642,7 @@ export default function EnhancedConsultationPage({
                               onClick={pauseAudio}
                               variant="outline"
                               size="sm"
+                              disabled={isGeneratingPdf || isUploadingPdf}
                               className="h-8 text-xs"
                             >
                               <Square className="h-3 w-3 mr-1" />
@@ -1425,6 +1659,7 @@ export default function EnhancedConsultationPage({
                             onClick={downloadAudio}
                             variant="outline"
                             size="sm"
+                            disabled={isGeneratingPdf || isUploadingPdf}
                             className="h-8 text-xs w-full sm:w-auto"
                           >
                             <Download className="h-3 w-3 mr-1" />
@@ -1775,26 +2010,56 @@ export default function EnhancedConsultationPage({
             </CardHeader>
             <CardContent className="px-3 sm:px-6">
               <div className="space-y-3 sm:space-y-4">
+                {/* PDF Generation Status */}
+                {(isGeneratingPdf || isUploadingPdf) && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <div className="flex items-center space-x-2">
+                      <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
+                      <span className="text-blue-700 text-sm font-medium">
+                        {pdfGenerationMessage || "Processing..."}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* PDF Generation Error */}
+                {pdfGenerationMessage && !isGeneratingPdf && !isUploadingPdf && pdfGenerationMessage.includes("Error") && (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                    <div className="flex items-center space-x-2">
+                      <AlertCircle className="h-4 w-4 text-red-600" />
+                      <span className="text-red-700 text-sm">
+                        {pdfGenerationMessage}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* PDF Generation Success */}
+                {pdfGenerationMessage && !isGeneratingPdf && !isUploadingPdf && !pdfGenerationMessage.includes("Error") && (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-2 h-2 bg-green-600 rounded-full" />
+                      <span className="text-green-700 text-sm">
+                        {pdfGenerationMessage}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Consultation Completed Message */}
+                {isConsultationCompleted() && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-2 h-2 bg-blue-600 rounded-full" />
+                      <span className="text-blue-700 text-sm font-medium">
+                        Consultation completed.
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {!summary ? (
-                  <motion.div
-                    variants={buttonHoverVariants}
-                    whileHover="hover"
-                    whileTap="tap"
-                  >
-                    <Button
-                      onClick={generateSummary}
-                      disabled={isGeneratingSummary}
-                      className="w-full h-9 text-xs sm:text-sm"
-                      variant="outline"
-                    >
-                      {isGeneratingSummary ? (
-                        <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
-                      ) : (
-                        <Sparkles className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
-                      )}
-                      Generate AI Summary
-                    </Button>
-                  </motion.div>
+                  <p className="text-xs sm:text-sm text-gray-500">End the consultation to generate a summary</p>
                 ) : (
                   <>
                     <motion.div
@@ -1803,25 +2068,21 @@ export default function EnhancedConsultationPage({
                       whileTap="tap"
                     >
                       <Button
-                        onClick={() =>
-                          generateMedicalReportPDF({
-                            patientName: appointment?.patientName || "",
-                            date: appointment?.date || "",
-                            time: appointment?.time || "",
-                            duration: appointment?.duration || "N/A",
-                            sessionId: `session-${Date.now()}`,
-                            summary: summary,
-                            messages: messages.map((msg) => ({
-                              speaker: msg.speaker,
-                              text: msg.text,
-                              timestamp: msg.timestamp,
-                            })),
-                          })
-                        }
+                        onClick={downloadMedicalReport}
+                        disabled={!uploadedPdfUuid || isDownloadingPdf}
                         className="w-full h-9 text-xs sm:text-sm"
                       >
-                        <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
-                        Download Medical Report
+                        {isDownloadingPdf ? (
+                          <>
+                            <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
+                            Downloading...
+                          </>
+                        ) : (
+                          <>
+                            <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
+                            Download Medical Report
+                          </>
+                        )}
                       </Button>
                     </motion.div>
                     <div className="prose prose-sm max-w-none text-xs sm:text-sm">

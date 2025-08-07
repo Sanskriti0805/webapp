@@ -55,3 +55,30 @@ interface QdrantResult {
   presignedUrl?: string;
   imageData?: string;
 } 
+
+interface IAppointment {
+  patientId?: string
+  doctorId: string
+  date: Date
+  startTime: string
+  endTime: string
+  status: 'scheduled' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'no-show'
+  type: 'consultation' | 'follow-up' | 'check-up' | 'emergency' | 'specialist'
+  reason: string
+  notes?: string
+  symptoms?: string[]
+  diagnosis?: string
+  prescription?: string
+  followUpRequired: boolean
+  followUpDate?: Date
+  paymentStatus: 'pending' | 'paid' | 'refunded'
+  paymentAmount: number
+  stripePaymentIntentId?: string
+  stripeSessionId?: string
+  reminderSent: boolean
+  createdAt: Date
+  updatedAt: Date
+  guestName?: string
+  guestEmail?: string
+  guestPhone?: string
+}

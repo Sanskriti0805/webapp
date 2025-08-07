@@ -248,7 +248,7 @@ export async function generateAppointmentConfirmationPDF(data: AppointmentConfir
   pdf.save(`appointment-confirmation-${data.appointmentId}.pdf`);
 }
 
-export async function generateMedicalReportPDF(data: MedicalReportData): Promise<jsPDF> {
+export async function generateMedicalReportPDF(data: MedicalReportData, download: boolean = true): Promise<jsPDF> {
   const pdf = new jsPDF('p', 'mm', 'a4');
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -378,10 +378,10 @@ export async function generateMedicalReportPDF(data: MedicalReportData): Promise
   pdf.setFont('helvetica', 'italic');
   pdf.text('This report was generated using AI-powered transcription and medical summarization.', margin, yPosition);
 
-  // Save the PDF
-  const fileName = `medical-report-${data.patientName.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`;
-  pdf.save(fileName);
-
+  if(download){
+    const fileName = `medical-report-${data.patientName.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`;
+    pdf.save(fileName);
+  }
   return pdf;
 }
 
