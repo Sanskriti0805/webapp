@@ -362,7 +362,8 @@ export async function GET(request: NextRequest) {
         lastAccessedAt: fileMetadata.lastAccessedAt,
         accessCount: fileMetadata.accessCount
       })
-    } catch (s3Error) {
+    } catch (error) {
+      console.error('❌ [STATUS] ERROR checking upload status:', error);
       const processingTime = Date.now() - startTime;
       console.log(`⏳ [STATUS] File not yet uploaded to S3, UUID: ${uuid}, ProcessingTime: ${processingTime}ms`);
       

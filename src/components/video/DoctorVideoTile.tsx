@@ -30,6 +30,7 @@ import {
   Minimize2,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { forwardRef, useImperativeHandle } from "react";
 
 interface DoctorVideoTileProps {
   appointmentId: string;
@@ -37,6 +38,11 @@ interface DoctorVideoTileProps {
   doctorName: string;
   onCallStart?: () => void;
   onCallEnd?: () => void;
+  isConsultationCompleted?: boolean;
+}
+
+export interface DoctorVideoTileRef {
+  endCall: () => void;
 }
 
 interface ParticipantInfo {
@@ -45,13 +51,14 @@ interface ParticipantInfo {
   audioTrack?: Track;
 }
 
-export default function DoctorVideoTile({
+const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
   appointmentId,
   patientName,
   doctorName,
   onCallStart,
   onCallEnd,
-}: DoctorVideoTileProps) {
+  isConsultationCompleted = false,
+}, ref) => {
   const [room, setRoom] = useState<Room | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>(
     ConnectionState.Disconnected
@@ -66,6 +73,20 @@ export default function DoctorVideoTile({
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
+
+  // Expose endCall method to parent component
+  useImperativeHandle(ref, () => ({
+    endCall: () => {
+      if (room) {
+        room.disconnect();
+        setRoom(null);
+        setConnectionState(ConnectionState.Disconnected);
+        setParticipants([]);
+        setLocalParticipant(null);
+        onCallEnd?.();
+      }
+    }
+  }));
 
   // Initialize room connection data
   const initializeConnection = async () => {
@@ -603,15 +624,18 @@ export default function DoctorVideoTile({
               </div>
               <div className="px-4">
                 <h3 className="font-medium text-gray-900 mb-1 text-sm md:text-base">
-                  Ready to start consultation
+                  {isConsultationCompleted ? "Consultation Ended" : "Ready to start consultation"}
                 </h3>
                 <p className="text-xs md:text-sm text-gray-500">
-                  Click to start video call with {patientName}
+                  {isConsultationCompleted 
+                    ? "This consultation has been completed" 
+                    : `Click to start video call with ${patientName}`
+                  }
                 </p>
               </div>
               <Button
                 onClick={startCall}
-                disabled={isConnecting_state}
+                disabled={isConnecting_state || isConsultationCompleted}
                 className="flex items-center gap-2 h-9 text-sm"
               >
                 {isConnecting_state ? (
@@ -623,8 +647,12 @@ export default function DoctorVideoTile({
                 ) : (
                   <>
                     <Phone className="h-3 w-3 md:h-4 md:w-4" />
-                    <span className="hidden md:inline">Start Video Call</span>
-                    <span className="md:hidden">Start Call</span>
+                    <span className="hidden md:inline">
+                      {isConsultationCompleted ? "Call Ended" : "Start Video Call"}
+                    </span>
+                    <span className="md:hidden">
+                      {isConsultationCompleted ? "Ended" : "Start Call"}
+                    </span>
                   </>
                 )}
               </Button>
@@ -686,7 +714,7 @@ export default function DoctorVideoTile({
                           </div>
                         )}
                       </div>
-                    </motion.div>
+                        </motion.div>
                   );
                 })}
               </div>
@@ -697,6 +725,7 @@ export default function DoctorVideoTile({
                   variant={isVideoEnabled ? "default" : "destructive"}
                   size="sm"
                   onClick={toggleVideo}
+                  disabled={isConsultationCompleted}
                   className="h-8 md:h-9"
                 >
                   {isVideoEnabled ? (
@@ -711,6 +740,7 @@ export default function DoctorVideoTile({
                   variant={isAudioEnabled ? "default" : "destructive"}
                   size="sm"
                   onClick={toggleAudio}
+                  disabled={isConsultationCompleted}
                   className="h-8 md:h-9"
                 >
                   {isAudioEnabled ? (
@@ -725,6 +755,7 @@ export default function DoctorVideoTile({
                   variant="destructive"
                   size="sm"
                   onClick={endCall}
+                  disabled={isConsultationCompleted}
                   className="h-8 md:h-9"
                 >
                   <PhoneOff className="h-3 w-3 md:h-4 md:w-4 md:mr-2" />
@@ -776,4 +807,8 @@ export default function DoctorVideoTile({
       </Card>
     </motion.div>
   );
-}
+});
+
+DoctorVideoTile.displayName = 'DoctorVideoTile';
+
+export default DoctorVideoTile;

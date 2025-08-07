@@ -25,7 +25,7 @@ export async function GET(
     // console.log('appointments', appointments)
     // Populate patient information for each appointment
     const appointmentsWithPatientInfo = await Promise.all(
-      appointments.map(async (appointment: any) => {
+      appointments.map(async (appointment: IAppointment) => {
         // Check if patientId exists before trying to fetch
         let patient = null
         if (appointment.patientId) {

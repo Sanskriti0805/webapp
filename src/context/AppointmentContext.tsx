@@ -29,7 +29,7 @@ export const useAppointment = () => {
 };
 
 export const AppointmentProvider = ({ children }: { children: ReactNode }) => {
-  const [appointment, setAppointment] = useState<Appointment | null>(null);
+  const [appointment, setAppointment] = useState<AppointmentDisplay | null>(null);
 
   return (
     <AppointmentContext.Provider value={{ appointment, setAppointment }}>

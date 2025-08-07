@@ -9,7 +9,7 @@ import { useAppointment } from "@/context/AppointmentContext";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { generateMedicalReportPDF } from "@/lib/pdf-generator";
 import { cn } from "@/lib/utils";
-import DoctorVideoTile from "@/components/video/DoctorVideoTile";
+import DoctorVideoTile, { DoctorVideoTileRef } from "@/components/video/DoctorVideoTile";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -85,6 +85,7 @@ export default function EnhancedConsultationPage({
   const [currentAudioTime, setCurrentAudioTime] = useState<number>(0);
   const [audioDuration, setAudioDuration] = useState<number>(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const videoTileRef = useRef<DoctorVideoTileRef | null>(null);
   const [consultationStartTime, setConsultationStartTime] = useState<
     number | null
   >(null);
@@ -120,6 +121,8 @@ export default function EnhancedConsultationPage({
     score?: number;
     [key: string]: unknown;
   } | null>(null);
+
+  const [isCancellationInProgress, setIsCancellationInProgress] = useState<boolean>(false);
 
   const [recordingState, setRecordingState] = useState<
     "stopped" | "recording" | "paused"
@@ -595,9 +598,17 @@ export default function EnhancedConsultationPage({
   };
 
   const endConsultation = async () => {
+    setIsCancellationInProgress(true);
     console.log("⏹️ Ending consultation...");
     setRecordingState("stopped");
     stopStreaming();
+    
+    // Automatically end the video call
+    if (videoTileRef.current) {
+      console.log("📞 Ending video call automatically...");
+      videoTileRef.current.endCall();
+    }
+    
     setIsGeneratingPdf(true); // This will disable buttons
 
     // Generate final summary and PDF
@@ -699,6 +710,7 @@ export default function EnhancedConsultationPage({
       } finally {
         setIsGeneratingPdf(false);
         setIsUploadingPdf(false);
+        setIsCancellationInProgress(false);
       }
     }
   };
@@ -1392,9 +1404,11 @@ export default function EnhancedConsultationPage({
         {/* Video Consultation */}
         <div className="lg:flex-[1] xl:flex-[1] mb-4 lg:mb-0">
           <DoctorVideoTile
+            ref={videoTileRef}
             appointmentId={appointment.id}
             patientName={appointment.patientName}
             doctorName="Dr. Smith" // Replace with actual doctor name from context/auth
+            isConsultationCompleted={isConsultationCompleted() || isCancellationInProgress}
           />
         </div>
 
