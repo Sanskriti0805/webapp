@@ -232,7 +232,6 @@ export default function AvailabilityPage() {
         JSON.stringify(response),
         JSON.stringify(settings)
       );
-
     } catch (error) {
       console.error("Error saving availability settings:", error);
       toast.error("Failed to save availability settings");

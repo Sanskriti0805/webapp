@@ -8,6 +8,7 @@ interface GuestSession {
   doctorId: string
   date: string
   time: string
+  consultationType: string
   createdAt: Date
   expiresAt: Date
 }
@@ -27,6 +28,7 @@ export class GuestSessionManager {
     doctorId: string
     date: string
     time: string
+    consultationType: string
   }): string {
     const sessionId = this.generateSessionId()
     const now = new Date()
@@ -86,10 +88,10 @@ GuestSessionManager.startCleanupInterval()
 export async function createGuestSessionHandler(request: NextRequest) {
   try {
     const body = await request.json()
-    const { guestName, guestEmail, guestPhone, doctorId, date, time } = body
+    const { guestName, guestEmail, guestPhone, doctorId, date, time, consultationType } = body
 
     // Validate required fields
-    if (!guestName || !guestEmail || !guestPhone || !doctorId || !date || !time) {
+    if (!guestName || !guestEmail || !guestPhone || !doctorId || !date || !time || !consultationType) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
@@ -102,7 +104,8 @@ export async function createGuestSessionHandler(request: NextRequest) {
       guestPhone,
       doctorId,
       date,
-      time
+      time,
+      consultationType
     })
 
     return NextResponse.json({

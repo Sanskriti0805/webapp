@@ -73,28 +73,28 @@ const data = {
           url: "/doctor/dashboard/overview",
           isActive: true,
         },
-        {
-          title: "Analytics",
-          url: "/doctor/dashboard/analytics",
-        },
+        // {
+        //   title: "Analytics",
+        //   url: "/doctor/dashboard/analytics",
+        // },
       ],
     },
-    {
-      title: "Patient Management",
-      url: "/doctor/dashboard/patients",
-      icon: Users,
-      iconClass: "sidebar-icon-patients",
-      items: [
-        {
-          title: "All Patients",
-          url: "/doctor/dashboard/patients",
-        },
-        {
-          title: "Patient Records",
-          url: "/doctor/dashboard/patients/records",
-        },
-      ],
-    },
+    // {
+    //   title: "Patient Management",
+    //   url: "/doctor/dashboard/patients",
+    //   icon: Users,
+    //   iconClass: "sidebar-icon-patients",
+    //   items: [
+    //     {
+    //       title: "All Patients",
+    //       url: "/doctor/dashboard/patients",
+    //     },
+    //     {
+    //       title: "Patient Records",
+    //       url: "/doctor/dashboard/patients/records",
+    //     },
+    //   ],
+    // },
     {
       title: "Appointments",
       url: "/doctor/dashboard/appointments",
@@ -104,10 +104,6 @@ const data = {
         {
           title: "Consultation",
           url: "/doctor/dashboard/appointments/consultation",
-        },
-        {
-          title: "Calendar",
-          url: "/dashboard/appointments/calendar",
         },
       ],
     },
@@ -227,11 +223,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <motion.div
           initial={{ opacity: 0, x: -30 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
           className="h-full"
         >
           <NavMain items={data.navMain} />
-          <NavProjects projects={data.clinicModules} />
+          {/* <NavProjects projects={data.clinicModules} /> */}
         </motion.div>
       </SidebarContent>
       <SidebarFooter>
@@ -266,9 +262,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   </SidebarMenuItem>
                 </motion.div>
                 <motion.div variants={footerItemVariants}>
-                  <SidebarMenuItem className="hidden">
-                    
-                  </SidebarMenuItem>
+                  <SidebarMenuItem className="hidden"></SidebarMenuItem>
                 </motion.div>
               </motion.div>
             </AnimatePresence>
@@ -336,7 +330,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarFooter>
       <SidebarRail />
       <style jsx global>{`
-        .sidebar, .Sidebar, .sidebar-content, .SidebarContent {
+        .sidebar,
+        .Sidebar,
+        .sidebar-content,
+        .SidebarContent {
           background: rgba(255, 255, 255, 0.75) !important;
           backdrop-filter: blur(16px) !important;
           box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07) !important;

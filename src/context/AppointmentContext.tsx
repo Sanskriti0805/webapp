@@ -13,12 +13,29 @@ export interface Appointment {
   hasReport?: boolean;
 }
 
+export interface AppointmentDisplay {
+  id: string;
+  patientName: string;
+  time: string;
+  date: string;
+  status: string;
+  consultationType: "physical" | "video";
+  duration?: string;
+  hasRecording?: boolean;
+  hasReport?: boolean;
+  hasAI?: boolean;
+  features?: string[];
+  consultationSummaryFileUuid?: string;
+}
+
 interface AppointmentContextType {
   appointment: AppointmentDisplay | null;
   setAppointment: (appointment: AppointmentDisplay | null) => void;
 }
 
-const AppointmentContext = createContext<AppointmentContextType | undefined>(undefined);
+const AppointmentContext = createContext<AppointmentContextType | undefined>(
+  undefined
+);
 
 export const useAppointment = () => {
   const context = useContext(AppointmentContext);
@@ -29,11 +46,13 @@ export const useAppointment = () => {
 };
 
 export const AppointmentProvider = ({ children }: { children: ReactNode }) => {
-  const [appointment, setAppointment] = useState<AppointmentDisplay | null>(null);
+  const [appointment, setAppointment] = useState<AppointmentDisplay | null>(
+    null
+  );
 
   return (
     <AppointmentContext.Provider value={{ appointment, setAppointment }}>
       {children}
     </AppointmentContext.Provider>
   );
-}; 
+};

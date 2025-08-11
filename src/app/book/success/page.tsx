@@ -19,6 +19,7 @@ import {
   Phone,
   ArrowLeft,
   Download,
+  MapPin,
 } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
@@ -31,6 +32,7 @@ interface AppointmentDetails {
   date: string;
   time: string;
   amount: number;
+  consultationType: string;
   sessionId?: string;
   guestName?: string;
   guestEmail?: string;
@@ -58,7 +60,6 @@ function BookingSuccessContent() {
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const hasRunForSession = useRef<string | null>(null);
-
 
   const verifyPaymentAndCreateAppointment = useCallback(async () => {
     if (processing || !sessionId || hasRunForSession.current === sessionId)
@@ -116,6 +117,7 @@ function BookingSuccessContent() {
           startTime: details.time,
           endTime: calculateEndTime(details.time),
           reason: details.reason || "General consultation",
+          consultationType: guestInfo?.consultationType || "physical",
           paymentAmount: details.amount,
           stripeSessionId: sessionId,
           guestName: details.guestInfo?.name || guestInfo?.guestName,
@@ -144,6 +146,7 @@ function BookingSuccessContent() {
         date: details.date,
         time: details.time,
         amount: details.amount,
+        consultationType: guestInfo?.consultationType || "physical",
         sessionId: sessionId,
         guestName: appointmentData.data.guestName,
         guestEmail: appointmentData.data.guestEmail,
@@ -169,13 +172,12 @@ function BookingSuccessContent() {
     }
   }, [sessionId, guestSessionId, processing]);
 
-
   const handleDownloadPDF = async () => {
     if (!appointmentDetails) return;
-    
+
     try {
-      const meetingLink = `${window.location.origin}/consultation/appointment-${appointmentDetails.id}`;
-      
+      const meetingLink = `${window.location.origin}/consultation/${appointmentDetails.id}`;
+
       await generateAppointmentConfirmationPDF({
         appointmentId: appointmentDetails.id,
         doctorName: appointmentDetails.doctorName,
@@ -186,13 +188,14 @@ function BookingSuccessContent() {
         patientEmail: appointmentDetails.guestEmail || "N/A",
         patientPhone: appointmentDetails.guestPhone || "N/A",
         amount: appointmentDetails.amount,
+        consultationType: appointmentDetails.consultationType,
         sessionId: appointmentDetails.sessionId || "N/A",
         meetingLink: meetingLink,
       });
     } catch (error) {
       console.error("Failed to generate PDF:", error);
       alert("Failed to generate PDF. Please try again.");
-    } 
+    }
   };
 
   useEffect(() => {
@@ -342,6 +345,28 @@ function BookingSuccessContent() {
                   </p>
                   <p className="text-sm text-gray-600">
                     Appointment Time (30 minutes)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {appointmentDetails.consultationType === "video" ? (
+                  <div className="h-5 w-5 text-purple-600">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
+                    </svg>
+                  </div>
+                ) : (
+                  <MapPin className="h-5 w-5 text-blue-600" />
+                )}
+                <div>
+                  <p className="font-semibold capitalize">
+                    {appointmentDetails.consultationType} Consultation
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    {appointmentDetails.consultationType === "video"
+                      ? "Remote video consultation"
+                      : "In-person consultation at clinic"}
                   </p>
                 </div>
               </div>

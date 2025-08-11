@@ -44,6 +44,7 @@ interface Appointment {
   endTime: string;
   status: string;
   type: string;
+  consultationType: string;
   reason: string;
   symptoms: string[];
   paymentStatus: string;
@@ -252,10 +253,6 @@ export default function DoctorAppointments() {
         appointment.status === "in-progress"
           ? appointment.status
           : "scheduled",
-      type:
-        appointment.type === "past" || appointment.type === "upcoming"
-          ? appointment.type
-          : "upcoming",
       duration:
         appointment.startTime && appointment.endTime
           ? `${appointment.startTime} - ${appointment.endTime}`
@@ -305,7 +302,7 @@ export default function DoctorAppointments() {
 
   if (loading) {
     return (
-      <div className="p-4 lg:p-6 space-y-6">
+      <div className="lg:p-6 space-y-6">
         <div className="flex items-center justify-center h-64">
           <div className="text-lg">Loading appointments...</div>
         </div>
@@ -314,7 +311,7 @@ export default function DoctorAppointments() {
   }
 
   return (
-    <div className="p-4 lg:p-6 space-y-6">
+    <div className="lg:p-6 space-y-6">
       {PatientDetailsModal}
 
       {/* Mobile-Responsive Header */}
@@ -802,104 +799,234 @@ export default function DoctorAppointments() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
-            {getAppointmentsForDate(new Date()).map((appointment) => (
-              <div
-                key={appointment.id}
-                className="border rounded-lg p-4 hover:bg-gray-50"
-              >
-                <div className="space-y-3">
-                  {/* Header Row */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <div
-                        className={`w-3 h-3 rounded-full flex-shrink-0 ${
-                          getAppointmentColor(appointment.type).includes(
-                            "emerald"
-                          )
-                            ? "bg-emerald-500"
-                            : getAppointmentColor(appointment.type).includes(
-                                "blue"
-                              )
-                            ? "bg-blue-500"
-                            : getAppointmentColor(appointment.type).includes(
-                                "purple"
-                              )
-                            ? "bg-purple-500"
-                            : "bg-red-500"
-                        }`}
-                      />
-                      <h3 className="font-medium text-gray-900 flex items-center gap-1 truncate">
-                        <span
-                          onClick={() =>
-                            handlePatientClick(appointment.patient!)
-                          }
-                          className="flex items-center gap-1 cursor-pointer hover:underline truncate"
-                        >
-                          <UserIcon className="h-4 w-4 text-emerald-600 flex-shrink-0" />
-                          {appointment.patient?.name || "Unknown Patient"}
-                        </span>
-                      </h3>
-                    </div>
-                    <Badge
-                      className={`${getStatusColor(
-                        appointment.status
-                      )} text-xs flex-shrink-0`}
+          <div className="space-y-6">
+            {/* Physical Consultations */}
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-blue-600" />
+                Physical Consultations
+              </h3>
+              <div className="space-y-4">
+                {getAppointmentsForDate(new Date())
+                  .filter(
+                    (appointment) => appointment.consultationType === "physical"
+                  )
+                  .map((appointment) => (
+                    <div
+                      key={appointment.id}
+                      className="border rounded-lg p-4 hover:bg-gray-50 border-l-4 border-l-blue-500"
                     >
-                      {appointment.status}
-                    </Badge>
-                  </div>
+                      <div className="space-y-3">
+                        {/* Header Row */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <div className="w-3 h-3 rounded-full flex-shrink-0 bg-blue-500" />
+                            <h3 className="font-medium text-gray-900 flex items-center gap-1 truncate">
+                              <span
+                                onClick={() =>
+                                  handlePatientClick(appointment.patient!)
+                                }
+                                className="flex items-center gap-1 cursor-pointer hover:underline truncate"
+                              >
+                                <UserIcon className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                                {appointment.patient?.name || "Unknown Patient"}
+                              </span>
+                            </h3>
+                          </div>
+                          <Badge
+                            className={`${getStatusColor(
+                              appointment.status
+                            )} text-xs flex-shrink-0`}
+                          >
+                            {appointment.status}
+                          </Badge>
+                        </div>
 
-                  {/* Appointment Details */}
-                  <p className="text-sm text-gray-600">{appointment.reason}</p>
+                        {/* Appointment Details */}
+                        <p className="text-sm text-gray-600">
+                          {appointment.reason}
+                        </p>
 
-                  {/* Info Grid - Responsive */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-600">
-                    <div className="flex items-center">
-                      <Clock className="mr-2 h-4 w-4 flex-shrink-0" />
-                      <span>
-                        {appointment.startTime} - {appointment.endTime}
-                      </span>
-                    </div>
-                    <div className="flex items-center">
-                      <MapPin className="mr-2 h-4 w-4 flex-shrink-0" />
-                      <span>Room 101</span>
-                    </div>
-                    <div className="flex items-center">
-                      <Phone className="mr-2 h-4 w-4 flex-shrink-0" />
-                      <span className="truncate">
-                        {appointment.patient?.phone || "N/A"}
-                      </span>
-                    </div>
-                    <div className="flex items-center">
-                      <Mail className="mr-2 h-4 w-4 flex-shrink-0" />
-                      <span className="truncate">
-                        {appointment.patient?.email || "N/A"}
-                      </span>
-                    </div>
-                  </div>
+                        {/* Info Grid - Responsive */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-600">
+                          <div className="flex items-center">
+                            <Clock className="mr-2 h-4 w-4 flex-shrink-0" />
+                            <span>
+                              {appointment.startTime} - {appointment.endTime}
+                            </span>
+                          </div>
+                          <div className="flex items-center">
+                            <MapPin className="mr-2 h-4 w-4 flex-shrink-0" />
+                            <span>Room 101</span>
+                          </div>
+                          <div className="flex items-center">
+                            <Phone className="mr-2 h-4 w-4 flex-shrink-0" />
+                            <span className="truncate">
+                              {appointment.patient?.phone || "N/A"}
+                            </span>
+                          </div>
+                          <div className="flex items-center">
+                            <Mail className="mr-2 h-4 w-4 flex-shrink-0" />
+                            <span className="truncate">
+                              {appointment.patient?.email || "N/A"}
+                            </span>
+                          </div>
+                        </div>
 
-                  {/* Action Buttons */}
-                  <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full sm:w-auto"
-                    >
-                      View Details
-                    </Button>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => handleStartConsultation(appointment)}
-                      className="w-full sm:w-auto"
-                    >
-                      Start Consultation
-                    </Button>
+                        {/* Action Buttons */}
+                        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full sm:w-auto"
+                          >
+                            View Details
+                          </Button>
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => handleStartConsultation(appointment)}
+                            className="w-full sm:w-auto"
+                          >
+                            Start Consultation
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                {getAppointmentsForDate(new Date()).filter(
+                  (appointment) => appointment.consultationType === "physical"
+                ).length === 0 && (
+                  <div className="text-center py-8 text-gray-400 border-2 border-dashed border-gray-200 rounded-lg">
+                    <MapPin className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                    <p className="text-gray-500">
+                      No physical consultations scheduled for today
+                    </p>
                   </div>
-                </div>
+                )}
               </div>
-            ))}
+            </div>
+
+            {/* Video Consultations */}
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                <div className="h-5 w-5 text-purple-600">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
+                  </svg>
+                </div>
+                Video Consultations
+              </h3>
+              <div className="space-y-4">
+                {getAppointmentsForDate(new Date())
+                  .filter(
+                    (appointment) => appointment.consultationType === "video"
+                  )
+                  .map((appointment) => (
+                    <div
+                      key={appointment.id}
+                      className="border rounded-lg p-4 hover:bg-gray-50 border-l-4 border-l-purple-500"
+                    >
+                      <div className="space-y-3">
+                        {/* Header Row */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <div className="w-3 h-3 rounded-full flex-shrink-0 bg-purple-500" />
+                            <h3 className="font-medium text-gray-900 flex items-center gap-1 truncate">
+                              <span
+                                onClick={() =>
+                                  handlePatientClick(appointment.patient!)
+                                }
+                                className="flex items-center gap-1 cursor-pointer hover:underline truncate"
+                              >
+                                <UserIcon className="h-4 w-4 text-purple-600 flex-shrink-0" />
+                                {appointment.patient?.name || "Unknown Patient"}
+                              </span>
+                            </h3>
+                          </div>
+                          <Badge
+                            className={`${getStatusColor(
+                              appointment.status
+                            )} text-xs flex-shrink-0`}
+                          >
+                            {appointment.status}
+                          </Badge>
+                        </div>
+
+                        {/* Appointment Details */}
+                        <p className="text-sm text-gray-600">
+                          {appointment.reason}
+                        </p>
+
+                        {/* Info Grid - Responsive */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-600">
+                          <div className="flex items-center">
+                            <Clock className="mr-2 h-4 w-4 flex-shrink-0" />
+                            <span>
+                              {appointment.startTime} - {appointment.endTime}
+                            </span>
+                          </div>
+                          <div className="flex items-center">
+                            <div className="mr-2 h-4 w-4 flex-shrink-0 text-purple-600">
+                              <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
+                              </svg>
+                            </div>
+                            <span>Video Call</span>
+                          </div>
+                          <div className="flex items-center">
+                            <Phone className="mr-2 h-4 w-4 flex-shrink-0" />
+                            <span className="truncate">
+                              {appointment.patient?.phone || "N/A"}
+                            </span>
+                          </div>
+                          <div className="flex items-center">
+                            <Mail className="mr-2 h-4 w-4 flex-shrink-0" />
+                            <span className="truncate">
+                              {appointment.patient?.email || "N/A"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full sm:w-auto"
+                          >
+                            View Details
+                          </Button>
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => handleStartConsultation(appointment)}
+                            className="w-full sm:w-auto"
+                          >
+                            Start Consultation
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                {getAppointmentsForDate(new Date()).filter(
+                  (appointment) => appointment.consultationType === "video"
+                ).length === 0 && (
+                  <div className="text-center py-8 text-gray-400 border-2 border-dashed border-gray-200 rounded-lg">
+                    <div className="h-8 w-8 text-gray-400 mx-auto mb-2">
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
+                      </svg>
+                    </div>
+                    <p className="text-gray-500">
+                      No video consultations scheduled for today
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* No Appointments Message */}
             {getAppointmentsForDate(new Date()).length === 0 && (
               <div className="text-center py-8 text-gray-500">
                 No appointments scheduled for today

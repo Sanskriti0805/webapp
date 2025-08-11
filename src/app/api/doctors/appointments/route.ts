@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server'
 import { currentUser } from '@clerk/nextjs/server'
 import { DatabaseService } from '@/lib/db/services/databaseService'
 
+// Import types
+import type { 
+  Appointment, 
+  AppointmentWithPatient, 
+  AppointmentDisplay, 
+  AppointmentsResponse 
+} from '@/types/appointment'
+
 
 export async function GET() {
   try {
@@ -58,6 +66,7 @@ export async function GET() {
         time: `${apt.startTime || ""}`,
         date: apt.date ? new Date(apt.date).toLocaleDateString() : "",
         status: apt.status,
+        consultationType: apt.consultationType || "physical",
         duration: undefined, // Not available in Appointment type
         hasRecording: false, // Not available in Appointment type
         hasReport: false, // Not available in Appointment type

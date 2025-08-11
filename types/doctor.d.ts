@@ -60,6 +60,16 @@ interface IDoctorMetrics {
     count: number;
     text: string;
   };
+  physicalConsultations: {
+    count: number;
+    growth: number;
+    growthText: string;
+  };
+  videoConsultations: {
+    count: number;
+    growth: number;
+    growthText: string;
+  };
   revenue: {
     total: number;
     growth: number;

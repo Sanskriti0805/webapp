@@ -9,14 +9,19 @@ import { useAppointment } from "@/context/AppointmentContext";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { generateMedicalReportPDF } from "@/lib/pdf-generator";
 import { cn } from "@/lib/utils";
-import DoctorVideoTile, { DoctorVideoTileRef } from "@/components/video/DoctorVideoTile";
+import DoctorVideoTile, {
+  DoctorVideoTileRef,
+} from "@/components/video/DoctorVideoTile";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
+  Calendar,
+  Clock,
   Download,
   FileText,
   Loader2,
+  MapPin,
   MessageSquare,
   Mic,
   Sparkles,
@@ -68,13 +73,17 @@ const buttonHoverVariants = {
   },
 };
 
+interface QuestionCategory {
+  id: string;
+  category: string;
+  questions: string[];
+}
+
 interface ConsultationPageProps {
   params: Promise<{ id: string }>;
 }
 
-export default function EnhancedConsultationPage({
-  params,
-}: ConsultationPageProps) {
+export default function ConsultationPage({ params }: ConsultationPageProps) {
   const { appointment, setAppointment } = useAppointment();
   const [isValidating, setIsValidating] = useState(true);
   const [summary, setSummary] = useState<string>("");
@@ -122,11 +131,56 @@ export default function EnhancedConsultationPage({
     [key: string]: unknown;
   } | null>(null);
 
-  const [isCancellationInProgress, setIsCancellationInProgress] = useState<boolean>(false);
+  const [isCancellationInProgress, setIsCancellationInProgress] =
+    useState<boolean>(false);
 
   const [recordingState, setRecordingState] = useState<
     "stopped" | "recording" | "paused"
   >("stopped");
+
+  // Validate and fetch appointment data
+  const validateAppointment = async () => {
+    try {
+      const { id } = await params;
+
+      // First get the current doctor ID
+      const doctorResponse = await fetch("/api/auth/get-doctor");
+      if (!doctorResponse.ok) {
+        throw new Error("Failed to fetch doctor info");
+      }
+      const doctorData = await doctorResponse.json();
+      const doctorId = doctorData.data.id;
+
+      // Fetch all appointments for this doctor and find the one with matching ID
+      const response = await fetch(`/api/doctors/${doctorId}/appointments`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch appointments");
+      }
+
+      const data = await response.json();
+      if (data.success && data.data) {
+        const appointmentData = data.data.find((apt: any) => apt.id === id);
+        if (appointmentData) {
+          console.log("📋 Found appointment data:", appointmentData);
+          // Store the full appointment data with IDs for later use
+          setAppointment({
+            ...appointmentData,
+            // Add the IDs we need for file upload
+            patientId: appointmentData.patientId,
+            doctorId: appointmentData.doctorId,
+          });
+        } else {
+          throw new Error("Appointment not found");
+        }
+      } else {
+        throw new Error("Invalid appointments data");
+      }
+    } catch (error) {
+      console.error("Error validating appointment:", error);
+    } finally {
+      setIsValidating(false);
+    }
+  };
 
   const {
     isRecording,
@@ -135,12 +189,12 @@ export default function EnhancedConsultationPage({
     currentSpeaker,
     interimText,
     speechDetected,
-    metadata,
     error: streamingError,
     recordedAudio,
     startStreaming,
     stopStreaming,
     clearMessages,
+    metadata,
   } = useDeepgramStreaming({
     onSpeechStarted: () => {
       console.log("🎤 Speech detection started");
@@ -162,6 +216,14 @@ export default function EnhancedConsultationPage({
     minConfidenceThreshold: 0.6,
   });
 
+  const [aiMedicalSummaryActive, setAiMedicalSummaryActive] = useState(false);
+  const [consultationEnded, setConsultationEnded] = useState(false);
+
+  // Call validateAppointment when component mounts
+  useEffect(() => {
+    validateAppointment();
+  }, []);
+
   const generateQuestions = useCallback(
     async (
       finalMessages?: Array<{
@@ -173,399 +235,38 @@ export default function EnhancedConsultationPage({
         confidence?: number;
       }>
     ) => {
-      if (isGeneratingQuestions) return;
-
-      // Use provided finalMessages (should always be provided now)
       if (!finalMessages || finalMessages.length === 0) return;
 
-      setIsGeneratingQuestions(true);
       try {
-        const conversationText = finalMessages
+        setIsGeneratingQuestions(true);
+        const messagesText = finalMessages
           .map((msg) => `${msg.speaker}: ${msg.text}`)
           .join("\n");
 
         const response = await fetch("/api/generate-questions", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ transcript: conversationText }),
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            transcript: messagesText,
+          }),
         });
 
-        if (response.ok) {
-          const data = await response.json();
-          setSuggestedQuestions(data.questions || []);
+        if (!response.ok) {
+          throw new Error("Failed to generate questions");
         }
+
+        const data = await response.json();
+        setSuggestedQuestions(data.questions || []);
       } catch (error) {
         console.error("Error generating questions:", error);
       } finally {
         setIsGeneratingQuestions(false);
       }
     },
-    [isGeneratingQuestions]
-  ); // Keep only isGeneratingQuestions as dependency
-
-  const initializeAudio = useCallback(() => {
-    if (!recordedAudio || audioRef.current) return;
-
-    console.log("🎵 Initializing audio...", recordedAudio.size, "bytes");
-
-    // Create audio element with proper MIME type
-    const audioUrl = URL.createObjectURL(recordedAudio);
-    const audio = new Audio();
-    audioRef.current = audio;
-
-    // Set preload to metadata to help with WebM seeking
-    audio.preload = "metadata";
-
-    // Set up event listeners
-    audio.onloadedmetadata = () => {
-      const duration = audio.duration;
-      console.log("🎵 Audio metadata loaded, duration:", duration);
-
-      if (duration && isFinite(duration) && duration > 0) {
-        setAudioDuration(duration);
-        console.log("🎵 Valid duration set:", duration);
-      } else {
-        console.log("🎵 Invalid duration, trying to estimate...");
-        // For WebM files, duration might not be available immediately
-        // Calculate estimated duration based on conversation time
-        if (consultationStartTime && messages.length > 0) {
-          const lastMessage = messages[messages.length - 1];
-          const conversationDuration =
-            (lastMessage.timestamp - consultationStartTime) / 1000;
-          setAudioDuration(conversationDuration + 10); // Add 10 seconds buffer
-          console.log(
-            "🎵 Estimated duration from conversation:",
-            conversationDuration + 10
-          );
-        } else {
-          // Fallback to file size estimation
-          const estimatedDuration = recordedAudio.size / (16000 * 2);
-          setAudioDuration(estimatedDuration);
-          console.log(
-            "🎵 Estimated duration from file size:",
-            estimatedDuration
-          );
-        }
-      }
-    };
-
-    audio.oncanplaythrough = () => {
-      console.log("🎵 Audio can play through - seeking should work now");
-      // This is when seeking becomes reliable for WebM files
-    };
-
-    audio.onloadeddata = () => {
-      console.log("🎵 Audio data loaded, readyState:", audio.readyState);
-    };
-
-    audio.ontimeupdate = () => {
-      const currentTime = audio.currentTime || 0;
-      setCurrentAudioTime(currentTime);
-      // Message highlighting is now handled by the useEffect above
-    };
-
-    audio.onended = () => {
-      setCurrentAudioTime(0);
-      setCurrentPlayingMessageId(null);
-      console.log("🎵 Audio playback ended");
-    };
-
-    audio.onerror = (e) => {
-      console.error("🎵 Audio error:", e);
-    };
-
-    audio.ondurationchange = () => {
-      const duration = audio.duration;
-      console.log("🎵 Duration changed:", duration);
-      if (duration && isFinite(duration) && duration > 0) {
-        setAudioDuration(duration);
-      }
-    };
-
-    // Set source and load
-    audio.src = audioUrl;
-    audio.load();
-
-    // For WebM files, we need to ensure the audio is properly initialized
-    // before seeking works reliably
-    const ensureInitialized = () => {
-      if (audio.readyState >= 2) {
-        // HAVE_CURRENT_DATA
-        console.log("🎵 Audio ready for seeking");
-      } else {
-        console.log("🎵 Audio not ready yet, waiting...");
-        setTimeout(ensureInitialized, 100);
-      }
-    };
-
-    // Start checking readiness
-    setTimeout(ensureInitialized, 100);
-
-    // Cleanup function
-    return () => {
-      URL.revokeObjectURL(audioUrl);
-    };
-  }, [recordedAudio, consultationStartTime, messages]);
-
-  // Track final messages count to avoid unnecessary question generation
-  const finalMessagesRef = useRef<number>(0);
-  const questionGenerationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Auto-generate questions when final messages change (debounced)
-  useEffect(() => {
-    const finalMessages = messages.filter((msg) => !msg.isInterim);
-    const finalMessagesCount = finalMessages.length;
-
-    console.log(
-      "📝 Messages updated - Total:",
-      messages.length,
-      "Final:",
-      finalMessagesCount,
-      "Previous Final:",
-      finalMessagesRef.current
-    );
-
-    // Only generate questions if we have new final messages
-    if (
-      finalMessagesCount > finalMessagesRef.current &&
-      finalMessagesCount > 3 &&
-      finalMessagesCount % 3 === 0
-    ) {
-      // Less frequent generation (every 3 messages instead of 2)
-
-      // Clear existing timeout
-      if (questionGenerationTimeoutRef.current) {
-        clearTimeout(questionGenerationTimeoutRef.current);
-      }
-
-      // Debounce the question generation by 2 seconds
-      questionGenerationTimeoutRef.current = setTimeout(() => {
-        console.log(
-          "🤖 Generating questions for",
-          finalMessagesCount,
-          "final messages"
-        );
-        generateQuestions(finalMessages);
-        finalMessagesRef.current = finalMessagesCount;
-      }, 2000);
-    }
-
-    // Cleanup timeout on unmount
-    return () => {
-      if (questionGenerationTimeoutRef.current) {
-        clearTimeout(questionGenerationTimeoutRef.current);
-      }
-    };
-  }, [messages]); // Only depend on messages, generateQuestions is now stable
-
-  // Handle message highlighting based on current audio time
-  useEffect(() => {
-    if (!consultationStartTime || !messages.length || !audioRef.current) return;
-
-    const updatePlayingMessage = () => {
-      const currentTime = audioRef.current?.currentTime || 0;
-      // Add 6 second buffer to match the seek behavior
-      const currentRelativeTime = currentTime + 6.0;
-
-      // Sort messages by timestamp
-      const sortedMessages = [...messages].sort(
-        (a, b) => a.timestamp - b.timestamp
-      );
-
-      // Find the active message based on current time
-      let activeMessage = null;
-
-      // First, try to find a message that exactly matches or is very close to current time
-      for (let i = 0; i < sortedMessages.length; i++) {
-        const message = sortedMessages[i];
-        const messageTime = (message.timestamp - consultationStartTime) / 1000;
-        const nextMessage = sortedMessages[i + 1];
-        const nextMessageTime = nextMessage
-          ? (nextMessage.timestamp - consultationStartTime) / 1000
-          : messageTime + 5; // Default 5 second window for last message
-
-        // Check if current time falls within this message's time window
-        // Use a smaller buffer for more precise matching
-        if (
-          messageTime <= currentRelativeTime &&
-          currentRelativeTime < nextMessageTime
-        ) {
-          activeMessage = message;
-          break;
-        }
-      }
-
-      // If no exact match, find the closest preceding message
-      if (!activeMessage && sortedMessages.length > 0) {
-        for (let i = sortedMessages.length - 1; i >= 0; i--) {
-          const message = sortedMessages[i];
-          const messageTime =
-            (message.timestamp - consultationStartTime) / 1000;
-          if (messageTime <= currentRelativeTime) {
-            activeMessage = message;
-            break;
-          }
-        }
-      }
-
-      if (activeMessage && activeMessage.id !== currentPlayingMessageId) {
-        console.log(
-          `🎯 Highlighting message: ${activeMessage.speaker} at ${(
-            (activeMessage.timestamp - consultationStartTime) /
-            1000
-          ).toFixed(2)}s (audio: ${currentTime.toFixed(
-            2
-          )}s, adjusted: ${currentRelativeTime.toFixed(2)}s)`
-        );
-        setCurrentPlayingMessageId(activeMessage.id);
-
-        // Auto-scroll only if enabled and user isn't manually scrolling
-        if (autoScrollEnabled && !isUserScrolling) {
-          const messageElement = document.getElementById(
-            `message-${activeMessage.id}`
-          );
-          if (messageElement && messagesContainerRef.current) {
-            messageElement.scrollIntoView({
-              behavior: "smooth",
-              block: "center",
-              inline: "nearest",
-            });
-          }
-        }
-      }
-    };
-
-    // Set up interval to check current playing message
-    const interval = setInterval(updatePlayingMessage, 500);
-    return () => clearInterval(interval);
-  }, [
-    consultationStartTime,
-    messages,
-    currentPlayingMessageId,
-    autoScrollEnabled,
-    isUserScrolling,
-  ]);
-
-  // Initialize audio when recording becomes available
-  useEffect(() => {
-    if (recordedAudio) {
-      console.log("🎵 Audio available, initializing...");
-      // Initialize audio immediately when available
-      setTimeout(() => {
-        initializeAudio();
-      }, 100);
-    }
-  }, [recordedAudio, initializeAudio]);
-
-  // Clean up audio when component unmounts
-  useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    const validateAppointment = async () => {
-      setIsValidating(true);
-      // No API call fallback; just check if appointment exists in context
-      setIsValidating(false);
-    };
-    validateAppointment();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params, appointment]);
-
-  // Fetch awsEntities and muscleTerms from API when messages change
-  useEffect(() => {
-    if (!messages.length) return;
-    const transcriptText = messages.map((m) => m.text).join(" ");
-    fetch("/api/highlight-muscles", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: transcriptText }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        setAwsEntities(data.awsEntities || []);
-        setMuscleTerms(data.muscleTerms || []);
-        setQdrantResults(data.goodMatches || []); // Use goodMatches instead of qdrantResults
-      });
-  }, [messages]);
-
-  // Highlight text using awsEntities and muscleTerms
-  const highlightText = (
-    text: string,
-    awsEntities: { Text: string }[] = [],
-    muscleTerms: string[] = []
-  ) => {
-    console.log("🔍 highlightText called with:", {
-      text: text.substring(0, 50) + "...",
-      awsEntities: awsEntities.length,
-      muscleTerms,
-    });
-
-    const awsTerms = awsEntities.map((e: { Text: string }) =>
-      e.Text.toLowerCase()
-    );
-    const allTerms = [
-      ...new Set([...awsTerms, ...muscleTerms.map((m) => m.toLowerCase())]),
-    ];
-
-    console.log("🔍 All terms to highlight:", allTerms);
-
-    if (allTerms.length === 0) return text;
-    const pattern = allTerms
-      .map((term) => term.replace(/\s+/g, "\\s+"))
-      .join("|");
-    const regex = new RegExp(`\\b(${pattern})\\b`, "gi");
-    // Replace with <span> for highlighting
-    const parts = text.split(regex);
-
-    console.log("🔍 Text parts after splitting:", parts);
-
-    return parts?.map((part, i) => {
-      if (!part) return null;
-      const lowerPart = part.toLowerCase();
-      console.log(`🔍 Processing part ${i}: "${part}" (lower: "${lowerPart}")`);
-
-      if (allTerms.includes(lowerPart)) {
-        // If this is a muscle term, make it clickable
-        const isMuscle = muscleTerms
-          .map((m) => m.toLowerCase())
-          .includes(lowerPart);
-        console.log(`🔍 Term "${part}" is muscle: ${isMuscle}`);
-
-        if (isMuscle) {
-          console.log(`🔍 Creating clickable span for muscle: "${part}"`);
-          return (
-            <span
-              key={i}
-              className="bg-yellow-200 font-bold cursor-pointer underline decoration-dotted hover:bg-yellow-300 transition-colors"
-              title="Click for muscle info"
-              onClick={(e) => {
-                e.stopPropagation();
-                console.log("🖱️ Clicked on muscle term:", part);
-                handleMuscleClick(part);
-              }}
-            >
-              {part}
-            </span>
-          );
-        } else {
-          // Non-muscle term, just highlight
-          console.log(`🔍 Creating non-clickable highlight for: "${part}"`);
-          return (
-            <span key={i} className="bg-yellow-200 font-bold">
-              {part}
-            </span>
-          );
-        }
-      }
-      return part;
-    });
-  };
+    []
+  );
 
   const startConsultation = async () => {
     if (recordingState === "paused") {
@@ -585,6 +286,28 @@ export default function EnhancedConsultationPage({
     }
   };
 
+  // Auto-generate questions when there are enough messages
+  useEffect(() => {
+    // Only generate questions if consultation is active and we have enough messages
+    if (
+      !consultationEnded &&
+      recordingState !== "stopped" &&
+      messages.length >= 3 &&
+      !isGeneratingQuestions &&
+      suggestedQuestions.length === 0
+    ) {
+      console.log("🤖 Auto-generating AI suggestions...");
+      generateQuestions(messages);
+    }
+  }, [
+    messages.length, // Only depend on length, not the entire messages array
+    recordingState,
+    consultationEnded,
+    isGeneratingQuestions,
+    suggestedQuestions.length,
+    generateQuestions,
+  ]);
+
   const pauseRecording = () => {
     console.log("⏸️ Pausing recording...");
     setRecordingState("paused");
@@ -602,111 +325,131 @@ export default function EnhancedConsultationPage({
     console.log("⏹️ Ending consultation...");
     setRecordingState("stopped");
     stopStreaming();
-    
+    setConsultationEnded(true);
+
+    setAiMedicalSummaryActive(true);
+
     // Automatically end the video call
     if (videoTileRef.current) {
       console.log("📞 Ending video call automatically...");
       videoTileRef.current.endCall();
     }
-    
+
     setIsGeneratingPdf(true); // This will disable buttons
 
     // Generate final summary and PDF
     if (messages.length > 0) {
       try {
         setIsGeneratingPdf(true);
-        setPdfGenerationMessage("Generating your medical report, please wait...");
-        
+        setPdfGenerationMessage(
+          "Generating your medical report, please wait..."
+        );
+
         const resSummary = await generateSummary();
         console.log("🔍 Summary generated:", resSummary);
-        
+
+        // Set the summary in the component state so it's visible in the UI
+        setSummary(resSummary);
+
         setPdfGenerationMessage("Creating PDF report...");
-        
+
         // Generate PDF
-        const pdf = await generateMedicalReportPDF({
-          patientName: appointment?.patientName || "",
-          date: appointment?.date || "",
-          time: appointment?.time || "",
-          duration: appointment?.duration || "N/A",
-          sessionId: `session-${Date.now()}`,
-          summary: resSummary,
-          messages: messages.map((msg) => ({
-            speaker: msg.speaker,
-            text: msg.text,
-            timestamp: msg.timestamp,
-          })),
-        }, false);
+        const pdf = await generateMedicalReportPDF(
+          {
+            patientName: appointment?.patientName || "",
+            date: appointment?.date || "",
+            time: appointment?.time || "",
+            duration: appointment?.duration || "N/A",
+            sessionId: `session-${Date.now()}`,
+            summary: resSummary,
+            messages: messages.map((msg) => ({
+              speaker: msg.speaker,
+              text: msg.text,
+              timestamp: msg.timestamp,
+            })),
+          },
+          false
+        );
 
         setPdfGenerationMessage("Uploading report to secure storage...");
         setIsGeneratingPdf(false);
         setIsUploadingPdf(true);
 
         // Convert PDF to blob
-        const pdfBlob = pdf.output('blob');
-        const fileName = `medical-report-${appointment?.patientName?.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`;
+        const pdfBlob = pdf.output("blob");
+        const patientName = appointment?.patientName || "patient";
+        const fileName = `medical-report-${patientName.replace(/\s+/g, "-").toLowerCase()}-${Date.now()}.pdf`;
 
         // Step 1: Get presigned upload URL
-        const uploadUrlResponse = await fetch('/api/files/generate-upload-url', {
-          method: 'POST',
+        const uploadUrlResponse = await fetch(
+          "/api/files/generate-upload-url",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              fileName: fileName,
+              fileSize: pdfBlob.size,
+              mimeType: "application/pdf",
+              patientId: (appointment as any)?.patientId || undefined,
+              doctorId: (appointment as any)?.doctorId || undefined,
+              category: "medical-report",
+              tenantId: "default",
+            }),
+          }
+        );
+
+        if (!uploadUrlResponse.ok) {
+          throw new Error("Failed to get upload URL");
+        }
+
+        const uploadUrlData = await uploadUrlResponse.json();
+        const {
+          upload: { presignedUrl: uploadUrl, uuid: fileUuid },
+        } = uploadUrlData;
+
+        // Step 2: Upload PDF to S3
+        const uploadResponse = await fetch(uploadUrl, {
+          method: "PUT",
+          body: pdfBlob,
           headers: {
-            'Content-Type': 'application/json',
+            "Content-Type": "application/pdf",
+          },
+        });
+
+        if (!uploadResponse.ok) {
+          throw new Error("Failed to upload PDF");
+        }
+
+        // Step 3: Update file status
+        const statusResponse = await fetch("/api/files/update-status", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            fileName: fileName,
-            fileSize: pdfBlob.size,
-            mimeType: 'application/pdf',
-            category: 'medical_report',
-            description: `Medical consultation report for ${appointment?.patientName} on ${appointment?.date}`,
-            expiresIn: 3600
-          })
+            uuid: fileUuid,
+            isUpdated: true,
+          }),
         });
 
-        const uploadData = await uploadUrlResponse.json();
-        
-        if (!uploadData.success) {
-          throw new Error(uploadData.error || 'Failed to get upload URL');
+        if (!statusResponse.ok) {
+          console.warn("Failed to update file status");
         }
 
-        console.log('✅ Upload URL generated:', uploadData);
-
-        // Step 2: Upload PDF directly to S3
-        const uploadToS3Response = await fetch(uploadData.upload.presignedUrl, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/pdf'
-          },
-          body: pdfBlob
-        });
-
-        if (!uploadToS3Response.ok) {
-          throw new Error(`S3 upload failed: ${uploadToS3Response.status} ${uploadToS3Response.statusText}`);
-        }
-
-        console.log('✅ PDF uploaded to S3 successfully');
-        
-        // Store the uploaded file UUID for later download
-        setUploadedPdfUuid(uploadData.file.uuid);
+        setUploadedPdfUuid(fileUuid);
         setPdfGenerationMessage("Report generated and uploaded successfully!");
-        
-        // Update appointment with consultation summary file UUID and mark as completed
-        const statusUpdated = await updateAppointmentStatus('completed', uploadData.file.uuid);
-        if (statusUpdated) {
-          setPdfGenerationMessage("Report generated and consultation completed!");
-        }
-        
-        // Clear the message after 3 seconds
-        setTimeout(() => {
-          setPdfGenerationMessage("");
-        }, 3000);
 
+        // Update appointment with consultation summary file UUID
+        if (appointment) {
+          await updateAppointmentStatus("completed", fileUuid);
+        }
       } catch (error) {
-        console.error('❌ Error generating/uploading PDF:', error);
-        setPdfGenerationMessage("Error generating report. Please try again.");
-        
-        // Clear the error message after 5 seconds
-        setTimeout(() => {
-          setPdfGenerationMessage("");
-        }, 5000);
+        console.error("Error generating PDF:", error);
+        setPdfGenerationMessage(
+          `Error generating PDF: ${error instanceof Error ? error.message : "Unknown error"}`
+        );
       } finally {
         setIsGeneratingPdf(false);
         setIsUploadingPdf(false);
@@ -716,362 +459,179 @@ export default function EnhancedConsultationPage({
   };
 
   const downloadAudio = () => {
-    if (!recordedAudio) return;
-
-    const url = URL.createObjectURL(recordedAudio);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `consultation-audio-${appointment?.patientName}-${
-      new Date().toISOString().split("T")[0]
-    }.webm`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    if (recordedAudio) {
+      const url = URL.createObjectURL(recordedAudio);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `consultation-audio-${appointment?.patientName || "patient"}-${Date.now()}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
   };
 
-  const playAudio = useCallback(() => {
-    if (!recordedAudio) {
-      console.log("🎵 No recorded audio to play");
-      return;
-    }
-
-    if (!audioRef.current) {
-      console.log("🎵 Initializing audio for playback");
-      initializeAudio();
-      // Wait a bit for initialization then try again
-      setTimeout(() => playAudio(), 200);
-      return;
-    }
-
-    const audio = audioRef.current;
-    if (audio.readyState < 2) {
-      console.log("🎵 Audio not ready for playback, waiting...");
-      audio.addEventListener(
-        "loadeddata",
-        () => {
-          audio.play().catch((e) => console.error("🎵 Play error:", e));
-        },
-        { once: true }
-      );
-      return;
-    }
-
-    console.log("🎵 Playing audio");
-    audio.play().catch((e) => console.error("🎵 Play error:", e));
-
-    // The ontimeupdate handler will automatically set the correct playing message
-  }, [recordedAudio, initializeAudio]);
-
-  const seekToTime = useCallback(
-    (time: number) => {
-      console.log(`🔍 seekToTime called with: ${time}`);
-
-      if (!audioRef.current) {
-        console.log("🔍 No audio ref, initializing...");
-        initializeAudio();
-        // Wait for initialization and try again
-        setTimeout(() => seekToTime(time), 200);
-        return;
-      }
-
-      const audio = audioRef.current;
-
-      // Wait for audio to be ready - for WebM files, we need more data loaded
-      if (audio.readyState < 3) {
-        // HAVE_FUTURE_DATA - better for WebM seeking
-        console.log(
-          `🔍 Audio not ready for seeking (readyState: ${audio.readyState}), waiting...`
-        );
-
-        const waitForReady = () => {
-          if (audio.readyState >= 3) {
-            seekToTime(time);
-          } else {
-            // Try different events based on readyState
-            if (audio.readyState < 2) {
-              audio.addEventListener("loadeddata", waitForReady, {
-                once: true,
-              });
-            } else {
-              audio.addEventListener("canplay", waitForReady, { once: true });
-            }
-          }
-        };
-
-        waitForReady();
-        return;
-      }
-
-      let seekTime = time;
-
-      // If time looks like a timestamp (large number), convert to relative time
-      if (time > 1000000000000 && consultationStartTime) {
-        // This is a timestamp, convert to relative seconds
-        seekTime = Math.max(0, (time - consultationStartTime) / 1000);
-        console.log(
-          `🔍 Converting timestamp ${new Date(
-            time
-          ).toLocaleTimeString()} to relative time: ${seekTime.toFixed(2)}s`
-        );
-      } else {
-        // This is already relative time in seconds
-        console.log(`🔍 Using relative time directly: ${seekTime.toFixed(2)}s`);
-      }
-
-      // Add a 6 second buffer to provide context before the message
-      const bufferedTime = Math.max(0, seekTime - 6.0); // Go back 6 seconds for context
-
-      // Ensure we don't seek beyond audio duration
-      const maxTime = audio.duration || 0;
-      const adjustedTime = Math.min(bufferedTime, maxTime);
-
-      console.log(
-        `🔍 Seeking to: ${seekTime.toFixed(2)}s → ${adjustedTime.toFixed(
-          2
-        )}s (buffered -6.0s, max: ${maxTime.toFixed(2)}s)`
-      );
-
+  const playAudio = async () => {
+    if (audioRef.current && recordedAudio) {
       try {
-        // For WebM files, seeking can be unreliable on first attempt
-        // Try a more robust approach
-        const performSeek = () => {
-          audio.currentTime = adjustedTime;
-          setCurrentAudioTime(adjustedTime);
-        };
-
-        // If this is the first time seeking or audio hasn't been played yet
-        if (audio.currentTime === 0 && audio.paused) {
-          console.log("🔍 First seek - starting playback first");
-          // Start playing first, then seek after a short delay
-          audio
-            .play()
-            .then(() => {
-              setTimeout(() => {
-                performSeek();
-              }, 100);
-            })
-            .catch((e) => {
-              console.error("🔍 Play error:", e);
-              // Try seeking anyway
-              performSeek();
-            });
-        } else {
-          // Normal seek operation
-          performSeek();
-
-          // Auto-play if not already playing
-          if (audio.paused) {
-            audio.play().catch((e) => console.error("🔍 Play error:", e));
-          }
-        }
+        await audioRef.current.play();
       } catch (error) {
-        console.error("🔍 Seek error:", error);
-        // Fallback: try playing first, then seeking
-        if (audio.paused) {
-          audio
-            .play()
-            .then(() => {
-              setTimeout(() => {
-                try {
-                  audio.currentTime = adjustedTime;
-                  setCurrentAudioTime(adjustedTime);
-                } catch (fallbackError) {
-                  console.error("🔍 Fallback seek error:", fallbackError);
-                }
-              }, 200);
-            })
-            .catch(console.error);
-        }
+        console.error("Error playing audio:", error);
       }
-    },
-    [consultationStartTime, initializeAudio]
-  );
+    }
+  };
 
   const pauseAudio = () => {
     if (audioRef.current) {
       audioRef.current.pause();
-      // Clear the playing message when paused
-      setCurrentPlayingMessageId(null);
+    }
+  };
+
+  const seekToTime = (time: number) => {
+    if (audioRef.current) {
+      audioRef.current.currentTime = time;
     }
   };
 
   const generateSummary = async () => {
-    if (!messages.length) return;
+    if (messages.length === 0) return "No conversation to summarize.";
 
     try {
-      const conversationText = messages
+      const messagesText = messages
         .map((msg) => `${msg.speaker}: ${msg.text}`)
         .join("\n");
 
       const response = await fetch("/api/summarize", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
-          transcript: conversationText,
+          transcript: messagesText,
         }),
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        setSummary(data.summary);
-        return data.summary;
+      if (!response.ok) {
+        throw new Error("Failed to generate summary");
       }
+
+      const data = await response.json();
+      const summaryText = data.summary || "Summary generation failed.";
+      setSummary(summaryText);
+      return summaryText;
     } catch (error) {
       console.error("Error generating summary:", error);
+      return "Error generating summary.";
     }
   };
 
   const downloadTranscript = () => {
+    if (messages.length === 0) return;
+
     const transcript = messages
-      .map((msg) => {
-        const timestamp = new Date(msg.timestamp).toLocaleTimeString();
-        return `[${timestamp}] ${msg.speaker}: ${msg.text}`;
-      })
+      .map((msg) => `${msg.speaker}: ${msg.text}`)
       .join("\n\n");
 
     const blob = new Blob([transcript], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `consultation-transcript-${appointment?.patientName}-${
-      new Date().toISOString().split("T")[0]
-    }.txt`;
+    a.download = `consultation-transcript-${appointment?.patientName || "patient"}-${Date.now()}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
 
-  const updateAppointmentStatus = async (status: string, consultationSummaryFileUuid?: string) => {
-    if (!appointment?.id) {
-      console.error('No appointment ID available for status update');
-      return false;
-    }
+  const updateAppointmentStatus = async (
+    status: string,
+    consultationSummaryFileUuid?: string
+  ) => {
+    if (!appointment) return;
 
     try {
-      const updateData: {
-        id: string;
-        status: string;
-        consultationSummaryFileUuid?: string;
-      } = {
-        id: appointment.id,
-        status: status
-      };
-
-      // Add consultation summary file UUID if provided
-      if (consultationSummaryFileUuid) {
-        updateData.consultationSummaryFileUuid = consultationSummaryFileUuid;
-      }
-
-      const response = await fetch('/api/appointments', {
-        method: 'PUT',
+      const response = await fetch(`/api/appointments/${appointment.id}`, {
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify(updateData)
+        body: JSON.stringify({
+          status,
+          consultationSummaryFileUuid,
+        }),
       });
 
-      const data = await response.json();
-      
-      if (!data.success) {
-        throw new Error(data.error || 'Failed to update appointment status');
+      if (!response.ok) {
+        throw new Error("Failed to update appointment status");
       }
 
-      // Update the appointment context
-      if (appointment) {
-        setAppointment({
-          ...appointment,
-          status: status as "completed" | "scheduled" | "in-progress"
-        });
-      }
-
-      console.log('✅ Appointment status updated successfully');
-      return true;
-
+      // Update local appointment state
+      setAppointment({
+        ...appointment,
+        status,
+        consultationSummaryFileUuid,
+      });
     } catch (error) {
-      console.error('❌ Error updating appointment status:', error);
-      return false;
+      console.error("Error updating appointment status:", error);
     }
   };
 
   const downloadMedicalReport = async () => {
-    if (!uploadedPdfUuid) {
-      console.error('No PDF UUID available for download');
-      return;
-    }
+    if (!uploadedPdfUuid) return;
 
     try {
       setIsDownloadingPdf(true);
-      
-      // Get presigned download URL
-      const response = await fetch('/api/files/get-presigned-url', {
-        method: 'POST',
+      const response = await fetch(`/api/files/get-presigned-url`, {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           uuid: uploadedPdfUuid,
-          expiresIn: 3600
-        })
+        }),
       });
 
+      if (!response.ok) {
+        throw new Error("Failed to get download URL");
+      }
+
       const data = await response.json();
-      
-      if (!data.success) {
-        throw new Error(data.error || 'Failed to get download URL');
-      }
+      const downloadUrl = data.presignedUrl;
 
-      // Download the file using the presigned URL
-      const downloadResponse = await fetch(data.presignedUrl);
-      if (!downloadResponse.ok) {
-        throw new Error('Failed to download file');
-      }
-
-      const blob = await downloadResponse.blob();
-      const url = URL.createObjectURL(blob);
+      // Create a temporary link and trigger download
       const a = document.createElement("a");
-      a.href = url;
-      a.download = data.fileName || `medical-report-${appointment?.patientName}.pdf`;
+      a.href = downloadUrl;
+      a.download = `medical-report-${appointment?.patientName || "patient"}-${Date.now()}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
 
-      console.log('✅ Medical report downloaded successfully');
-
+      // Reset download state after a short delay to ensure download starts
+      setTimeout(() => {
+        setIsDownloadingPdf(false);
+      }, 1000);
     } catch (error) {
-      console.error('❌ Error downloading medical report:', error);
-      alert('Failed to download medical report. Please try again.');
+      console.error("Error downloading medical report:", error);
+      alert("Failed to download medical report. Please try again.");
     } finally {
       setIsDownloadingPdf(false);
     }
   };
 
-  // Helper function to check if consultation is completed
   const isConsultationCompleted = () => {
-    return appointment?.status === 'completed';
+    return appointment?.status === "completed";
   };
 
-  // Handler for muscle click
   const handleMuscleClick = (muscleName: string) => {
-    console.log("🖱️ Muscle clicked:", muscleName);
-    console.log("🟢 QdrantResults:", qdrantResults);
-
     const normalize = (str: string) =>
       str
         .toLowerCase()
-        .replace(/muscle(s)?/g, "")
-        .trim();
+        .replace(/[^a-z0-9]/g, "")
+        .replace(/\s+/g, "");
 
+    const normalizedQuery = normalize(muscleName);
     const muscleData = qdrantResults.find(
-      (result: { muscle_name?: string; score?: number }) => {
-        const qName = normalize(result.muscle_name || "");
-        const mName = normalize(muscleName || "");
-        return (
-          qName === mName || qName.includes(mName) || mName.includes(qName)
-        );
-      }
+      (result) => normalize(result.muscle_name || "") === normalizedQuery
     );
 
     console.log("🟢 Found muscle data:", muscleData);
@@ -1115,7 +675,6 @@ export default function EnhancedConsultationPage({
       </motion.div>
     );
   }
-  console.log("appointment", appointment);
 
   if (!appointment) {
     return (
@@ -1193,63 +752,6 @@ export default function EnhancedConsultationPage({
           </div>
 
           <div className="flex items-center space-x-4 xl:space-x-6">
-            {/* Live Session Statistics */}
-            <div className="flex items-center space-x-3 xl:space-x-4">
-              {/* Connection Status */}
-              <div className="flex items-center space-x-2">
-                <div
-                  className={cn(
-                    "w-2 h-2 rounded-full flex-shrink-0",
-                    connectionStatus === "connected"
-                      ? "bg-green-500"
-                      : connectionStatus === "connecting"
-                        ? "bg-yellow-500"
-                        : connectionStatus === "error"
-                          ? "bg-red-500"
-                          : "bg-gray-400"
-                  )}
-                />
-                <span className="text-sm font-medium">
-                  {connectionStatus.charAt(0).toUpperCase() +
-                    connectionStatus.slice(1)}
-                </span>
-                {speechDetected && (
-                  <span className="text-blue-600 flex items-center text-xs">
-                    <Volume2 className="h-3 w-3 mr-1" />
-                    Speech
-                  </span>
-                )}
-              </div>
-
-              {/* Quick Stats */}
-              <div className="flex items-center space-x-3 text-sm">
-                <div className="flex items-center space-x-1">
-                  <MessageSquare className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                  <span className="font-medium">{messages.length}</span>
-                </div>
-                <div className="flex items-center space-x-1">
-                  <User className="h-4 w-4 text-green-600 flex-shrink-0" />
-                  <span className="font-medium">
-                    {[...new Set(messages.map((m) => m.speaker))].length}
-                  </span>
-                </div>
-                {messages.length > 0 && (
-                  <div className="text-xs text-gray-500 flex items-center">
-                    {Math.round(
-                      (messages.reduce(
-                        (acc, msg) => acc + (msg.confidence || 0),
-                        0
-                      ) /
-                        messages.length) *
-                        100
-                    )}
-                    % conf
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Status Badges */}
             <div className="flex items-center space-x-2">
               <Badge
                 variant={
@@ -1257,7 +759,8 @@ export default function EnhancedConsultationPage({
                 }
                 className={cn(
                   "flex items-center",
-                  appointment.status === "completed" && "bg-green-500 text-white"
+                  appointment.status === "completed" &&
+                    "bg-green-500 text-white"
                 )}
               >
                 {appointment.status === "completed" ? (
@@ -1269,17 +772,6 @@ export default function EnhancedConsultationPage({
                   appointment.status
                 )}
               </Badge>
-              {connectionStatus === "connected" && appointment.status !== "completed" && (
-                <Badge
-                  variant="default"
-                  className="bg-green-500 flex items-center"
-                >
-                  <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                    <span>Live</span>
-                  </div>
-                </Badge>
-              )}
             </div>
           </div>
         </div>
@@ -1309,7 +801,8 @@ export default function EnhancedConsultationPage({
                 }
                 className={cn(
                   "text-xs px-2 py-1",
-                  appointment.status === "completed" && "bg-green-500 text-white"
+                  appointment.status === "completed" &&
+                    "bg-green-500 text-white"
                 )}
               >
                 {appointment.status === "completed" ? (
@@ -1321,14 +814,6 @@ export default function EnhancedConsultationPage({
                   appointment.status
                 )}
               </Badge>
-              {connectionStatus === "connected" && appointment.status !== "completed" && (
-                <Badge variant="default" className="bg-green-500 text-xs px-2 py-1">
-                  <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                    <span>Live</span>
-                  </div>
-                </Badge>
-              )}
             </div>
           </div>
 
@@ -1341,627 +826,297 @@ export default function EnhancedConsultationPage({
               {appointment.date} at {appointment.time}
             </p>
           </div>
-
-          {/* Stats Row - Mobile */}
-          <div className="flex items-center justify-between gap-2 md:gap-4 p-2 md:p-3 bg-gray-50 rounded-lg">
-            {/* Connection Status */}
-            <div className="flex items-center space-x-2 min-w-0 flex-1">
-              <div
-                className={cn(
-                  "w-2 h-2 rounded-full flex-shrink-0",
-                  connectionStatus === "connected"
-                    ? "bg-green-500"
-                    : connectionStatus === "connecting"
-                      ? "bg-yellow-500"
-                      : connectionStatus === "error"
-                        ? "bg-red-500"
-                        : "bg-gray-400"
-                )}
-              />
-              <span className="text-xs md:text-sm font-medium truncate">
-                {connectionStatus.charAt(0).toUpperCase() +
-                  connectionStatus.slice(1)}
-              </span>
-              {speechDetected && (
-                <span className="text-blue-600 flex items-center text-xs flex-shrink-0">
-                  <Volume2 className="h-3 w-3 mr-1" />
-                  <span className="hidden md:inline">Speech</span>
-                </span>
-              )}
-            </div>
-
-            {/* Quick Stats - Mobile */}
-            <div className="flex items-center space-x-2 md:space-x-3 text-xs md:text-sm flex-shrink-0">
-              <div className="flex items-center space-x-1">
-                <MessageSquare className="h-3 w-3 md:h-4 md:w-4 text-blue-600" />
-                <span className="font-medium">{messages.length}</span>
-              </div>
-              <div className="flex items-center space-x-1">
-                <User className="h-3 w-3 md:h-4 md:w-4 text-green-600" />
-                <span className="font-medium">
-                  {[...new Set(messages.map((m) => m.speaker))].length}
-                </span>
-              </div>
-              {messages.length > 0 && (
-                <div className="text-xs text-gray-500 hidden lg:flex items-center">
-                  {Math.round(
-                    (messages.reduce(
-                      (acc, msg) => acc + (msg.confidence || 0),
-                      0
-                    ) /
-                      messages.length) *
-                      100
-                  )}
-                  %
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       </div>
 
-      <div className="flex flex-col lg:flex-row xl:flex-row xl:items-start gap-4 lg:gap-6">
-        {/* Video Consultation */}
-        <div className="lg:flex-[1] xl:flex-[1] mb-4 lg:mb-0">
-          <DoctorVideoTile
-            ref={videoTileRef}
-            appointmentId={appointment.id}
-            patientName={appointment.patientName}
-            doctorName="Dr. Smith" // Replace with actual doctor name from context/auth
-            isConsultationCompleted={isConsultationCompleted() || isCancellationInProgress}
-          />
-        </div>
-
-        {/* Main Chat Area */}
-        <div className="flex-1 lg:flex-[2] xl:flex-[2] flex flex-col gap-4 lg:gap-6 min-w-0">
-          {/* Mobile-Optimized Recording Status */}
-          <Card className="h-fit">
-            <CardHeader className="pb-3 md:pb-4">
-              <CardTitle className="flex items-center space-x-2 text-sm md:text-base lg:text-lg">
-                <Mic className="h-4 w-4 md:h-5 md:w-5" />
-                <span>Real-time Transcription</span>
-                {speechDetected && (
-                  <div className="w-2 h-2 md:w-3 md:h-3 bg-red-500 rounded-full animate-pulse" />
-                )}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pb-3 md:pb-4">
-              <div className={cn(recordedAudio && "flex flex-col gap-3 mb-4")}>
-                {/* Main Controls - Mobile Responsive */}
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* Start/Pause Toggle Button */}
-                    <motion.div
-                      variants={buttonHoverVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                    >
-                      <Button
-                        onClick={
-                          isRecording ? pauseRecording : startConsultation
-                        }
-                        disabled={connectionStatus === "connecting" || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
-                        variant={isRecording ? "secondary" : "default"}
-                        size="sm"
-                        className="min-w-[80px] h-9 text-xs md:text-sm"
-                      >
-                        {connectionStatus === "connecting" ? (
-                          <Loader2 className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2 animate-spin" />
-                        ) : isRecording ? (
-                          <Square className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
-                        ) : (
-                          <Mic className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
-                        )}
-                        {connectionStatus === "connecting"
-                          ? "Connecting..."
-                          : isRecording
-                            ? "Pause"
-                            : recordingState === "paused"
-                              ? "Resume"
-                              : "Start"}
-                      </Button>
-                    </motion.div>
-
-                    {/* Stop Recording Button */}
-                    <motion.div
-                      variants={buttonHoverVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                    >
-                      <Button
-                        onClick={stopRecording}
-                        disabled={recordingState === "stopped" || !isRecording || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
-                        variant="outline"
-                        size="sm"
-                        className="h-9 text-xs sm:text-sm"
-                      >
-                        <Square className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
-                        Stop
-                      </Button>
-                    </motion.div>
-
-                    {/* End Consultation Button */}
-                    <motion.div
-                      variants={buttonHoverVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                    >
-                      <Button
-                        onClick={endConsultation}
-                        disabled={!consultationStartTime || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
-                        variant="destructive"
-                        size="sm"
-                        className="h-9 text-xs sm:text-sm"
-                      >
-                        <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
-                        <span className="hidden sm:inline">End</span>
-                        <span className="sm:hidden">End</span>
-                      </Button>
-                    </motion.div>
+      {/* Main Content Layout */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        {/* Left Column - Video/Physical Consultation */}
+        <div className="xl:col-span-1">
+          {appointment.consultationType === "video" ? (
+            <DoctorVideoTile
+              ref={videoTileRef}
+              appointmentId={appointment.id}
+              patientName={appointment.patientName}
+              doctorName="Dr. Smith"
+              isConsultationCompleted={
+                isConsultationCompleted() || isCancellationInProgress
+              }
+              onCallStart={startConsultation}
+              onCallEnd={stopRecording}
+            />
+          ) : (
+            <Card className="h-full">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MapPin className="h-5 w-5 text-blue-600" />
+                  Physical Consultation
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <MapPin className="h-4 w-4" />
+                    <span>In-person consultation at your clinic</span>
                   </div>
-
-                  {/* Secondary Actions - Mobile */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <motion.div
-                      variants={buttonHoverVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                    >
-                      <Button
-                        onClick={clearMessages}
-                        variant="outline"
-                        size="sm"
-                        disabled={messages.length === 0 || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
-                        className="h-8 text-xs"
-                      >
-                        Clear
-                      </Button>
-                    </motion.div>
-                    <motion.div
-                      variants={buttonHoverVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                    >
-                      <Button
-                        onClick={downloadTranscript}
-                        variant="outline"
-                        size="sm"
-                        disabled={messages.length === 0 || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
-                        className="h-8 text-xs"
-                      >
-                        <Download className="h-3 w-3 mr-1 sm:mr-2" />
-                        <span className="hidden sm:inline">
-                          Download Transcript
-                        </span>
-                        <span className="sm:hidden">Download</span>
-                      </Button>
-                    </motion.div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <User className="h-4 w-4" />
+                    <span>Patient: {appointment.patientName}</span>
                   </div>
-
-                  {/* Status Badges Row - Mobile */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {currentSpeaker && (
-                      <Badge
-                        variant="outline"
-                        className="animate-pulse text-xs px-2 py-1"
-                      >
-                        Speaking: {currentSpeaker}
-                      </Badge>
-                    )}
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Clock className="h-4 w-4" />
+                    <span>Time: {appointment.time}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Calendar className="h-4 w-4" />
+                    <span>Date: {appointment.date}</span>
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
 
-                {/* Error Display */}
-                {streamingError && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-2 sm:p-3">
-                    <div className="flex items-center space-x-2">
-                      <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
-                      <span className="text-red-700 text-xs sm:text-sm">
-                        {streamingError}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Interim Results Display */}
-                {interimText && (
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-2 sm:p-3">
-                    <div className="flex items-start space-x-2">
-                      <Volume2 className="h-4 w-4 text-blue-500 animate-pulse flex-shrink-0 mt-0.5" />
-                      <span className="text-blue-700 text-xs sm:text-sm italic break-words">
-                        Interim: &quot;{interimText}&quot;
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Audio Control Bar - Mobile Optimized */}
-                {recordedAudio && (
-                  <div className="p-2 sm:p-3 bg-gray-50 rounded-lg border">
-                    <div className="space-y-2 sm:space-y-3">
-                      {/* Audio Header */}
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          <Volume2 className="h-3 w-3 sm:h-4 sm:w-4 text-blue-600" />
-                          <span className="text-xs sm:text-sm font-medium">
-                            Audio Playback
-                          </span>
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {isNaN(currentAudioTime)
-                            ? "0:00"
-                            : `${Math.floor(currentAudioTime / 60)}:${String(
-                                Math.floor(currentAudioTime % 60)
-                              ).padStart(2, "0")}`}{" "}
-                          /{" "}
-                          {isNaN(audioDuration) || !isFinite(audioDuration)
-                            ? "0:00"
-                            : `${Math.floor(audioDuration / 60)}:${String(
-                                Math.floor(audioDuration % 60)
-                              ).padStart(2, "0")}`}
-                        </div>
-                      </div>
-
-                      {/* Audio Progress Bar */}
-                      <div
-                        className="w-full bg-gray-200 rounded-full h-2 cursor-pointer"
-                        onClick={(e) => {
-                          if (audioRef.current && audioDuration > 0) {
-                            const rect =
-                              e.currentTarget.getBoundingClientRect();
-                            const clickX = e.clientX - rect.left;
-                            const percentage = clickX / rect.width;
-                            const newTime = percentage * audioDuration;
-                            seekToTime(newTime);
-                          }
-                        }}
-                      >
-                        <div
-                          className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                          style={{
-                            width: `${
-                              audioDuration > 0
-                                ? (currentAudioTime / audioDuration) * 100
-                                : 0
-                            }%`,
-                          }}
-                        />
-                      </div>
-
-                      {/* Audio Controls - Mobile */}
-                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <motion.div
-                            variants={buttonHoverVariants}
-                            whileHover="hover"
-                            whileTap="tap"
-                          >
-                            <Button
-                              onClick={playAudio}
-                              variant="outline"
-                              size="sm"
-                              disabled={isGeneratingPdf || isUploadingPdf}
-                              className="h-8 text-xs"
-                            >
-                              <Volume2 className="h-3 w-3 mr-1" />
-                              <span className="hidden sm:inline">Play</span>
-                            </Button>
-                          </motion.div>
-                          <motion.div
-                            variants={buttonHoverVariants}
-                            whileHover="hover"
-                            whileTap="tap"
-                          >
-                            <Button
-                              onClick={pauseAudio}
-                              variant="outline"
-                              size="sm"
-                              disabled={isGeneratingPdf || isUploadingPdf}
-                              className="h-8 text-xs"
-                            >
-                              <Square className="h-3 w-3 mr-1" />
-                              <span className="hidden sm:inline">Pause</span>
-                            </Button>
-                          </motion.div>
-                        </div>
-                        <motion.div
-                          variants={buttonHoverVariants}
-                          whileHover="hover"
-                          whileTap="tap"
-                        >
-                          <Button
-                            onClick={downloadAudio}
-                            variant="outline"
-                            size="sm"
-                            disabled={isGeneratingPdf || isUploadingPdf}
-                            className="h-8 text-xs w-full sm:w-auto"
-                          >
-                            <Download className="h-3 w-3 mr-1" />
-                            <span className="hidden sm:inline">
-                              Download Audio
-                            </span>
-                            <span className="sm:hidden">Audio</span>
-                          </Button>
-                        </motion.div>
-                      </div>
-
-                      <p className="text-xs text-gray-500 text-center">
-                        Click any message below to jump to that moment
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Enhanced Messages Display - Mobile Optimized */}
+        {/* Middle Column - Transcription Controls */}
+        <div className="xl:col-span-1">
           <Card className="h-fit">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="flex items-center space-x-2 text-sm sm:text-base lg:text-lg">
-                <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span>Live Conversation</span>
-                {speechDetected && (
-                  <div className="w-2 h-2 sm:w-3 sm:h-3 bg-red-500 rounded-full animate-pulse" />
-                )}
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Mic className="h-5 w-5" />
+                Transcription Controls
               </CardTitle>
             </CardHeader>
-            <CardContent className="px-3 sm:px-6">
-              <div>
-                {/* Group consecutive messages by speaker */}
-                {(() => {
-                  type Message = (typeof messages)[number];
-                  type Group = { speaker: string; messages: Message[] };
-                  const groupedMessages: Group[] = [];
-                  let lastSpeaker: string | null = null;
-                  let currentGroup: Group | null = null;
-                  messages.forEach((msg: Message) => {
-                    if (msg.speaker !== lastSpeaker) {
-                      if (currentGroup) groupedMessages.push(currentGroup);
-                      currentGroup = { speaker: msg.speaker, messages: [msg] };
-                      lastSpeaker = msg.speaker;
-                    } else if (currentGroup) {
-                      currentGroup.messages.push(msg);
-                    }
-                  });
-                  if (currentGroup) groupedMessages.push(currentGroup);
-                  return (
-                    <div
-                      ref={messagesContainerRef}
-                      className="space-y-3 sm:space-y-4 max-h-[40vh] sm:max-h-[50vh] lg:max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100"
-                      onScroll={() => {
-                        if (!isUserScrolling) {
-                          setIsUserScrolling(true);
-                          setAutoScrollEnabled(false);
-                        }
-                      }}
-                      onMouseEnter={() => {
-                        setIsUserScrolling(true);
-                        setAutoScrollEnabled(false);
-                      }}
-                      onMouseLeave={() => {
-                        setIsUserScrolling(false);
-                        setAutoScrollEnabled(true);
-                      }}
-                    >
-                      {groupedMessages.map((group: Group) => {
-                        const relativeTime = consultationStartTime
-                          ? (group.messages[0].timestamp -
-                              consultationStartTime) /
-                            1000
-                          : 0;
-                        const isCurrentlyPlaying = group.messages.some(
-                          (msg: Message) => currentPlayingMessageId === msg.id
-                        );
-                        return (
-                          <div
-                            key={group.messages[0].id}
-                            id={`message-${group.messages[0].id}`}
-                            className={cn(
-                              "group relative mb-3 transition-all duration-300 cursor-pointer"
-                            )}
-                            onClick={() => {
-                              const firstMsg = group.messages[0];
-                              console.log(
-                                `🎵 Message clicked - Speaker: ${
-                                  firstMsg.speaker
-                                }, Text: "${firstMsg.text.substring(
-                                  0,
-                                  30
-                                )}...", relativeTime: ${relativeTime}s, timestamp: ${
-                                  firstMsg.timestamp
-                                }, consultationStart: ${consultationStartTime}`
-                              );
-                              if (recordedAudio) {
-                                setCurrentPlayingMessageId(
-                                  group.messages[0].id
-                                );
-                                seekToTime(relativeTime);
-                              } else {
-                                console.log("🎵 No recorded audio available");
-                              }
-                            }}
-                          >
-                            <div
-                              className={cn(
-                                "flex items-start gap-2 sm:gap-3",
-                                group.speaker === "Patient" &&
-                                  "flex-row-reverse"
-                              )}
-                            >
-                              {/* Avatar - Mobile Optimized */}
-                              <motion.div
-                                className={cn(
-                                  "flex-shrink-0 w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shadow-sm",
-                                  group.speaker === "Doctor"
-                                    ? "bg-gradient-to-br from-blue-500 to-blue-600"
-                                    : group.speaker === "Patient"
-                                      ? "bg-gradient-to-br from-green-500 to-green-600"
-                                      : "bg-gradient-to-br from-gray-400 to-gray-500"
-                                )}
-                                initial={{ scale: 0 }}
-                                animate={{ scale: 1 }}
-                                transition={{ delay: 0.1 }}
-                              >
-                                {group.speaker === "Doctor" ? (
-                                  <Stethoscope className="h-3 w-3 sm:h-4 sm:w-4 text-white" />
-                                ) : group.speaker === "Patient" ? (
-                                  <User className="h-3 w-3 sm:h-4 sm:w-4 text-white" />
-                                ) : (
-                                  <User className="h-3 w-3 sm:h-4 sm:w-4 text-white" />
-                                )}
-                              </motion.div>
-
-                              {/* Message Content - Mobile Optimized */}
-                              <div className="flex-1 min-w-0">
-                                {/* Header */}
-                                <div
-                                  className={cn(
-                                    "flex items-center gap-2 mb-1",
-                                    group.speaker === "Patient" &&
-                                      "flex-row-reverse"
-                                  )}
-                                >
-                                  <span
-                                    className={cn(
-                                      "font-semibold text-xs sm:text-sm",
-                                      group.speaker === "Doctor"
-                                        ? "text-blue-700"
-                                        : group.speaker === "Patient"
-                                          ? "text-green-700"
-                                          : "text-gray-700"
-                                    )}
-                                  >
-                                    {group.speaker}
-                                  </span>
-                                </div>
-
-                                {/* Message Bubble - Mobile Optimized */}
-                                <div
-                                  className={cn(
-                                    "relative rounded-2xl px-2 py-1 sm:px-3 sm:py-2 shadow-sm cursor-pointer transition-all duration-300 break-words",
-                                    group.speaker === "Doctor"
-                                      ? isCurrentlyPlaying
-                                        ? "bg-blue-200 border-2 border-blue-500 shadow-lg"
-                                        : "bg-blue-50 hover:bg-blue-100 border border-blue-200"
-                                      : group.speaker === "Patient"
-                                        ? isCurrentlyPlaying
-                                          ? "bg-green-200 border-2 border-green-500 shadow-lg"
-                                          : "bg-green-50 hover:bg-green-100 border border-green-200"
-                                        : isCurrentlyPlaying
-                                          ? "bg-orange-200 border-2 border-orange-500 shadow-lg"
-                                          : "bg-gray-50 hover:bg-gray-100 border border-gray-200",
-                                    !isCurrentlyPlaying &&
-                                      "group-hover:shadow-md"
-                                  )}
-                                >
-                                  {/* All messages from this speaker in this group */}
-                                  {group.messages.map((message: Message) => {
-                                    return (
-                                      <p
-                                        key={message.id}
-                                        className="text-gray-800 leading-relaxed text-xs sm:text-sm mb-1 last:mb-0 break-words"
-                                      >
-                                        {highlightText(
-                                          message.text,
-                                          awsEntities,
-                                          muscleTerms
-                                        )}
-                                      </p>
-                                    );
-                                  })}
-                                  {/* Timestamp and Audio Seek */}
-                                  <div
-                                    className={cn(
-                                      "flex items-center gap-1 mt-1 sm:mt-2 text-xs text-gray-500",
-                                      group.speaker === "Patient" &&
-                                        "flex-row-reverse"
-                                    )}
-                                  >
-                                    <span className="text-xs">
-                                      {consultationStartTime
-                                        ? `${Math.floor(
-                                            relativeTime / 60
-                                          )}:${String(
-                                            Math.floor(relativeTime % 60)
-                                          ).padStart(2, "0")}`
-                                        : new Date(
-                                            group.messages[0].timestamp
-                                          ).toLocaleTimeString([], {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                          })}
-                                    </span>
-                                    {recordedAudio && (
-                                      <span className="flex items-center gap-1 text-blue-600 hover:text-blue-700 transition-colors">
-                                        <Volume2 className="h-3 w-3" />
-                                        <span className="hidden sm:inline text-xs">
-                                          Click to seek
-                                        </span>
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-
-                {messages.length === 0 && (
+            <CardContent className="space-y-4 gap-4">
+              {/* Main Control Button */}
+              <div className="text-center">
+                {appointment.consultationType === "video" ? (
                   <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="text-center text-gray-500 py-6 sm:py-8 lg:py-12"
+                    variants={buttonHoverVariants}
+                    whileHover="hover"
+                    whileTap="tap"
                   >
-                    <MessageSquare className="h-8 w-8 sm:h-12 sm:w-12 lg:h-16 lg:w-16 mx-auto mb-2 sm:mb-4 opacity-30" />
-                    <h3 className="text-sm sm:text-base lg:text-lg font-medium mb-1 sm:mb-2">
-                      Ready for Real-time Transcription
-                    </h3>
-                    <p className="text-xs sm:text-sm lg:text-base px-4">
-                      Click &quot;Start Recording&quot; to begin live
-                      transcription with:
-                    </p>
-                    <ul className="mt-2 text-xs sm:text-sm space-y-1 px-4">
-                      <li>• Advanced speaker detection</li>
-                      <li>• Real-time interim results</li>
-                      <li>• Voice activity detection</li>
-                      <li>• Smart endpointing</li>
-                      <li>• Medical vocabulary optimization</li>
-                    </ul>
+                    <Button
+                      onClick={startConsultation}
+                      disabled={
+                        connectionStatus === "connecting" ||
+                        isConsultationCompleted() ||
+                        isGeneratingPdf ||
+                        isUploadingPdf ||
+                        isRecording
+                      }
+                      size="lg"
+                      className="w-full h-12 text-lg font-semibold"
+                    >
+                      {connectionStatus === "connecting" ? (
+                        <>
+                          <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                          Connecting...
+                        </>
+                      ) : isRecording ? (
+                        <>
+                          <div className="w-3 h-3 bg-white rounded-full animate-pulse mr-2" />
+                          Recording...
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="h-5 w-5 mr-2" />
+                          Start Consultation
+                        </>
+                      )}
+                    </Button>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    variants={buttonHoverVariants}
+                    whileHover="hover"
+                    whileTap="tap"
+                  >
+                    <Button
+                      onClick={startConsultation}
+                      disabled={
+                        connectionStatus === "connecting" ||
+                        isConsultationCompleted() ||
+                        isGeneratingPdf ||
+                        isUploadingPdf ||
+                        isRecording
+                      }
+                      size="lg"
+                      className="w-full h-12 text-lg font-semibold"
+                    >
+                      {connectionStatus === "connecting" ? (
+                        <>
+                          <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                          Connecting...
+                        </>
+                      ) : isRecording ? (
+                        <>
+                          <div className="w-3 h-3 bg-white rounded-full animate-pulse mr-2" />
+                          Recording...
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="h-5 w-5 mr-2" />
+                          Start Recording
+                        </>
+                      )}
+                    </Button>
                   </motion.div>
                 )}
               </div>
+
+              {/* Status Indicators */}
+              <div className="space-y-2">
+                {speechDetected && (
+                  <div className="flex items-center gap-2 text-blue-600 text-sm">
+                    <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse" />
+                    <span>Speech detected</span>
+                  </div>
+                )}
+                {currentSpeaker && (
+                  <Badge variant="outline" className="w-full justify-center">
+                    Speaking: {currentSpeaker}
+                  </Badge>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-2">
+                <Button
+                  onClick={stopRecording}
+                  disabled={
+                    !isRecording ||
+                    isConsultationCompleted() ||
+                    isGeneratingPdf ||
+                    isUploadingPdf
+                  }
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                >
+                  <Square className="h-4 w-4 mr-2" />
+                  Stop Recording
+                </Button>
+
+                <Button
+                  onClick={endConsultation}
+                  disabled={
+                    !consultationStartTime ||
+                    isConsultationCompleted() ||
+                    isGeneratingPdf ||
+                    isUploadingPdf
+                  }
+                  variant="destructive"
+                  size="sm"
+                  className="w-full"
+                >
+                  <FileText className="h-4 w-4 mr-2" />
+                  End Consultation
+                </Button>
+              </div>
+
+              {/* Utility Actions */}
+              <div className="flex gap-2">
+                <Button
+                  onClick={clearMessages}
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    messages.length === 0 ||
+                    isConsultationCompleted() ||
+                    isGeneratingPdf ||
+                    isUploadingPdf
+                  }
+                  className="flex-1"
+                >
+                  Clear
+                </Button>
+                <Button
+                  onClick={() => generateQuestions(messages)}
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    messages.length === 0 ||
+                    isConsultationCompleted() ||
+                    isGeneratingPdf ||
+                    isUploadingPdf ||
+                    isGeneratingQuestions ||
+                    consultationEnded
+                  }
+                  className="flex-1"
+                >
+                  {isGeneratingQuestions ? (
+                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4 mr-1" />
+                  )}
+                  {isGeneratingQuestions ? "Generating..." : "AI Questions"}
+                </Button>
+                <Button
+                  onClick={downloadTranscript}
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    messages.length === 0 ||
+                    isConsultationCompleted() ||
+                    isGeneratingPdf ||
+                    isUploadingPdf
+                  }
+                  className="flex-1"
+                >
+                  <Download className="h-4 w-4 mr-1" />
+                  Download
+                </Button>
+              </div>
+
+              {/* Error Display */}
+              {streamingError && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                  <div className="flex items-center space-x-2">
+                    <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
+                    <span className="text-red-700 text-sm">
+                      {streamingError}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Interim Results Display */}
+              {interimText && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                  <div className="flex items-start space-x-2">
+                    <Volume2 className="h-4 w-4 text-blue-500 animate-pulse flex-shrink-0 mt-0.5" />
+                    <span className="text-blue-700 text-sm italic break-words">
+                      Interim: &quot;{interimText}&quot;
+                    </span>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
+
+          {/* AI Suggestions */}
           {(isRecording ||
             recordingState !== "stopped" ||
             suggestedQuestions.length > 0) && (
-            <Card className="h-fit">
-              <CardHeader className="pb-3 sm:pb-4">
-                <CardTitle className="flex items-center text-sm sm:text-base lg:text-lg">
-                  <div className="flex items-center space-x-2">
-                    <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
-                    <span>Real-time AI Suggestions</span>
-                  </div>
+            <Card className="h-fit mt-4">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5" />
+                  AI Suggestions
                 </CardTitle>
               </CardHeader>
-              <CardContent className="px-3 sm:px-6">
+              <CardContent>
                 {suggestedQuestions.length > 0 ? (
-                  <div className="space-y-3 sm:space-y-4">
+                  <div className="space-y-3">
                     {suggestedQuestions.map((category, index: number) => (
                       <motion.div
                         key={category.id}
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: index * 0.1 }}
-                        className="border rounded-lg p-2 sm:p-3"
+                        className="border rounded-lg p-3"
                       >
-                        <h4 className="font-medium text-xs sm:text-sm mb-2">
+                        <h4 className="font-medium text-sm mb-2">
                           {category.category}
                         </h4>
                         <div className="space-y-1">
@@ -1970,9 +1125,8 @@ export default function EnhancedConsultationPage({
                               <motion.div
                                 key={qIndex}
                                 whileHover={{ scale: 1.01 }}
-                                className="text-xs text-gray-600 p-2 bg-gray-50 rounded cursor-pointer hover:bg-gray-100 transition-colors break-words"
+                                className="text-sm text-gray-600 p-2 bg-gray-50 rounded cursor-pointer hover:bg-gray-100 transition-colors break-words"
                                 onClick={() => {
-                                  // Copy to clipboard
                                   navigator.clipboard.writeText(question);
                                 }}
                               >
@@ -1985,26 +1139,20 @@ export default function EnhancedConsultationPage({
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center text-gray-500 py-4 sm:py-6">
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.5 }}
-                    >
-                      <Sparkles className="h-4 w-4 sm:h-6 sm:w-6 lg:h-8 lg:w-8 mx-auto mb-2 opacity-30" />
-                      <p className="text-xs sm:text-sm px-4">
-                        {isGeneratingQuestions ? (
-                          <span className="flex items-center justify-center space-x-2">
-                            <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 animate-spin" />
-                            <span>Generating AI suggestions...</span>
-                          </span>
-                        ) : messages.length === 0 ? (
-                          "AI suggestions will appear as the conversation develops"
-                        ) : (
-                          "Analyzing conversation for relevant suggestions..."
-                        )}
-                      </p>
-                    </motion.div>
+                  <div className="text-center text-gray-500 py-6">
+                    <Sparkles className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                    <p className="text-sm">
+                      {isGeneratingQuestions ? (
+                        <span className="flex items-center justify-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Generating AI suggestions...</span>
+                        </span>
+                      ) : messages.length === 0 ? (
+                        "AI suggestions will appear as the conversation develops"
+                      ) : (
+                        "Analyzing conversation for relevant suggestions..."
+                      )}
+                    </p>
                   </div>
                 )}
               </CardContent>
@@ -2012,242 +1160,185 @@ export default function EnhancedConsultationPage({
           )}
         </div>
 
-        {/* Enhanced Sidebar - Mobile Optimized */}
-        <div className="flex-1 lg:flex-[1] xl:flex-[1] flex flex-col gap-4 lg:gap-6 min-w-0">
-          {/* AI Summary */}
-          <Card className="h-fit">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="flex items-center space-x-2 text-sm sm:text-base lg:text-lg">
-                <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span>AI Medical Summary</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-3 sm:px-6">
-              <div className="space-y-3 sm:space-y-4">
-                {/* PDF Generation Status */}
-                {(isGeneratingPdf || isUploadingPdf) && (
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2">
-                      <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
-                      <span className="text-blue-700 text-sm font-medium">
-                        {pdfGenerationMessage || "Processing..."}
-                      </span>
+        {/* Right Column - Messages and AI Summary */}
+        <div className="xl:col-span-1">
+          {aiMedicalSummaryActive ? (
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  AI Medical Summary
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {/* PDF Generation Status */}
+                  {(isGeneratingPdf || isUploadingPdf) && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2">
+                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
+                        <span className="text-blue-700 text-sm font-medium">
+                          {pdfGenerationMessage || "Processing..."}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {/* PDF Generation Error */}
-                {pdfGenerationMessage && !isGeneratingPdf && !isUploadingPdf && pdfGenerationMessage.includes("Error") && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2">
-                      <AlertCircle className="h-4 w-4 text-red-600" />
-                      <span className="text-red-700 text-sm">
-                        {pdfGenerationMessage}
-                      </span>
+                  {/* PDF Generation Error */}
+                  {pdfGenerationMessage &&
+                    !isGeneratingPdf &&
+                    !isUploadingPdf &&
+                    pdfGenerationMessage.includes("Error") && (
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                        <div className="flex items-center space-x-2">
+                          <AlertCircle className="h-4 w-4 text-red-600" />
+                          <span className="text-red-700 text-sm">
+                            {pdfGenerationMessage}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                  {/* PDF Generation Success */}
+                  {pdfGenerationMessage &&
+                    !isGeneratingPdf &&
+                    !isUploadingPdf &&
+                    !pdfGenerationMessage.includes("Error") && (
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-2 h-2 bg-green-600 rounded-full" />
+                          <span className="text-green-700 text-sm">
+                            {pdfGenerationMessage}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Consultation Completed Message */}
+                  {isConsultationCompleted() && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2">
+                        <div className="w-2 h-2 bg-blue-600 rounded-full" />
+                        <span className="text-blue-700 text-sm font-medium">
+                          Consultation completed.
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {/* PDF Generation Success */}
-                {pdfGenerationMessage && !isGeneratingPdf && !isUploadingPdf && !pdfGenerationMessage.includes("Error") && (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 bg-green-600 rounded-full" />
-                      <span className="text-green-700 text-sm">
-                        {pdfGenerationMessage}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Consultation Completed Message */}
-                {isConsultationCompleted() && (
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 bg-blue-600 rounded-full" />
-                      <span className="text-blue-700 text-sm font-medium">
-                        Consultation completed.
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {!summary ? (
-                  <p className="text-xs sm:text-sm text-gray-500">End the consultation to generate a summary</p>
-                ) : (
-                  <>
-                    <motion.div
-                      variants={buttonHoverVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                    >
-                      <Button
-                        onClick={downloadMedicalReport}
-                        disabled={!uploadedPdfUuid || isDownloadingPdf}
-                        className="w-full h-9 text-xs sm:text-sm"
+                  {!summary ? (
+                    <p className="text-sm text-gray-500">
+                      End the consultation to generate a summary
+                    </p>
+                  ) : (
+                    <>
+                      <motion.div
+                        variants={buttonHoverVariants}
+                        whileHover="hover"
+                        whileTap="tap"
                       >
-                        {isDownloadingPdf ? (
-                          <>
-                            <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
-                            Downloading...
-                          </>
-                        ) : (
-                          <>
-                            <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
-                            Download Medical Report
-                          </>
-                        )}
-                      </Button>
-                    </motion.div>
-                    <div className="prose prose-sm max-w-none text-xs sm:text-sm">
-                      <MarkdownDisplay content={summary} />
-                    </div>
-                  </>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                        <Button
+                          onClick={downloadMedicalReport}
+                          disabled={!uploadedPdfUuid || isDownloadingPdf}
+                          className="w-full h-9 text-sm"
+                        >
+                          {isDownloadingPdf ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              Downloading...
+                            </>
+                          ) : (
+                            <>
+                              <Download className="h-4 w-4 mr-2" />
+                              Download Medical Report
+                            </>
+                          )}
+                        </Button>
+                      </motion.div>
 
-          {/* Enhanced Session Stats - Mobile Optimized */}
-          <Card className="h-fit">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="text-sm sm:text-base lg:text-lg">
-                Live Session Statistics
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 sm:space-y-4 px-3 sm:px-6">
-              {/* Connection Status Section */}
-              <div className="bg-gray-50 rounded-lg p-2 sm:p-3">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center space-x-2">
-                    <div
-                      className={cn(
-                        "w-2 h-2 rounded-full",
-                        connectionStatus === "connected"
-                          ? "bg-green-500"
-                          : connectionStatus === "connecting"
-                            ? "bg-yellow-500"
-                            : connectionStatus === "error"
-                              ? "bg-red-500"
-                              : "bg-gray-400"
-                      )}
-                    />
-                    <span className="text-xs sm:text-sm font-bold">
-                      {connectionStatus.charAt(0).toUpperCase() +
-                        connectionStatus.slice(1)}
-                    </span>
-                  </div>
-                  {speechDetected && (
-                    <span className="text-blue-600 flex items-center text-xs">
-                      <Volume2 className="h-3 w-3 mr-1" />
-                      <span className="hidden sm:inline">Speech Active</span>
-                      <span className="sm:hidden">Active</span>
-                    </span>
+                      <div className="mt-4">
+                        <MarkdownDisplay content={summary} />
+                      </div>
+                    </>
                   )}
                 </div>
-                <div className="text-xs text-gray-600">
-                  <b>Features:</b> Diarization • Interim Results • VAD •
-                  Endpointing
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5" />
+                  Live Conversation
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {messages.length === 0 ? (
+                    <div className="text-center text-gray-500 py-8">
+                      <Mic className="h-12 w-12 mx-auto mb-4 opacity-30" />
+                      <p className="text-sm">
+                        Ready for Real-time Transcription.
+                      </p>
+                      <p className="text-xs text-gray-400 mt-2">
+                        Click &apos;Start Recording&apos; to begin live
+                        transcription with:
+                      </p>
+                      <ul className="text-xs text-gray-400 mt-2 space-y-1">
+                        <li>• Advanced speaker detection</li>
+                        <li>• Real-time interim results</li>
+                        <li>• Voice activity detection</li>
+                        <li>• Smart endpointing</li>
+                        <li>• Medical vocabulary optimization</li>
+                      </ul>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 max-h-96 overflow-y-auto">
+                      {messages.map((message, index) => (
+                        <motion.div
+                          key={message.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.1 }}
+                          className={cn(
+                            "p-3 rounded-lg",
+                            message.speaker === "Doctor"
+                              ? "bg-blue-50 border border-blue-200"
+                              : "bg-gray-50 border border-gray-200"
+                          )}
+                        >
+                          <div className="flex items-start justify-between mb-2">
+                            <span
+                              className={cn(
+                                "text-xs font-medium px-2 py-1 rounded-full",
+                                message.speaker === "Doctor"
+                                  ? "bg-blue-100 text-blue-700"
+                                  : "bg-gray-100 text-gray-700"
+                              )}
+                            >
+                              {message.speaker}
+                            </span>
+                            <span className="text-xs text-gray-500">
+                              {new Date(message.timestamp).toLocaleTimeString()}
+                            </span>
+                          </div>
+                          <p className="text-sm text-gray-800">
+                            {message.text}
+                          </p>
+                          {message.confidence && (
+                            <div className="mt-2 text-xs text-gray-500">
+                              Confidence: {Math.round(message.confidence * 100)}
+                              %
+                            </div>
+                          )}
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <motion.div
-                  className="text-center p-2 sm:p-3 bg-blue-50 rounded-lg"
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="text-lg sm:text-xl lg:text-2xl font-bold text-blue-600">
-                    {messages.length}
-                  </div>
-                  <div className="text-xs text-blue-600">Messages</div>
-                </motion.div>
-                <motion.div
-                  className="text-center p-2 sm:p-3 bg-green-50 rounded-lg"
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="text-lg sm:text-xl lg:text-2xl font-bold text-green-600">
-                    {[...new Set(messages.map((m) => m.speaker))].length}
-                  </div>
-                  <div className="text-xs text-green-600">Speakers</div>
-                </motion.div>
-              </div>
-
-              <div className="space-y-2 text-xs sm:text-sm">
-                <div className="flex justify-between">
-                  <span>Avg Confidence:</span>
-                  <span className="font-medium">
-                    {messages.length > 0
-                      ? Math.round(
-                          (messages.reduce(
-                            (acc, msg) => acc + (msg.confidence || 0),
-                            0
-                          ) /
-                            messages.length) *
-                            100
-                        )
-                      : 0}
-                    %
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Connection:</span>
-                  <span
-                    className={`font-medium capitalize ${
-                      connectionStatus === "connected"
-                        ? "text-green-600"
-                        : connectionStatus === "error"
-                          ? "text-red-600"
-                          : "text-gray-600"
-                    }`}
-                  >
-                    {connectionStatus}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Model:</span>
-                  <span className="font-medium">
-                    {metadata?.model_info?.name || "Nova-2-Medical"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Real-time indicators */}
-              <div className="pt-2 sm:pt-3 border-t">
-                <div className="flex items-center justify-between text-xs">
-                  <span>Speech Detection:</span>
-                  <span
-                    className={`font-medium ${
-                      speechDetected ? "text-green-600" : "text-gray-400"
-                    }`}
-                  >
-                    {speechDetected ? "Active" : "Standby"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span>Interim Results:</span>
-                  <span
-                    className={`font-medium ${
-                      interimText ? "text-blue-600" : "text-gray-400"
-                    }`}
-                  >
-                    {interimText ? "Processing" : "Ready"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span>Current Speaker:</span>
-                  <span
-                    className={`font-medium ${
-                      currentSpeaker ? "text-purple-600" : "text-gray-400"
-                    }`}
-                  >
-                    {currentSpeaker || "None"}
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 

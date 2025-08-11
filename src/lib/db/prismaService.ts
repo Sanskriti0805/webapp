@@ -61,6 +61,7 @@ type CreateAppointmentData = {
   endTime: string
   status?: string
   type?: string
+  consultationType?: string
   reason: string
   notes?: string | null
   symptoms?: string[]
