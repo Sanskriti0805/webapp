@@ -9,9 +9,8 @@ import {
 } from "@/components/ui/card";
 import { CreditCard, DollarSign, Users, Activity } from "lucide-react";
 import AnimatedNumber from "@/components/ui/animated-number";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useUser } from "@clerk/nextjs";
-import { useEffect, useState } from "react";
+import { useUser } from '@clerk/nextjs';
+import { useEffect, useState } from 'react';
 
 interface DashboardMetrics {
   totalAppointments: {
@@ -49,14 +48,14 @@ const OverviewPage: React.FC = () => {
   const fetchDashboardMetrics = async () => {
     try {
       setMetricsLoading(true);
-      const response = await fetch("/api/doctors/metrics");
+      const response = await fetch('/api/doctors/metrics');
       if (!response.ok) {
-        throw new Error("Failed to fetch metrics");
+        throw new Error('Failed to fetch metrics');
       }
       const data = await response.json();
       setMetrics(data.metrics);
     } catch (error) {
-      console.error("Error fetching dashboard metrics:", error);
+      console.error('Error fetching dashboard metrics:', error);
     } finally {
       setMetricsLoading(false);
     }
@@ -73,7 +72,7 @@ const OverviewPage: React.FC = () => {
           <CardContent>
             <div className="text-2xl font-medium">
               {metricsLoading ? (
-                <Skeleton className="h-8 w-24" />
+                <span className="text-muted-foreground">Loading...</span>
               ) : (
                 <AnimatedNumber
                   value={metrics?.revenue.total || 0}
@@ -85,16 +84,12 @@ const OverviewPage: React.FC = () => {
             </div>
             <p className="text-xs text-muted-foreground">
               {metricsLoading ? (
-                <Skeleton className="h-3 w-32 mt-1" />
+                "Loading..."
               ) : (
                 <>
                   <AnimatedNumber
                     value={Math.abs(metrics?.revenue.growth || 0)}
-                    prefix={
-                      metrics?.revenue.growth && metrics.revenue.growth >= 0
-                        ? "+"
-                        : "-"
-                    }
+                    prefix={metrics?.revenue.growth && metrics.revenue.growth >= 0 ? "+" : "-"}
                     fontSize={12}
                     suffix=" USD"
                     delay={0.2}
@@ -107,15 +102,13 @@ const OverviewPage: React.FC = () => {
         </Card>
         <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-medium">
-              Total Patients
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
             <Users className="h-5 w-5 dashboard-icon-patients" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-medium">
               {metricsLoading ? (
-                <Skeleton className="h-8 w-16" />
+                <span className="text-muted-foreground">Loading...</span>
               ) : (
                 <AnimatedNumber
                   value={metrics?.patients.total || 0}
@@ -126,7 +119,7 @@ const OverviewPage: React.FC = () => {
             </div>
             <p className="text-xs text-muted-foreground">
               {metricsLoading ? (
-                <Skeleton className="h-3 w-24 mt-1" />
+                "Loading..."
               ) : (
                 <>
                   <AnimatedNumber
@@ -144,15 +137,13 @@ const OverviewPage: React.FC = () => {
         </Card>
         <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-medium">
-              Total Appointments
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Total Appointments</CardTitle>
             <CreditCard className="h-5 w-5 dashboard-icon-appointments" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-medium">
               {metricsLoading ? (
-                <Skeleton className="h-8 w-20" />
+                <span className="text-muted-foreground">Loading...</span>
               ) : (
                 <AnimatedNumber
                   value={metrics?.totalAppointments.count || 0}
@@ -163,17 +154,12 @@ const OverviewPage: React.FC = () => {
             </div>
             <p className="text-xs text-muted-foreground">
               {metricsLoading ? (
-                <Skeleton className="h-3 w-28 mt-1" />
+                "Loading..."
               ) : (
                 <>
                   <AnimatedNumber
                     value={Math.abs(metrics?.totalAppointments.growth || 0)}
-                    prefix={
-                      metrics?.totalAppointments.growth &&
-                      metrics.totalAppointments.growth >= 0
-                        ? "+"
-                        : "-"
-                    }
+                    prefix={metrics?.totalAppointments.growth && metrics.totalAppointments.growth >= 0 ? "+" : "-"}
                     fontSize={12}
                     delay={0.6}
                   />
@@ -231,13 +217,9 @@ const OverviewPage: React.FC = () => {
             <CardDescription className="flex items-center">
               You have&nbsp;
               {metricsLoading ? (
-                <Skeleton className="h-4 w-6" />
+                <span>...</span>
               ) : (
-                <AnimatedNumber
-                  value={metrics?.todaySchedule.count || 0}
-                  fontSize={14}
-                  delay={1}
-                />
+                <AnimatedNumber value={metrics?.todaySchedule.count || 0} fontSize={14} delay={1} />
               )}
               &nbsp;appointments today.
             </CardDescription>

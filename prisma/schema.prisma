@@ -88,33 +88,32 @@ model Patient {
 }
 
 model Appointment {
-  id                          String    @id @default(cuid())
-  patientId                   String?
-  doctorId                    String
-  date                        DateTime
-  startTime                   String
-  endTime                     String
-  status                      String    @default("scheduled") // 'scheduled', 'confirmed', 'in-progress', 'completed', 'cancelled', 'no-show'
-  type                        String    @default("consultation") // 'consultation', 'follow-up', 'check-up', 'emergency', 'specialist'
-  consultationType            String    @default("physical") // 'physical', 'video'
-  reason                      String    @db.Text
-  notes                       String?   @db.Text
-  symptoms                    Json // Array of strings
-  diagnosis                   String?   @db.Text
-  prescription                String?   @db.Text
-  followUpRequired            Boolean   @default(false)
-  followUpDate                DateTime?
-  paymentStatus               String    @default("pending") // 'pending', 'paid', 'refunded'
-  paymentAmount               Float
-  stripePaymentIntentId       String?
-  stripeSessionId             String?
-  reminderSent                Boolean   @default(false)
-  guestName                   String?
-  guestEmail                  String?
-  guestPhone                  String?
+  id                    String    @id @default(cuid())
+  patientId             String?
+  doctorId              String
+  date                  DateTime
+  startTime             String
+  endTime               String
+  status                String    @default("scheduled") // 'scheduled', 'confirmed', 'in-progress', 'completed', 'cancelled', 'no-show'
+  type                  String    @default("consultation") // 'consultation', 'follow-up', 'check-up', 'emergency', 'specialist'
+  reason                String    @db.Text
+  notes                 String?   @db.Text
+  symptoms              Json // Array of strings
+  diagnosis             String?   @db.Text
+  prescription          String?   @db.Text
+  followUpRequired      Boolean   @default(false)
+  followUpDate          DateTime?
+  paymentStatus         String    @default("pending") // 'pending', 'paid', 'refunded'
+  paymentAmount         Float
+  stripePaymentIntentId String?
+  stripeSessionId       String?
+  reminderSent          Boolean   @default(false)
+  guestName             String?
+  guestEmail            String?
+  guestPhone            String?
   consultationSummaryFileUuid String? // UUID of the consultation summary PDF file
-  createdAt                   DateTime  @default(now())
-  updatedAt                   DateTime  @updatedAt
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   // Relationships
   patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
@@ -124,28 +123,28 @@ model Appointment {
 }
 
 model FileMetadata {
-  id             String    @id @default(cuid())
-  uuid           String    @unique @default(cuid()) // UUID for S3 file identification
-  fileName       String // Original file name
-  fileExtension  String? // File extension (e.g., 'pdf', 'jpg')
-  fileSize       Int? // File size in bytes
-  mimeType       String? // MIME type (e.g., 'application/pdf')
-  s3Key          String // S3 object key/path
-  s3Bucket       String // S3 bucket name
-  s3Url          String? // Full S3 URL (optional)
-  tenantId       String? // Multi-tenant support
-  patientId      String? // Associated patient (optional)
-  doctorId       String? // Associated doctor (optional)
-  category       String    @default("other") // File category ('medical_record', 'lab_result', etc.)
-  description    String?   @db.Text // File description
-  isUpdated      Boolean   @default(false) // Flag for updated status
-  isActive       Boolean   @default(true) // Soft delete flag
-  uploadedBy     String? // User who uploaded the file
-  uploadedAt     DateTime  @default(now()) // Upload timestamp
-  lastAccessedAt DateTime? // Last access timestamp
-  accessCount    Int       @default(0) // Number of times accessed
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id                String   @id @default(cuid())
+  uuid              String   @unique @default(cuid()) // UUID for S3 file identification
+  fileName          String                              // Original file name
+  fileExtension     String?                             // File extension (e.g., 'pdf', 'jpg')
+  fileSize          Int?                                // File size in bytes
+  mimeType          String?                             // MIME type (e.g., 'application/pdf')
+  s3Key             String                              // S3 object key/path
+  s3Bucket          String                              // S3 bucket name
+  s3Url             String?                             // Full S3 URL (optional)
+  tenantId          String?                             // Multi-tenant support
+  patientId         String?                             // Associated patient (optional)
+  doctorId          String?                             // Associated doctor (optional)
+  category          String   @default("other")          // File category ('medical_record', 'lab_result', etc.)
+  description       String?  @db.Text                   // File description
+  isUpdated         Boolean  @default(false)            // Flag for updated status
+  isActive          Boolean  @default(true)             // Soft delete flag
+  uploadedBy        String?                             // User who uploaded the file
+  uploadedAt        DateTime @default(now())            // Upload timestamp
+  lastAccessedAt    DateTime?                           // Last access timestamp
+  accessCount       Int      @default(0)                // Number of times accessed
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   // Relationships (optional foreign keys)
   patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
@@ -157,5 +156,6 @@ model FileMetadata {
   @@index([tenantId, doctorId])
   @@index([isActive, uploadedAt])
   @@index([s3Key, s3Bucket])
+  
   @@map("file_metadata")
 }

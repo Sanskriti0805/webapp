@@ -25,7 +25,6 @@ interface AppointmentConfirmationData {
   patientEmail: string;
   patientPhone: string;
   amount: number;
-  consultationType: string;
   sessionId: string;
   meetingLink?: string;
 }
@@ -142,16 +141,6 @@ export async function generateAppointmentConfirmationPDF(data: AppointmentConfir
   pdf.text('Time:', margin, yPosition);
   pdf.setFont('helvetica', 'normal');
   pdf.text(`${data.time} - ${data.endTime} (30 minutes)`, margin + 40, yPosition);
-  yPosition += lineHeight;
-
-  // Consultation Type
-  pdf.setFont('helvetica', 'bold');
-  pdf.text('Consultation Type:', margin, yPosition);
-  pdf.setFont('helvetica', 'normal');
-  const consultationTypeText = data.consultationType === 'video' 
-    ? 'Video Consultation (Remote)' 
-    : 'Physical Consultation (In-person)';
-  pdf.text(consultationTypeText, margin + 40, yPosition);
   yPosition += lineHeight;
 
   // Meeting Link

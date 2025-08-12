@@ -52,9 +52,6 @@ export default function BookAppointment() {
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
-  const [consultationType, setConsultationType] = useState<
-    "physical" | "video"
-  >("physical");
   const [fieldErrors, setFieldErrors] = useState<{
     email?: string;
     phone?: string;
@@ -262,7 +259,6 @@ export default function BookAppointment() {
           guestName,
           guestEmail,
           guestPhone,
-          consultationType,
           isGuest: true,
           reason: "General consultation",
         }),
@@ -532,50 +528,6 @@ export default function BookAppointment() {
             {fieldErrors.phone && (
               <p className="text-red-500 text-xs mt-1">{fieldErrors.phone}</p>
             )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Consultation Type *</Label>
-            <div className="grid grid-cols-2 gap-3">
-              <div
-                className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
-                  consultationType === "physical"
-                    ? "border-blue-500 bg-blue-50"
-                    : "border-gray-200 hover:border-gray-300"
-                }`}
-                onClick={() => setConsultationType("physical")}
-              >
-                <div className="flex items-center space-x-2">
-                  <MapPin className="h-5 w-5 text-blue-600" />
-                  <div>
-                    <div className="font-medium text-gray-900">Physical</div>
-                    <div className="text-sm text-gray-500">In-person visit</div>
-                  </div>
-                </div>
-              </div>
-              <div
-                className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
-                  consultationType === "video"
-                    ? "border-purple-500 bg-purple-50"
-                    : "border-gray-200 hover:border-gray-300"
-                }`}
-                onClick={() => setConsultationType("video")}
-              >
-                <div className="flex items-center space-x-2">
-                  <div className="h-5 w-5 text-purple-600">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <div className="font-medium text-gray-900">Video</div>
-                    <div className="text-sm text-gray-500">
-                      Remote consultation
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
 
           <Button

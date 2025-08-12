@@ -87,7 +87,6 @@ export const appointmentBookingSchema = z.object({
   reason: z.string().min(1, 'Reason is required'),
   symptoms: z.string().optional(),
   type: z.enum(['consultation', 'follow-up', 'emergency']).default('consultation'),
-  consultationType: z.enum(['physical', 'video']).default('physical'),
   paymentAmount: z.number().optional(),
   stripeSessionId: z.string().optional(),
   stripePaymentIntentId: z.string().optional(),
@@ -111,7 +110,6 @@ export const paymentSchema = z.object({
   guestName: z.string().optional(),
   guestEmail: z.string().email('Please enter a valid email address').optional(),
   guestPhone: z.string().optional(),
-  consultationType: z.enum(['physical', 'video']).default('physical'),
   isGuest: z.boolean().default(false),
   reason: z.string().min(1, 'Reason is required'),
 })

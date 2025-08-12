@@ -65,8 +65,6 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
           appointmentId,
         });
 
-        console.log("roomId", roomId);
-
         // Verify room exists and get token
         const response = await fetch("/api/livekit/token", {
           method: "POST",
@@ -74,9 +72,8 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            roomName: `appointment-${roomId}`,
-            //! random id
-            participantName: `patientName-${Math.random().toString(36).substring(2, 15)}`,
+            roomName: roomId,
+            participantName: patientName,
             participantRole: "patient",
           }),
         });
@@ -86,7 +83,6 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
         }
 
         const data = await response.json();
-        console.log("token: ", data);
         setToken(data.token);
         setWsUrl(data.wsUrl);
         setCurrentStep("pre-join");
@@ -108,11 +104,10 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
     try {
       setCurrentStep("loading");
 
-      // Create LiveKit room instance, add simulcast and dynacast
+      // Create LiveKit room instance
       const newRoom = new Room({
         adaptiveStream: true,
         dynacast: true,
-        // add video capture defaults
         videoCaptureDefaults: {
           resolution: {
             width: 1280,

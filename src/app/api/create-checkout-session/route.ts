@@ -49,7 +49,6 @@ export async function POST(request: NextRequest) {
       guestName,
       guestEmail,
       guestPhone,
-      consultationType,
       isGuest,
       reason
     } = validationResult.data
@@ -63,8 +62,7 @@ export async function POST(request: NextRequest) {
         guestPhone,
         doctorId,
         date,
-        time,
-        consultationType: consultationType || 'physical'
+        time
       })
     }
 
@@ -93,7 +91,6 @@ export async function POST(request: NextRequest) {
         patientEmail: patientEmail || guestEmail || '',
         guestSessionId: guestSessionId || '',
         reason: reason,
-        consultationType: body.consultationType || 'physical',
         isGuest: isGuest ? 'true' : 'false',
       },
       customer_email: patientEmail || guestEmail,

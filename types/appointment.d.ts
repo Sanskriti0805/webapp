@@ -9,7 +9,6 @@ interface Appointment {
   endTime: string
   status: 'scheduled' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'no-show'
   type: 'consultation' | 'follow-up' | 'check-up' | 'emergency' | 'specialist'
-  consultationType: 'physical' | 'video'
   reason: string
   notes?: string
   symptoms?: string[]
@@ -44,15 +43,11 @@ interface AppointmentDisplay {
   time: string;
   date: string;
   status: string;
-  consultationType: 'physical' | 'video';
   duration?: string;
   hasRecording?: boolean;
   hasReport?: boolean;
   hasAI?: boolean;
   features?: string[];
-  patientId?: string;
-  doctorId?: string;
-  consultationSummaryFileUuid?: string;
 }
 
 interface TimeSlot {
