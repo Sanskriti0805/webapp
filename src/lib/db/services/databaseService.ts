@@ -61,24 +61,24 @@ export class DatabaseService {
     doctorId?: string
     status?: string
     date?: Date
-  }): Promise<Appointment[]> {
-    return await PrismaService.getAppointments(filters) as unknown as Appointment[]
+  }): Promise<IAppointment[]> {
+    return await PrismaService.getAppointments(filters) as unknown as IAppointment[]
   }
 
-  static async getAppointmentById(id: string): Promise<Appointment | null> {
-    return await PrismaService.getAppointmentById(id) as unknown as Appointment | null
+  static async getAppointmentById(id: string): Promise<IAppointment | null> {
+    return await PrismaService.getAppointmentById(id) as unknown as IAppointment | null
   }
 
-  static async createAppointment(data: any): Promise<Appointment> {
-    return await PrismaService.createAppointment(data) as unknown as Appointment
+  static async createAppointment(data: any): Promise<IAppointment> {
+    return await PrismaService.createAppointment(data) as unknown as IAppointment
   }
 
-  static async updateAppointment(id: string, data: any): Promise<Appointment> {
-    return await PrismaService.updateAppointment(id, data) as unknown as Appointment
+  static async updateAppointment(id: string, data: Partial<IAppointment>): Promise<IAppointment> {
+    return await PrismaService.updateAppointment(id, data) as unknown as IAppointment
   }
 
-  static async deleteAppointment(id: string): Promise<Appointment> {
-    return await PrismaService.deleteAppointment(id) as unknown as Appointment
+  static async deleteAppointment(id: string): Promise<IAppointment> {
+    return await PrismaService.deleteAppointment(id) as unknown as IAppointment
   }
 
   // Utility methods
@@ -86,7 +86,7 @@ export class DatabaseService {
     return await PrismaService.getDoctorsBySpecialty(specialty) as unknown as IDoctor[]
   }
 
-  static async getAppointmentsByDateRange(startDate: Date, endDate: Date, doctorId?: string): Promise<Appointment[]> {
-    return await PrismaService.getAppointmentsByDateRange(startDate, endDate, doctorId) as unknown as Appointment[]
+  static async getAppointmentsByDateRange(startDate: Date, endDate: Date, doctorId?: string): Promise<IAppointment[]> {
+    return await PrismaService.getAppointmentsByDateRange(startDate, endDate, doctorId) as unknown as IAppointment[]
   }
 } 

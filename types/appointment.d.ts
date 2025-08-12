@@ -1,6 +1,6 @@
 // Appointment related types
 
-interface Appointment {
+interface IAppointment {
   id: string
   patientId?: string
   doctorId: string
@@ -27,9 +27,10 @@ interface Appointment {
   consultationSummaryFileUuid?: string
   createdAt: Date
   updatedAt: Date
+  mode: 'physical' | 'video'
 }
 
-interface AppointmentWithPatient extends Appointment {
+interface AppointmentWithPatient extends IAppointment {
   patient?: {
     name: string;
     email: string;

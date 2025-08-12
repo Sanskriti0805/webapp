@@ -114,6 +114,7 @@ model Appointment {
   consultationSummaryFileUuid String? // UUID of the consultation summary PDF file
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
+  mode                  String    @default("physical") // 'physical', 'video'
 
   // Relationships
   patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)

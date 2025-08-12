@@ -178,7 +178,7 @@ export const mockPatients: Patient[] = [
 ]
 
 // Mock Appointments Database
-export const mockAppointments: Appointment[] = [
+export const mockAppointments: IAppointment[] = [
   {
     id: 'apt-1',
     patientId: 'patient-1',
@@ -196,7 +196,8 @@ export const mockAppointments: Appointment[] = [
     reminderSent: false,
     followUpRequired: false,
     createdAt: new Date('2025-06-25'),
-    updatedAt: new Date('2025-06-25')
+    updatedAt: new Date('2025-06-25'),
+    mode: 'physical'
   },
   // Add some existing appointments to test conflict detection
   {
@@ -216,7 +217,8 @@ export const mockAppointments: Appointment[] = [
     reminderSent: false,
     followUpRequired: false,
     createdAt: new Date(),
-    updatedAt: new Date()
+    updatedAt: new Date(),
+    mode: 'physical'
   },
   // Add another appointment for the same doctor on a different time
   {
@@ -238,7 +240,8 @@ export const mockAppointments: Appointment[] = [
     reminderSent: false,
     followUpRequired: false,
     createdAt: new Date(),
-    updatedAt: new Date()
+    updatedAt: new Date(),
+    mode: 'physical'
   }
 ]
 
@@ -265,23 +268,23 @@ export class MockDatabase {
     ) || null
   }
 
-  static getAppointmentsByPatient(patientId: string): Appointment[] {
+  static getAppointmentsByPatient(patientId: string): IAppointment[] {
     return mockAppointments.filter(apt => apt.patientId === patientId)
   }
 
-  static getAppointmentsByDoctor(doctorId: string): Appointment[] {
+  static getAppointmentsByDoctor(doctorId: string): IAppointment[] {
     return mockAppointments.filter(apt => apt.doctorId === doctorId)
   }
 
-  static getAppointmentsByDate(date: Date): Appointment[] {
+  static getAppointmentsByDate(date: Date): IAppointment[] {
     const dateStr = date.toISOString().split('T')[0]
     return mockAppointments.filter(apt => 
       apt.date.toISOString().split('T')[0] === dateStr
     )
   }
 
-  static createAppointment(appointment: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>): Appointment {
-    const newAppointment: Appointment = {
+  static createAppointment(appointment: Omit<IAppointment, 'id' | 'createdAt' | 'updatedAt'>): IAppointment {
+    const newAppointment: IAppointment = {
       ...appointment,
       id: `apt-${Date.now()}`,
       createdAt: new Date(),
@@ -292,7 +295,7 @@ export class MockDatabase {
     return newAppointment
   }
 
-  static updateAppointment(id: string, updates: Partial<Appointment>): Appointment | null {
+  static updateAppointment(id: string, updates: Partial<IAppointment>): IAppointment | null {
     const index = mockAppointments.findIndex(apt => apt.id === id)
     if (index === -1) return null
 
