@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentUser } from '@clerk/nextjs/server'
-import { PatientFileService, CreatePatientFileData } from '@/lib/db/services/patientFileService'
+import { prisma } from '@/lib/db/prisma'
 import { MultiTenantS3Client } from '@/lib/tenancy/multi-tenant-s3'
 import { TenantConfigService } from '@/lib/tenancy/tenant-config'
 
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     const file = formData.get('file') as File
     const tenantId = formData.get('tenantId') as string
     const patientId = formData.get('patientId') as string
-    const category = formData.get('category') as string || 'other'
+    const category = (formData.get('category') as string) || 'other'
     const description = formData.get('description') as string
 
     // Validate required fields
@@ -39,11 +39,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Validate file upload for tenant
-    const validation = await PatientFileService.validateFileUpload(tenantId, file.size, patientId)
-    if (!validation.valid) {
+    // Validate file upload against tenant limits
+    const limits = TenantConfigService.getTenantLimits(tenantId)
+    if (!limits) {
+      return NextResponse.json({ error: 'Tenant limits not configured' }, { status: 400 })
+    }
+    if (file.size > limits.maxFileSize) {
       return NextResponse.json(
-        { error: validation.error },
+        { error: `File size exceeds limit of ${Math.round(limits.maxFileSize / (1024 * 1024))}MB` },
         { status: 400 }
       )
     }
@@ -69,7 +72,7 @@ export async function POST(request: NextRequest) {
 
     // Generate unique S3 key for tenant
     const timestamp = Date.now()
-    const fileExtension = file.name.split('.').pop()
+    const fileExtension = file.name.includes('.') ? file.name.split('.').pop() : undefined
     const s3Key = `patient-files/${tenantId}/${patientId}/${timestamp}-${file.name}`
 
     // Upload to tenant-specific S3 bucket
@@ -96,22 +99,31 @@ export async function POST(request: NextRequest) {
       uploadParams.metadata
     )
 
-    // Create file record in tenant-specific database
-    const fileData: CreatePatientFileData = {
-      tenantId: tenantId,
-      patientId: patientId,
-      fileName: file.name,
-      fileType: fileExtension || 'unknown',
-      fileSize: file.size,
-      s3Key: uploadResult.Key,
-      s3Url: uploadResult.Location,
-      mimeType: file.type,
-      category: category as any,
-      description: description,
-      uploadedBy: user.id
-    }
-
-    const savedFile = await PatientFileService.createPatientFile(fileData)
+    // Create file record using Prisma
+    const saved = await prisma.fileMetadata.create({
+      data: {
+        fileName: file.name,
+        fileExtension: fileExtension,
+        fileSize: file.size,
+        mimeType: file.type,
+        s3Key: uploadResult.Key,
+        s3Bucket: uploadResult.Bucket,
+        s3Url: uploadResult.Location,
+        tenantId,
+        patientId,
+        category,
+        description: description || null,
+        uploadedBy: user.id
+      },
+      select: {
+        id: true,
+        fileName: true,
+        fileExtension: true,
+        fileSize: true,
+        category: true,
+        uploadedAt: true
+      }
+    })
 
     // HIPAA Compliance: Log file upload
     console.log(`📁 File uploaded - User: ${user.id}, Tenant: ${tenantId}, Patient: ${patientId}, File: ${file.name}, Size: ${file.size} bytes`)
@@ -120,12 +132,12 @@ export async function POST(request: NextRequest) {
       success: true,
       message: 'File uploaded successfully',
       file: {
-        id: savedFile.id,
-        fileName: savedFile.fileName,
-        fileType: savedFile.fileType,
-        fileSize: savedFile.fileSize,
-        category: savedFile.category,
-        uploadedAt: savedFile.uploadedAt
+        id: saved.id,
+        fileName: saved.fileName,
+        fileType: saved.fileExtension || (file.type ? file.type.split('/')[1] : 'unknown'),
+        fileSize: saved.fileSize || 0,
+        category: saved.category,
+        uploadedAt: saved.uploadedAt
       },
       tenant: {
         id: tenantId,

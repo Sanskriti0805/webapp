@@ -390,6 +390,37 @@ export class PrismaService {
     }
   }
 
+  static async getPatientByNameEmailPhone(name: string, email: string, phone: string) {
+    const patient = await prisma.patient.findUnique({
+      where: { name_email_phone: { name, email, phone } }
+    })
+
+    if (!patient) return null
+
+    return {
+      ...patient,
+      address: {
+        street: patient.street,
+        city: patient.city,
+        state: patient.state,
+        zipCode: patient.zipCode
+      },
+      emergencyContact: {
+        name: patient.emergencyContactName,
+        phone: patient.emergencyContactPhone,
+        relationship: patient.emergencyContactRelationship
+      },
+      insuranceInfo: patient.insuranceProvider ? {
+        provider: patient.insuranceProvider,
+        policyNumber: patient.insurancePolicyNumber || '',
+        groupNumber: patient.insuranceGroupNumber || ''
+      } : undefined,
+      medicalHistory: patient.medicalHistory as string[],
+      allergies: patient.allergies as string[],
+      currentMedications: patient.currentMedications as string[]
+    }
+  }
+  
   static async createPatient(data: CreatePatientData) {
     const { address, emergencyContact, insuranceInfo, ...patientData } = data as any
     

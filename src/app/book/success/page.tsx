@@ -24,6 +24,9 @@ import {
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 import { generateAppointmentConfirmationPDF } from "@/lib/pdf-generator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface AppointmentDetails {
   id: string;
@@ -37,6 +40,7 @@ interface AppointmentDetails {
   guestName?: string;
   guestEmail?: string;
   guestPhone?: string;
+  patientId?: string | null;
 }
 
 const calculateEndTime = (startTime: string) => {
@@ -60,6 +64,12 @@ function BookingSuccessContent() {
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const hasRunForSession = useRef<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileCategory, setFileCategory] = useState<string>("medical_record");
+  const [fileDescription, setFileDescription] = useState<string>("");
 
   const verifyPaymentAndCreateAppointment = useCallback(async () => {
     if (processing || !sessionId || hasRunForSession.current === sessionId)
@@ -151,6 +161,7 @@ function BookingSuccessContent() {
         guestName: appointmentData.data.guestName,
         guestEmail: appointmentData.data.guestEmail,
         guestPhone: appointmentData.data.guestPhone,
+        patientId: appointmentData.data.patientId || null,
       });
 
       // Clean up guest session after successful appointment creation
@@ -195,6 +206,65 @@ function BookingSuccessContent() {
     } catch (error) {
       console.error("Failed to generate PDF:", error);
       alert("Failed to generate PDF. Please try again.");
+    }
+  };
+
+  const handleStartGuestUpload = async () => {
+    if (!appointmentDetails || !selectedFile) return;
+    setUploading(true);
+    setUploadError(null);
+    setUploadSuccess(null);
+    try {
+      console.log("appointmentDetails-----------------", JSON.stringify(appointmentDetails));
+      console.log("selectedFile-----------------", JSON.stringify({
+        fileName: selectedFile.name,
+        fileSize: selectedFile.size,
+        mimeType: selectedFile.type,
+        appointmentId: appointmentDetails.id,
+        patientId: appointmentDetails.patientId,
+        doctorId: appointmentDetails.doctorId,
+        tenantId: undefined,
+        category: fileCategory,
+        description: fileDescription || undefined,
+      }));
+      const res = await fetch("/api/files/guest-generate-upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: selectedFile.name,
+          fileSize: selectedFile.size,
+          mimeType: selectedFile.type,
+          appointmentId: appointmentDetails.id,
+          patientId: appointmentDetails.patientId,
+          doctorId: appointmentDetails.doctorId,
+          tenantId: undefined,
+          category: fileCategory,
+          description: fileDescription || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      console.log("data-----------------", JSON.stringify(data));
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || "Failed to initialize upload");
+      }
+
+      const putRes = await fetch(data.upload.presignedUrl, {
+        method: "PUT",
+        headers: { "Content-Type": selectedFile.type },
+        body: selectedFile,
+      });
+      if (!putRes.ok) {
+        throw new Error("Failed to upload file to storage");
+      }
+
+      setUploadSuccess("File uploaded successfully.");
+      setSelectedFile(null);
+      setFileDescription("");
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -457,26 +527,52 @@ function BookingSuccessContent() {
 
         {/* Important Notes */}
         <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
-          <h3 className="font-semibold text-blue-900 mb-2">
-            Important Information
-          </h3>
+          <h3 className="font-semibold text-blue-900 mb-2">Important Information</h3>
           <ul className="text-blue-800 text-sm space-y-1">
-            <li>
-              • Please arrive 10 minutes before your scheduled appointment time
-            </li>
-            <li>
-              • Bring a valid photo ID and your insurance card (if applicable)
-            </li>
-            <li>
-              • You will receive a reminder email 24 hours before your
-              appointment
-            </li>
-            <li>
-              • To reschedule or cancel, please contact us at least 24 hours in
-              advance
-            </li>
+            <li>• Please arrive 10 minutes before your scheduled appointment time</li>
+            <li>• Bring a valid photo ID and your insurance card (if applicable)</li>
+            <li>• You will receive a reminder email 24 hours before your appointment</li>
+            <li>• To reschedule or cancel, please contact us at least 24 hours in advance</li>
             <li>• If you need to cancel, please call us at (555) 123-4567</li>
           </ul>
+        </div>
+
+        {/* Upload Medical Documents */}
+        <div className="mt-8 bg-white border rounded-lg p-6">
+          <h3 className="font-semibold text-gray-900 mb-4">Upload medical documents</h3>
+          <p className="text-sm text-gray-600 mb-4">Attach any prior prescriptions, lab reports, or relevant documents for your doctor.</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div className="md:col-span-1">
+              <Label htmlFor="file">Select file</Label>
+              <Input id="file" type="file" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
+            </div>
+            <div>
+              <Label>Category</Label>
+              <Select value={fileCategory} onValueChange={setFileCategory}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="medical_record">Medical record</SelectItem>
+                  <SelectItem value="lab_result">Lab result</SelectItem>
+                  <SelectItem value="prescription">Prescription</SelectItem>
+                  <SelectItem value="imaging">Imaging</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="md:col-span-1">
+              <Label htmlFor="desc">Description (optional)</Label>
+              <Input id="desc" placeholder="e.g., CBC report" value={fileDescription} onChange={(e) => setFileDescription(e.target.value)} />
+            </div>
+            <div className="md:col-span-3">
+              <Button disabled={!selectedFile || uploading} onClick={handleStartGuestUpload}>
+                {uploading ? 'Uploading...' : 'Upload document'}
+              </Button>
+              {uploadError && <p className="text-red-600 text-sm mt-2">{uploadError}</p>}
+              {uploadSuccess && <p className="text-green-600 text-sm mt-2">{uploadSuccess}</p>}
+            </div>
+          </div>
         </div>
       </div>
     </div>

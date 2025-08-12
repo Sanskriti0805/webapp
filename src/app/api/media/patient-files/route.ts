@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentUser } from '@clerk/nextjs/server'
-import { PatientFileService } from '@/lib/db/services/patientFileService'
+import { prisma } from '@/lib/db/prisma'
 import { MultiTenantS3Client } from '@/lib/tenancy/multi-tenant-s3'
 import { TenantConfigService } from '@/lib/tenancy/tenant-config'
+import { FileMetadataService } from '../../../../lib/db/services/fileMetadataService'
 
 interface PatientFileResponse {
   id: string
@@ -52,7 +53,27 @@ export async function POST(request: NextRequest) {
     console.log(`🔐 File access request - User: ${user.id}, Tenant: ${tenantId}, Patient: ${patientId}, Time: ${new Date().toISOString()}`)
 
     // Get all active files for the patient within the tenant
-    const patientFiles = await PatientFileService.getPatientFiles(tenantId, patientId)
+    const patientFiles = await prisma.fileMetadata.findMany({
+      where: {
+        isActive: true,
+        patientId,
+      },
+      orderBy: { uploadedAt: 'desc' },
+      select: {
+        id: true,
+        fileName: true,
+        fileExtension: true,
+        fileSize: true,
+        mimeType: true,
+        category: true,
+        description: true,
+        uploadedAt: true,
+        s3Url: true,
+        s3Key: true,
+        s3Bucket: true,
+        tenantId: true
+      }
+    })
 
     if (!patientFiles || patientFiles.length === 0) {
       return NextResponse.json({
@@ -68,8 +89,19 @@ export async function POST(request: NextRequest) {
 
     for (const file of patientFiles) {
       try {
-        // Generate presigned URL with 1 hour expiration using tenant-specific S3 client
-        const presignedUrl = await MultiTenantS3Client.generatePresignedUrl(tenantId, file.s3Url, 3600)
+        // Build S3 URL from stored bucket/key if present; fallback to existing s3Url
+        const bucketConfig = TenantConfigService.getTenantConfigByBucket(file.s3Bucket || '')
+        const region = bucketConfig?.aws.region || tenantConfig.aws.region
+        const effectiveTenantId = file.tenantId || bucketConfig?.id || tenantId
+
+        const s3Url = file.s3Bucket && file.s3Key
+          ? `https://${file.s3Bucket}.s3.${region}.amazonaws.com/${file.s3Key}`
+          : (file.s3Url || (file.s3Bucket && file.s3Key ? `https://${file.s3Bucket}.s3.${region}.amazonaws.com/${file.s3Key}` : undefined))
+
+        // Generate presigned URL with 1 hour expiration using multi-tenant aware client
+        const presignedUrl = s3Url 
+          ? await MultiTenantS3Client.generatePresignedUrl(effectiveTenantId || 'default', s3Url, 3600)
+          : undefined
         
         if (presignedUrl) {
           const expiresAt = new Date(currentTime.getTime() + 3600 * 1000)
@@ -77,11 +109,11 @@ export async function POST(request: NextRequest) {
           filesWithPresignedUrls.push({
             id: file.id,
             fileName: file.fileName,
-            fileType: file.fileType,
-            fileSize: file.fileSize,
-            mimeType: file.mimeType,
+            fileType: file.fileExtension || (file.mimeType ? file.mimeType.split('/')[1] : 'unknown'),
+            fileSize: file.fileSize || 0,
+            mimeType: file.mimeType || 'application/octet-stream',
             category: file.category,
-            description: file.description,
+            description: file.description || undefined,
             uploadedAt: file.uploadedAt.toISOString(),
             presignedUrl: presignedUrl,
             expiresAt: expiresAt.toISOString()
@@ -140,47 +172,110 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url)
-    const tenantId = searchParams.get('tenantId')
+    const tenantId = searchParams.get('tenantId') || undefined
     const patientId = searchParams.get('patientId')
     
-    if (!tenantId || !patientId) {
+    if (!patientId) {
       return NextResponse.json(
-        { error: 'Tenant ID and Patient ID are required' },
+        { error: 'Patient ID is required' },
         { status: 400 }
       )
     }
 
-    // Validate tenant exists
-    const tenantConfig = TenantConfigService.getTenantConfig(tenantId)
-    if (!tenantConfig) {
-      return NextResponse.json(
-        { error: 'Invalid tenant ID' },
-        { status: 400 }
-      )
+    // Validate tenant exists only if provided (backward compatibility for records without tenant)
+    const tenantConfig = tenantId ? TenantConfigService.getTenantConfig(tenantId) : null
+    if (tenantId && !tenantConfig) {
+      // Log and continue without tenant filtering rather than erroring out
+      console.warn(`Tenant not found for id: ${tenantId}. Proceeding without tenant filter.`)
     }
 
     // Get all active files for the patient within the tenant (metadata only)
-    const patientFiles = await PatientFileService.getPatientFiles(tenantId, patientId)
+    const where: {
+      isActive: boolean;
+      patientId: string;
+      OR?: Array<{ tenantId: string | null }>;
+    } = {
+      isActive: true,
+      patientId,
+    }
+
+    // If tenantId provided, include records that either match tenantId OR have null tenantId (legacy data)
+    if (tenantId) {
+      where.OR = [{ tenantId }, { tenantId: null }]
+    }
+
+    const patientFiles = await prisma.fileMetadata.findMany({
+      where,
+      orderBy: { uploadedAt: 'desc' },
+      select: {
+        id: true,
+        uuid: true,
+        fileName: true,
+        fileExtension: true,
+        fileSize: true,
+        mimeType: true,
+        category: true,
+        description: true,
+        uploadedAt: true,
+        uploadedBy: true,
+        s3Url: true,
+        s3Key: true,
+        s3Bucket: true,
+        tenantId: true
+      }
+    })
+
+    // Generate presigned URLs for inline viewing
+    const currentTime = new Date()
+    const filesWithUrls = [] as Array<{
+      id: string;
+      fileName: string;
+      fileType: string;
+      fileSize: number;
+      mimeType: string;
+      category: string;
+      description?: string;
+      uploadedAt: string;
+      uploadedBy?: string;
+      presignedUrl?: string;
+      expiresAt?: string;
+    }>
+
+    for (const file of patientFiles) {
+      let presignedUrl: string | undefined
+      try {
+        const result = await FileMetadataService.getPresignedUrlByUuid(file.uuid, 3600)
+        presignedUrl = result.presignedUrl
+       
+       
+      } catch {
+        // Non-fatal: continue without URL
+      }
+
+      const expiresAt = presignedUrl ? new Date(currentTime.getTime() + 3600 * 1000).toISOString() : undefined
+
+      filesWithUrls.push({
+        id: file.id,
+        fileName: file.fileName,
+        fileType: file.fileExtension || (file.mimeType ? file.mimeType.split('/') [1] : 'unknown'),
+        fileSize: file.fileSize || 0,
+        mimeType: file.mimeType || 'application/octet-stream',
+        category: file.category,
+        description: file.description || undefined,
+        uploadedAt: file.uploadedAt.toISOString(),
+        uploadedBy: file.uploadedBy || undefined,
+        presignedUrl,
+        expiresAt
+      })
+    }
+    console.log('filesWithUrls', JSON.stringify(filesWithUrls))
 
     return NextResponse.json({
       success: true,
-      message: `Found ${patientFiles.length} files for patient`,
-      files: patientFiles.map(file => ({
-        id: file.id,
-        fileName: file.fileName,
-        fileType: file.fileType,
-        fileSize: file.fileSize,
-        mimeType: file.mimeType,
-        category: file.category,
-        description: file.description,
-        uploadedAt: file.uploadedAt.toISOString(),
-        uploadedBy: file.uploadedBy
-      })),
+      message: `Found ${patientFiles.length} files for patient` ,
+      files: filesWithUrls,
       totalFiles: patientFiles.length,
-      tenant: {
-        id: tenantId,
-        name: tenantConfig.name
-      }
+      ...(tenantId && tenantConfig ? { tenant: { id: tenantId, name: tenantConfig.name } } : {})
     })
 
   } catch (error) {

@@ -38,7 +38,7 @@ const tenantConfigs: Record<string, TenantConfig> = {
       s3Bucket: 'test-livconnect-1'
     },
     database: {
-      uri: process.env.TENANT_1_MONGODB_URI || 'mongodb+srv://amit9798419925:7pc6BLQ8J7lyXFjq@cluster0.dl8o4va.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0',
+      uri: '',
       name: 'clinic_tenant_1'
     },
     features: {
@@ -64,7 +64,7 @@ const tenantConfigs: Record<string, TenantConfig> = {
       s3Bucket: 'downtown-medical-files'
     },
     database: {
-      uri: process.env.TENANT_2_MONGODB_URI || 'mongodb+srv://amit9798419925:7pc6BLQ8J7lyXFjq@cluster0.dl8o4va.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0',
+      uri: '',
       name: 'clinic_tenant_2'
     },
     features: {
@@ -90,8 +90,34 @@ const tenantConfigs: Record<string, TenantConfig> = {
       s3Bucket: 'emergency-care-files'
     },
     database: {
-      uri: process.env.TENANT_3_MONGODB_URI || 'mongodb+srv://amit9798419925:7pc6BLQ8J7lyXFjq@cluster0.dl8o4va.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0',
+      uri: '',
       name: 'clinic_tenant_3'
+    },
+    features: {
+      fileUpload: true,
+      audioRecording: false,
+      aiTranscription: false,
+      paymentProcessing: false
+    },
+    limits: {
+      maxFileSize: 2 * 1024 * 1024, // 2MB
+      maxFilesPerPatient: 25,
+      maxStoragePerTenant: 25 * 1024 * 1024 * 1024 // 25GB
+    }
+  },
+  'default': {
+    id: 'default',
+    name: 'Default',
+    domain: 'default.com',
+    aws: {
+      accessKeyId: process.env.TENANT_3_AWS_ACCESS_KEY_ID || 'AKIAWFIPSVCNHCIIS2WX',
+      secretAccessKey: process.env.TENANT_3_AWS_SECRET_ACCESS_KEY || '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',
+      region: 'us-west-2',
+      s3Bucket: 'emergency-care-files'
+    },
+    database: {
+      uri: '',
+      name: 'clinic_tenant_default'
     },
     features: {
       fileUpload: true,
@@ -120,6 +146,13 @@ export class TenantConfigService {
    */
   static getTenantConfigByDomain(domain: string): TenantConfig | null {
     return Object.values(tenantConfigs).find(config => config.domain === domain) || null
+  }
+
+  /**
+   * Get tenant configuration by S3 bucket
+   */
+  static getTenantConfigByBucket(bucketName: string): TenantConfig | null {
+    return Object.values(tenantConfigs).find(config => config.aws.s3Bucket === bucketName) || null
   }
 
   /**
@@ -159,9 +192,9 @@ export class TenantConfigService {
     }
 
     if (fileSize > config.limits.maxFileSize) {
-      return { 
-        valid: false, 
-        error: `File size exceeds limit of ${config.limits.maxFileSize / (1024 * 1024)}MB` 
+      return {
+        valid: false,
+        error: `File size exceeds limit of ${config.limits.maxFileSize / (1024 * 1024)}MB`
       }
     }
 

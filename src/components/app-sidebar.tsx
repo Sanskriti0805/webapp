@@ -124,20 +124,20 @@ const data = {
       url: "/doctor/dashboard/records",
       icon: FileText,
       iconClass: "sidebar-icon-records",
-      items: [
-        {
-          title: "Patient History",
-          url: "/doctor/dashboard/records/history",
-        },
-        {
-          title: "Lab Reports",
-          url: "/doctor/dashboard/records/lab",
-        },
-        {
-          title: "Prescriptions",
-          url: "/doctor/dashboard/records/prescriptions",
-        },
-      ],
+      // items: [
+      //   {
+      //     title: "Patient History",
+      //     url: "/doctor/dashboard/records/history",
+      //   },
+      //   {
+      //     title: "Lab Reports",
+      //     url: "/doctor/dashboard/records/lab",
+      //   },
+      //   {
+      //     title: "Prescriptions",
+      //     url: "/doctor/dashboard/records/prescriptions",
+      //   },
+      // ],
     },
   ],
   clinicModules: [

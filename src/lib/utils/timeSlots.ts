@@ -1,5 +1,4 @@
 // Global types are now available without imports
-import { MongoService } from '@/lib/db/mongoService'
 import { MockDatabase } from '@/lib/db/mockData'
 
 export async function generateTimeSlots(
@@ -8,6 +7,14 @@ export async function generateTimeSlots(
   daysAhead: number = 14
 ): Promise<DaySchedule[]> {
   const schedules: DaySchedule[] = []
+
+  type MockAvailability = {
+    dayOfWeek: number
+    startTime: string
+    endTime: string
+    slotDuration: number
+    breakTimes?: { startTime: string; endTime: string }[]
+  }
   
   for (let i = 0; i < daysAhead; i++) {
     const currentDate = new Date(date)
@@ -19,44 +26,58 @@ export async function generateTimeSlots(
     const dayOfWeek = currentDate.getDay()
     const dateStr = formatDate(currentDate)
     
-    // Find doctor's availability for this day
-    const availability = doctor.availability.find(avail => avail.dayOfWeek === dayOfWeek)
-    
-    if (!availability) {
-      // Doctor not available on this day
+    // Prefer structured slots; otherwise use mock availability format
+    const availabilityFromSlots: IAvailabilitySlot[] | undefined = (doctor as unknown as { slots?: IAvailabilitySlot[] }).slots
+    const availabilityFromMock: MockAvailability[] | undefined = (doctor as unknown as { availability?: MockAvailability[] }).availability
+
+    const slot = availabilityFromSlots?.find((s) => s.daysOfWeek.includes(dayOfWeek))
+    const mock = availabilityFromMock?.find((a) => a.dayOfWeek === dayOfWeek)
+
+    if (!slot && !mock) {
       continue
     }
     
     // Get existing appointments for this doctor on this date
     let existingAppointments: Array<{ date: Date; startTime: string }> = []
     try {
-      existingAppointments = await MongoService.getAppointmentsByDoctor(doctor.id)
-        .then(appointments => appointments.filter(apt => formatDate(apt.date) === dateStr))
-    } catch {
-      console.log('MongoDB failed, falling back to mock data for appointments...')
       existingAppointments = MockDatabase.getAppointmentsByDoctor(doctor.id)
-        .filter(apt => formatDate(apt.date) === dateStr)
+        .filter((apt) => formatDate(apt.date) === dateStr)
+    } catch {
+      existingAppointments = []
     }
 
-    console.log('dateStr', doctor)
-    console.log('existingAppointments', existingAppointments)
-    
-    // Generate time slots
-    const slots = generateSlotsForDay(
-      availability.startTime,
-      availability.endTime,
-      availability.slotDuration,
-      availability.breakTimes || [],
-      existingAppointments.map(apt => apt.startTime)
-    )
-    console.log('slots', slots)
-    
-    if (slots.length > 0) {
-      schedules.push({
-        date: dateStr,
-        dayOfWeek,
-        slots
-      })
+    if (slot) {
+      // Use first time range; if multiple, generate per range and merge
+      const timeRanges = slot.timeRanges || []
+      const allSlots: TimeSlot[] = []
+      for (const range of timeRanges) {
+        const slots = generateSlotsForDay(
+          range.startTime,
+          range.endTime,
+          // fall back to default 30 if no explicit duration on slot; UI typically uses defaultSessionDuration
+          (doctor.defaultSessionDuration || 30),
+          [],
+          existingAppointments.map((apt) => apt.startTime)
+        )
+        allSlots.push(...slots)
+      }
+      if (allSlots.length > 0) {
+        schedules.push({ date: dateStr, dayOfWeek, slots: allSlots })
+      }
+      continue
+    }
+
+    if (mock) {
+      const slots = generateSlotsForDay(
+        mock.startTime,
+        mock.endTime,
+        mock.slotDuration,
+        mock.breakTimes || [],
+        existingAppointments.map((apt) => apt.startTime)
+      )
+      if (slots.length > 0) {
+        schedules.push({ date: dateStr, dayOfWeek, slots })
+      }
     }
   }
   

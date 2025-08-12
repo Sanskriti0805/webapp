@@ -39,6 +39,10 @@ export class DatabaseService {
     return await PrismaService.getPatientByClerkUserId(clerkUserId) as unknown as Patient | null
   }
 
+  static async getPatientByNameEmailPhone(name: string, email: string, phone: string): Promise<Patient | null> {
+    return await PrismaService.getPatientByNameEmailPhone(name, email, phone) as unknown as Patient | null
+  }
+
   static async createPatient(data: any): Promise<Patient> {
     return await PrismaService.createPatient(data) as unknown as Patient
   }

@@ -114,6 +114,76 @@ export async function POST(request: NextRequest) {
       guestPhone = guestData.guestPhone
     }
 
+    // If guest appointment, create a guest patient record first
+    let resolvedPatientId = patientId as string | undefined
+    if (isGuestAppointment && !resolvedPatientId) {
+      try {
+        const now = new Date()
+        // First try to find existing patient by composite key
+        try {
+          const existing = await DatabaseService.getPatientByNameEmailPhone(guestName!, guestEmail!, guestPhone!)
+          if (existing) {
+            resolvedPatientId = (existing as { id: string }).id
+          }
+        } catch (lookupErr) {
+          console.warn('Patient lookup by composite key failed:', lookupErr)
+        }
+
+        if (!resolvedPatientId) {
+          const guestPatientPayload: {
+            clerkUserId: string
+            name: string
+            email: string
+            phone: string
+            dateOfBirth: Date
+            gender: string
+            address: { street: string; city: string; state: string; zipCode: string }
+            emergencyContact: { name: string; phone: string; relationship: string }
+            medicalHistory: string[]
+            allergies: string[]
+            currentMedications: string[]
+            insuranceInfo: { provider: string | null; policyNumber: string | null; groupNumber: string | null }
+            isActive: boolean
+            type?: string
+          } = {
+            clerkUserId: `guest_${now.getTime()}_${Math.random().toString(36).slice(2)}`,
+            name: guestName!,
+            email: guestEmail!,
+            phone: guestPhone!,
+            dateOfBirth: new Date('1990-01-01'),
+            gender: 'other',
+            address: {
+              street: 'N/A',
+              city: 'N/A',
+              state: 'N/A',
+              zipCode: '00000',
+            },
+            emergencyContact: {
+              name: 'N/A',
+              phone: '+10000000000',
+              relationship: 'N/A',
+            },
+            medicalHistory: [],
+            allergies: [],
+            currentMedications: [],
+            insuranceInfo: {
+              provider: null,
+              policyNumber: null,
+              groupNumber: null,
+            },
+            isActive: true,
+            type: 'guest',
+          }
+          const createdGuestPatient = await DatabaseService.createPatient(guestPatientPayload)
+          const createdGuestPatientId = (createdGuestPatient as { id: string }).id
+          resolvedPatientId = createdGuestPatientId
+        }
+      } catch (guestErr) {
+        console.error('Failed to create or resolve guest patient record:', guestErr)
+        // Continue without patientId if creation fails; appointment will still be created as guest
+      }
+    }
+
     // Check for time slot conflicts using MongoDB
     // Create date in local timezone to avoid timezone issues
     const [year, month, day] = date.split('-').map(Number)
@@ -129,7 +199,7 @@ export async function POST(request: NextRequest) {
       
       // Get existing appointments for debugging
       // TODO: Implement date-specific appointment filtering in PrismaService
-    const existingAppointments = await DatabaseService.getAppointments({ doctorId })
+      const existingAppointments = await DatabaseService.getAppointments({ doctorId })
       console.log('Existing appointments on this date:', existingAppointments.map(apt => ({
         id: apt.id,
         startTime: apt.startTime,
@@ -161,7 +231,7 @@ export async function POST(request: NextRequest) {
 
     // Create appointment data
     const appointmentData = {
-      patientId: isGuestAppointment ? undefined : patientId,
+      patientId: resolvedPatientId,
       doctorId,
       date: appointmentDate,
       startTime,
