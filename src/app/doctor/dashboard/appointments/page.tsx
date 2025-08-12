@@ -9,12 +9,10 @@ import {
   ChevronRight,
   Calendar,
   Clock,
-  Plus,
   MapPin,
   User,
   Phone,
   Mail,
-  Settings,
 } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import {
@@ -327,18 +325,6 @@ export default function DoctorAppointments() {
           <p className="text-gray-600 text-sm lg:text-base">
             Manage your patient appointments
           </p>
-        </div>
-
-        {/* Action Buttons - Stack on mobile */}
-        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-          <Button variant="outline" className="w-full sm:w-auto">
-            <Settings className="mr-2 h-4 w-4" />
-            Settings
-          </Button>
-          <Button className="bg-emerald-600 hover:bg-emerald-700 w-full sm:w-auto">
-            <Plus className="mr-2 h-4 w-4" />
-            New Appointment
-          </Button>
         </div>
       </div>
 

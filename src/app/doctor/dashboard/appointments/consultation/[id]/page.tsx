@@ -576,6 +576,14 @@ export default function EnhancedConsultationPage({
       console.log(
         "▶️ Starting new consultation with enhanced Deepgram streaming..."
       );
+      // Start video call first
+      if (videoTileRef.current) {
+        try {
+          videoTileRef.current.startCall();
+        } catch (e) {
+          console.error("❌ Failed to start video call:", e);
+        }
+      }
       // Only set start time for completely new consultations
       if (!consultationStartTime) {
         setConsultationStartTime(Date.now());
@@ -1257,7 +1265,8 @@ export default function EnhancedConsultationPage({
                 }
                 className={cn(
                   "flex items-center",
-                  appointment.status === "completed" && "bg-green-500 text-white"
+                  appointment.status === "completed" &&
+                    "bg-green-500 text-white"
                 )}
               >
                 {appointment.status === "completed" ? (
@@ -1269,17 +1278,18 @@ export default function EnhancedConsultationPage({
                   appointment.status
                 )}
               </Badge>
-              {connectionStatus === "connected" && appointment.status !== "completed" && (
-                <Badge
-                  variant="default"
-                  className="bg-green-500 flex items-center"
-                >
-                  <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                    <span>Live</span>
-                  </div>
-                </Badge>
-              )}
+              {connectionStatus === "connected" &&
+                appointment.status !== "completed" && (
+                  <Badge
+                    variant="default"
+                    className="bg-green-500 flex items-center"
+                  >
+                    <div className="flex items-center space-x-1">
+                      <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                      <span>Live</span>
+                    </div>
+                  </Badge>
+                )}
             </div>
           </div>
         </div>
@@ -1309,7 +1319,8 @@ export default function EnhancedConsultationPage({
                 }
                 className={cn(
                   "text-xs px-2 py-1",
-                  appointment.status === "completed" && "bg-green-500 text-white"
+                  appointment.status === "completed" &&
+                    "bg-green-500 text-white"
                 )}
               >
                 {appointment.status === "completed" ? (
@@ -1321,14 +1332,18 @@ export default function EnhancedConsultationPage({
                   appointment.status
                 )}
               </Badge>
-              {connectionStatus === "connected" && appointment.status !== "completed" && (
-                <Badge variant="default" className="bg-green-500 text-xs px-2 py-1">
-                  <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                    <span>Live</span>
-                  </div>
-                </Badge>
-              )}
+              {connectionStatus === "connected" &&
+                appointment.status !== "completed" && (
+                  <Badge
+                    variant="default"
+                    className="bg-green-500 text-xs px-2 py-1"
+                  >
+                    <div className="flex items-center space-x-1">
+                      <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                      <span>Live</span>
+                    </div>
+                  </Badge>
+                )}
             </div>
           </div>
 
@@ -1402,15 +1417,19 @@ export default function EnhancedConsultationPage({
 
       <div className="flex flex-col lg:flex-row xl:flex-row xl:items-start gap-4 lg:gap-6">
         {/* Video Consultation */}
-        <div className="lg:flex-[1] xl:flex-[1] mb-4 lg:mb-0">
-          <DoctorVideoTile
-            ref={videoTileRef}
-            appointmentId={appointment.id}
-            patientName={appointment.patientName}
-            doctorName="Dr. Smith" // Replace with actual doctor name from context/auth
-            isConsultationCompleted={isConsultationCompleted() || isCancellationInProgress}
-          />
-        </div>
+        {appointment.mode === "video" && (
+          <div className="absolute top-0 left-0 w-0 h-0 lg:flex-[1] xl:flex-[1] mb-4 lg:mb-0">
+            <DoctorVideoTile
+              ref={videoTileRef}
+              appointmentId={appointment.id}
+              patientName={appointment.patientName}
+              doctorName="Dr. Smith" // Replace with actual doctor name from context/auth
+              isConsultationCompleted={
+                isConsultationCompleted() || isCancellationInProgress
+              }
+            />
+          </div>
+        )}
 
         {/* Main Chat Area */}
         <div className="flex-1 lg:flex-[2] xl:flex-[2] flex flex-col gap-4 lg:gap-6 min-w-0">
@@ -1440,7 +1459,12 @@ export default function EnhancedConsultationPage({
                         onClick={
                           isRecording ? pauseRecording : startConsultation
                         }
-                        disabled={connectionStatus === "connecting" || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
+                        disabled={
+                          connectionStatus === "connecting" ||
+                          isConsultationCompleted() ||
+                          isGeneratingPdf ||
+                          isUploadingPdf
+                        }
                         variant={isRecording ? "secondary" : "default"}
                         size="sm"
                         className="min-w-[80px] h-9 text-xs md:text-sm"
@@ -1470,7 +1494,13 @@ export default function EnhancedConsultationPage({
                     >
                       <Button
                         onClick={stopRecording}
-                        disabled={recordingState === "stopped" || !isRecording || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
+                        disabled={
+                          recordingState === "stopped" ||
+                          !isRecording ||
+                          isConsultationCompleted() ||
+                          isGeneratingPdf ||
+                          isUploadingPdf
+                        }
                         variant="outline"
                         size="sm"
                         className="h-9 text-xs sm:text-sm"
@@ -1488,7 +1518,12 @@ export default function EnhancedConsultationPage({
                     >
                       <Button
                         onClick={endConsultation}
-                        disabled={!consultationStartTime || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
+                        disabled={
+                          !consultationStartTime ||
+                          isConsultationCompleted() ||
+                          isGeneratingPdf ||
+                          isUploadingPdf
+                        }
                         variant="destructive"
                         size="sm"
                         className="h-9 text-xs sm:text-sm"
@@ -1511,7 +1546,12 @@ export default function EnhancedConsultationPage({
                         onClick={clearMessages}
                         variant="outline"
                         size="sm"
-                        disabled={messages.length === 0 || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
+                        disabled={
+                          messages.length === 0 ||
+                          isConsultationCompleted() ||
+                          isGeneratingPdf ||
+                          isUploadingPdf
+                        }
                         className="h-8 text-xs"
                       >
                         Clear
@@ -1526,7 +1566,12 @@ export default function EnhancedConsultationPage({
                         onClick={downloadTranscript}
                         variant="outline"
                         size="sm"
-                        disabled={messages.length === 0 || isConsultationCompleted() || isGeneratingPdf || isUploadingPdf}
+                        disabled={
+                          messages.length === 0 ||
+                          isConsultationCompleted() ||
+                          isGeneratingPdf ||
+                          isUploadingPdf
+                        }
                         className="h-8 text-xs"
                       >
                         <Download className="h-3 w-3 mr-1 sm:mr-2" />
@@ -2037,28 +2082,34 @@ export default function EnhancedConsultationPage({
                 )}
 
                 {/* PDF Generation Error */}
-                {pdfGenerationMessage && !isGeneratingPdf && !isUploadingPdf && pdfGenerationMessage.includes("Error") && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2">
-                      <AlertCircle className="h-4 w-4 text-red-600" />
-                      <span className="text-red-700 text-sm">
-                        {pdfGenerationMessage}
-                      </span>
+                {pdfGenerationMessage &&
+                  !isGeneratingPdf &&
+                  !isUploadingPdf &&
+                  pdfGenerationMessage.includes("Error") && (
+                    <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2">
+                        <AlertCircle className="h-4 w-4 text-red-600" />
+                        <span className="text-red-700 text-sm">
+                          {pdfGenerationMessage}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
                 {/* PDF Generation Success */}
-                {pdfGenerationMessage && !isGeneratingPdf && !isUploadingPdf && !pdfGenerationMessage.includes("Error") && (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 bg-green-600 rounded-full" />
-                      <span className="text-green-700 text-sm">
-                        {pdfGenerationMessage}
-                      </span>
+                {pdfGenerationMessage &&
+                  !isGeneratingPdf &&
+                  !isUploadingPdf &&
+                  !pdfGenerationMessage.includes("Error") && (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2">
+                        <div className="w-2 h-2 bg-green-600 rounded-full" />
+                        <span className="text-green-700 text-sm">
+                          {pdfGenerationMessage}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
                 {/* Consultation Completed Message */}
                 {isConsultationCompleted() && (
@@ -2073,7 +2124,9 @@ export default function EnhancedConsultationPage({
                 )}
 
                 {!summary ? (
-                  <p className="text-xs sm:text-sm text-gray-500">End the consultation to generate a summary</p>
+                  <p className="text-xs sm:text-sm text-gray-500">
+                    End the consultation to generate a summary
+                  </p>
                 ) : (
                   <>
                     <motion.div

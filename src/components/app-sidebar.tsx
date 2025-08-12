@@ -23,7 +23,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 
 import { NavMain } from "@/components/nav-main";
-import { NavProjects } from "@/components/nav-projects";
+//import { NavProjects } from "@/components/nav-projects";
 import { NavUser } from "@/components/nav-user";
 import { TeamSwitcher } from "@/components/team-switcher";
 import {
@@ -102,13 +102,14 @@ const data = {
       iconClass: "sidebar-icon-appointments",
       items: [
         {
+          title: "Calendar",
+          url: "/doctor/dashboard/appointments",
+        },
+        {
           title: "Consultation",
           url: "/doctor/dashboard/appointments/consultation",
         },
-        {
-          title: "Calendar",
-          url: "/dashboard/appointments/calendar",
-        },
+        
       ],
     },
     {
@@ -231,7 +232,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           className="h-full"
         >
           <NavMain items={data.navMain} />
-          <NavProjects projects={data.clinicModules} />
+          {/* <NavProjects projects={data.clinicModules} /> */}
         </motion.div>
       </SidebarContent>
       <SidebarFooter>

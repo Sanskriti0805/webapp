@@ -92,7 +92,7 @@ const ConsultationPage: React.FC = () => {
               Manage your patient consultations
             </p>
           </div>
-          <Link href="/doctor/dashboard/appointments/calendar">
+          <Link href="/doctor/dashboard/appointments">
             <Button variant="outline" className="w-full sm:w-auto">
               <Calendar className="h-4 w-4 mr-2" />
               View Calendar

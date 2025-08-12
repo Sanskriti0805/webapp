@@ -23,11 +23,7 @@ import {
   VideoOff,
   Mic,
   MicOff,
-  PhoneOff,
-  Phone,
-  Users,
-  Maximize2,
-  Minimize2,
+  Users
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { forwardRef, useImperativeHandle } from "react";
@@ -42,6 +38,7 @@ interface DoctorVideoTileProps {
 }
 
 export interface DoctorVideoTileRef {
+  startCall: () => Promise<void>;
   endCall: () => void;
 }
 
@@ -68,14 +65,16 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
     useState<LocalParticipant | null>(null);
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isConnecting, setIsConnecting] = useState(false);
+  // removed isConnecting UI state (handled externally)
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
 
   // Expose endCall method to parent component
   useImperativeHandle(ref, () => ({
+    startCall: async () => {
+      await startCall();
+    },
     endCall: () => {
       if (room) {
         room.disconnect();
@@ -91,8 +90,6 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
   // Initialize room connection data
   const initializeConnection = async () => {
     try {
-      setIsConnecting(true);
-
       // First create/ensure room exists
       const roomResponse = await fetch("/api/livekit/room", {
         method: "POST",
@@ -133,8 +130,6 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
     } catch (error) {
       console.error("Failed to initialize connection:", error);
       return {success: false, error: error};
-    } finally {
-      setIsConnecting(false);
     }
   };
 
@@ -435,16 +430,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
     }
   };
 
-  const endCall = () => {
-    if (room) {
-      room.disconnect();
-      setRoom(null);
-      setConnectionState(ConnectionState.Disconnected);
-      setParticipants([]);
-      setLocalParticipant(null);
-      onCallEnd?.();
-    }
-  };
+  // removed internal endCall button handler; controlled via ref
 
   // Ensure video tracks are properly attached when participants change
   useEffect(() => {
@@ -569,13 +555,14 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
   }, [room]);
 
   const isConnected = connectionState === ConnectionState.Connected;
-  const isConnecting_state =
-    connectionState === ConnectionState.Connecting || isConnecting;
 
   return (
     <motion.div
       layout
-      className={`bg-white rounded-lg shadow-lg border ${isExpanded ? "fixed inset-2 sm:inset-4 z-50" : "relative"}`}
+      drag
+      dragMomentum={false}
+      dragElastic={0.2}
+      className={"fixed bottom-4 right-4 z-50 w-72 md:w-80 bg-white rounded-lg shadow-lg border"}
     >
       <Card className="h-full">
         <CardHeader className="pb-2 md:pb-3">
@@ -595,22 +582,6 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
                 <span className="hidden md:inline text-xs">{isConnected ? "Connected" : "Disconnected"}</span>
                 <span className="md:hidden text-xs">{isConnected ? "On" : "Off"}</span>
               </Badge>
-              {isConnected && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsExpanded(!isExpanded)}
-                  className="h-7 w-7 p-0 md:h-8 md:w-auto md:px-2"
-                  title={isExpanded ? "Minimize" : "Expand"}
-                >
-                  {isExpanded ? (
-                    <Minimize2 className="h-3 w-3" />
-                  ) : (
-                    <Maximize2 className="h-3 w-3" />
-                  )}
-                  <span className="hidden lg:inline ml-1 text-xs">{isExpanded ? "Min" : "Expand"}</span>
-                </Button>
-              )}
             </div>
           </div>
         </CardHeader>
@@ -629,40 +600,16 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
                 <p className="text-xs md:text-sm text-gray-500">
                   {isConsultationCompleted 
                     ? "This consultation has been completed" 
-                    : `Click to start video call with ${patientName}`
-                  }
+                    : `Use Start Consultation to begin the video call with ${patientName}`}
                 </p>
               </div>
-              <Button
-                onClick={startCall}
-                disabled={isConnecting_state || isConsultationCompleted}
-                className="flex items-center gap-2 h-9 text-sm"
-              >
-                {isConnecting_state ? (
-                  <>
-                    <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-2 border-white border-t-transparent" />
-                    <span className="hidden md:inline">Connecting...</span>
-                    <span className="md:hidden">Connecting</span>
-                  </>
-                ) : (
-                  <>
-                    <Phone className="h-3 w-3 md:h-4 md:w-4" />
-                    <span className="hidden md:inline">
-                      {isConsultationCompleted ? "Call Ended" : "Start Video Call"}
-                    </span>
-                    <span className="md:hidden">
-                      {isConsultationCompleted ? "Ended" : "Start Call"}
-                    </span>
-                  </>
-                )}
-              </Button>
             </div>
           ) : (
             // Connected state
             <div className="space-y-3 md:space-y-4">
               {/* Video Participants */}
               <div
-                className={`grid gap-2 md:gap-3 ${isExpanded ? "grid-cols-1 md:grid-cols-2 h-[60vh] md:h-96" : "grid-cols-1"}`}
+                className={`grid gap-2 md:gap-3 grid-cols-1`}
               >
                 {participants.map((participantInfo) => {
                   const isLocal =
@@ -672,9 +619,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
                       key={participantInfo.participant.sid}
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      className={`relative bg-gray-900 rounded-lg overflow-hidden ${
-                        isExpanded ? "h-full" : "h-32 md:h-40 lg:h-48"
-                      }`}
+                      className={`relative bg-gray-900 rounded-lg overflow-hidden h-32 md:h-40 lg:h-48`}
                     >
                       <video
                         ref={
@@ -749,18 +694,6 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(({
                     <MicOff className="h-3 w-3 md:h-4 md:w-4 md:mr-2" />
                   )}
                   <span className="hidden md:inline">{isAudioEnabled ? "Mic On" : "Mic Off"}</span>
-                </Button>
-
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={endCall}
-                  disabled={isConsultationCompleted}
-                  className="h-8 md:h-9"
-                >
-                  <PhoneOff className="h-3 w-3 md:h-4 md:w-4 md:mr-2" />
-                  <span className="hidden md:inline">End Call</span>
-                  <span className="md:hidden">End</span>
                 </Button>
               </div>
 
