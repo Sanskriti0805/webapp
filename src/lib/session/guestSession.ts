@@ -8,6 +8,7 @@ interface GuestSession {
   doctorId: string
   date: string
   time: string
+  mode?: 'physical' | 'video'
   createdAt: Date
   expiresAt: Date
 }
@@ -27,6 +28,7 @@ export class GuestSessionManager {
     doctorId: string
     date: string
     time: string
+    mode?: 'physical' | 'video'
   }): string {
     const sessionId = this.generateSessionId()
     const now = new Date()
@@ -86,7 +88,7 @@ GuestSessionManager.startCleanupInterval()
 export async function createGuestSessionHandler(request: NextRequest) {
   try {
     const body = await request.json()
-    const { guestName, guestEmail, guestPhone, doctorId, date, time } = body
+    const { guestName, guestEmail, guestPhone, doctorId, date, time, mode } = body
 
     // Validate required fields
     if (!guestName || !guestEmail || !guestPhone || !doctorId || !date || !time) {
@@ -102,7 +104,8 @@ export async function createGuestSessionHandler(request: NextRequest) {
       guestPhone,
       doctorId,
       date,
-      time
+      time,
+      mode
     })
 
     return NextResponse.json({

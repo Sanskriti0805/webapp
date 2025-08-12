@@ -173,6 +173,13 @@ const ConsultationPage: React.FC = () => {
                         <Badge className="bg-blue-100 text-blue-800 text-xs">
                           {appointment.status}
                         </Badge>
+                        {appointment.mode && (
+                          <Badge
+                            className={`${appointment.mode === 'video' ? 'bg-purple-100 text-purple-800' : 'bg-yellow-100 text-yellow-800'} text-xs`}
+                          >
+                            {appointment.mode === 'video' ? 'Video' : 'In-person'}
+                          </Badge>
+                        )}
                         {appointment.hasAI && (
                           <Badge className="bg-green-100 text-green-800 text-xs">
                             <Sparkles className="h-3 w-3 mr-1" />

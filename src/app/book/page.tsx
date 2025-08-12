@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
   Calendar,
@@ -57,7 +58,9 @@ export default function BookAppointment() {
     phone?: string;
   }>({});
 
-  const [bookedAppointments, setBookedAppointments] = useState<Appointment[]>(
+  const [mode, setMode] = useState<'physical' | 'video'>('video');
+
+  const [bookedAppointments, setBookedAppointments] = useState<IAppointment[]>(
     []
   );
 
@@ -92,7 +95,7 @@ export default function BookAppointment() {
 
   // Helper to check if a slot is booked
   const isSlotBooked = (date: string, time: string) => {
-    return bookedAppointments.some((apt: Appointment) => {
+    return bookedAppointments.some((apt: IAppointment) => {
       if (apt.date && apt.startTime && apt.endTime) {
         // Format appointment date consistently to avoid timezone issues
         const aptDate = new Date(apt.date);
@@ -261,6 +264,7 @@ export default function BookAppointment() {
           guestPhone,
           isGuest: true,
           reason: "General consultation",
+          mode,
         }),
       });
       if (!response.ok) {
@@ -530,6 +534,19 @@ export default function BookAppointment() {
             )}
           </div>
 
+          <div className="space-y-2">
+            <Label>Consultation Type *</Label>
+            <Select value={mode} onValueChange={(v) => setMode(v as 'physical' | 'video')}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select consultation type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="video">Video consultation</SelectItem>
+                <SelectItem value="physical">In-person visit</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <Button
             className="w-full bg-blue-600 hover:bg-blue-700"
             size="lg"
@@ -595,6 +612,13 @@ export default function BookAppointment() {
                 <p className="text-sm text-gray-600">
                   {selectedTime} - {calculateEndTime(selectedTime)}
                 </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <User className="h-5 w-5 text-teal-600" />
+              <div>
+                <p className="font-semibold">{mode === 'video' ? 'Video consultation' : 'In-person visit'}</p>
+                <p className="text-sm text-gray-600">Consultation Type</p>
               </div>
             </div>
             <div className="flex items-center gap-2">

@@ -76,6 +76,7 @@ type CreateAppointmentData = {
   guestName?: string | null
   guestEmail?: string | null
   guestPhone?: string | null
+  mode?: 'physical' | 'video'
 }
 
 type UpdateAppointmentData = Partial<CreateAppointmentData>

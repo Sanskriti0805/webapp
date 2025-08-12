@@ -50,7 +50,8 @@ export async function POST(request: NextRequest) {
       guestEmail,
       guestPhone,
       isGuest,
-      reason
+      reason,
+      mode
     } = validationResult.data
 
     // Create guest session if this is a guest booking
@@ -62,7 +63,8 @@ export async function POST(request: NextRequest) {
         guestPhone,
         doctorId,
         date,
-        time
+        time,
+        mode
       })
     }
 
@@ -92,6 +94,7 @@ export async function POST(request: NextRequest) {
         guestSessionId: guestSessionId || '',
         reason: reason,
         isGuest: isGuest ? 'true' : 'false',
+        mode: mode || 'physical'
       },
       customer_email: patientEmail || guestEmail,
     })
@@ -153,7 +156,8 @@ export async function GET(request: NextRequest) {
             name: guestInfo.guestName,
             email: guestInfo.guestEmail,
             phone: guestInfo.guestPhone
-          } : null
+          } : null,
+          mode: (session.metadata?.mode as 'physical' | 'video') || 'physical'
         }
       })
     }

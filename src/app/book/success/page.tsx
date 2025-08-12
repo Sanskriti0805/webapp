@@ -39,6 +39,7 @@ interface AppointmentDetails {
   guestEmail?: string;
   guestPhone?: string;
   patientId?: string | null;
+  mode?: 'physical' | 'video';
 }
 
 const calculateEndTime = (startTime: string) => {
@@ -131,6 +132,7 @@ function BookingSuccessContent() {
           guestName: details.guestInfo?.name || guestInfo?.guestName,
           guestEmail: details.guestInfo?.email || guestInfo?.guestEmail,
           guestPhone: details.guestInfo?.phone || guestInfo?.guestPhone,
+          mode: details.mode || 'physical',
         }),
       });
 
@@ -159,6 +161,7 @@ function BookingSuccessContent() {
         guestEmail: appointmentData.data.guestEmail,
         guestPhone: appointmentData.data.guestPhone,
         patientId: appointmentData.data.patientId || null,
+        mode: details.mode || 'physical',
       });
 
       // Clean up guest session after successful appointment creation
@@ -185,7 +188,7 @@ function BookingSuccessContent() {
     if (!appointmentDetails) return;
     
     try {
-      const meetingLink = `${window.location.origin}/consultation/appointment-${appointmentDetails.id}`;
+      const meetingLink = `${window.location.origin}/consultation/consultation-${appointmentDetails.id}`;
       
       await generateAppointmentConfirmationPDF({
         appointmentId: appointmentDetails.id,
@@ -198,7 +201,7 @@ function BookingSuccessContent() {
         patientPhone: appointmentDetails.guestPhone || "N/A",
         amount: appointmentDetails.amount,
         sessionId: appointmentDetails.sessionId || "N/A",
-        meetingLink: meetingLink,
+        meetingLink: appointmentDetails.mode === 'video' ? meetingLink : undefined,
       });
     } catch (error) {
       console.error("Failed to generate PDF:", error);
@@ -413,6 +416,13 @@ function BookingSuccessContent() {
                   <p className="text-sm text-gray-600">
                     Appointment Time (30 minutes)
                   </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <User className="h-5 w-5 text-teal-600" />
+                <div>
+                  <p className="font-semibold">{appointmentDetails?.mode === 'video' ? 'Video consultation' : 'In-person visit'}</p>
+                  <p className="text-sm text-gray-600">Consultation Type</p>
                 </div>
               </div>
             </CardContent>

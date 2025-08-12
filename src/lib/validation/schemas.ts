@@ -90,6 +90,7 @@ export const appointmentBookingSchema = z.object({
   paymentAmount: z.number().optional(),
   stripeSessionId: z.string().optional(),
   stripePaymentIntentId: z.string().optional(),
+  mode: z.enum(['physical', 'video']).default('physical'),
 })
 
 // Guest appointment schema
@@ -112,6 +113,7 @@ export const paymentSchema = z.object({
   guestPhone: z.string().optional(),
   isGuest: z.boolean().default(false),
   reason: z.string().min(1, 'Reason is required'),
+  mode: z.enum(['physical', 'video']).default('physical'),
 })
 
 // API query schemas

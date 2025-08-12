@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
     const { patientId, doctorId, date, status } = validationResult.data
 
-    let appointments: Appointment[]
+    let appointments: IAppointment[]
     if (patientId) {
       appointments = await DatabaseService.getAppointments({ patientId })
     } else if (doctorId) {
@@ -99,6 +99,7 @@ export async function POST(request: NextRequest) {
       paymentAmount = 0,
       stripeSessionId,
       stripePaymentIntentId,
+      mode = 'physical',
     } = validatedData
 
     // Extract guest fields if this is a guest appointment
@@ -248,6 +249,7 @@ export async function POST(request: NextRequest) {
       guestPhone,
       reminderSent: false,
       followUpRequired: false,
+      mode,
     }
 
     // Create the appointment
