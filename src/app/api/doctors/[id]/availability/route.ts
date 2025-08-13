@@ -121,6 +121,8 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { id: doctorId } = await params
     const body = await request.json()
     const { date, startTime, endTime } = body

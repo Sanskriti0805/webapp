@@ -10,6 +10,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import Image from "next/image";
 
 interface MuscleInfoModalProps {
   open: boolean;
@@ -115,16 +116,17 @@ export function MuscleInfoModal({
                 <span className="text-gray-400">Loading image...</span>
               </div>
             ) : imageUrl ? (
-              <img
+              <Image
                 src={imageUrl}
                 alt={muscleName || "Muscle"}
+                width={400}
+                height={400}
                 className="w-full h-auto max-h-[400px] object-contain rounded shadow border mx-auto"
-                onError={(e) => {
+                onError={() => {
                   console.log(
                     "❌ Image failed to load:",
                     imageUrl?.substring(0, 50)
                   );
-                  e.currentTarget.style.display = "none";
                 }}
                 onLoad={() => {
                   console.log("✅ Image loaded successfully");

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentUser } from '@clerk/nextjs/server'
 import { FileMetadataService } from '@/lib/db/services/fileMetadataService'
+import { FileMetadata } from '@prisma/client'
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: files.map((f: any) => ({
+      data: files.map((f: FileMetadata) => ({
         uuid: f.uuid as string,
         fileName: f.fileName as string,
         fileSize: f.fileSize as number,

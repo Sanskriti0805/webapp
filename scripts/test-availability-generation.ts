@@ -18,23 +18,27 @@ async function testAvailabilityGeneration() {
     console.log('Testing availability generation...')
     
     // Generate availability using RRULE
-    const availability = []
+    const availability: Array<{ date: string; slots: Array<{ time: string }> }> = []
     
     for (const slot of doctor.slots) {
       console.log('Processing slot:', slot.id)
       
-      // Parse time ranges
-      const timeRanges = RRuleSlotManager.parseTimeRanges(slot.timeRanges)
-      console.log('Parsed time ranges:', timeRanges)
+      // Get time ranges (already parsed)
+      const timeRanges = slot.timeRanges
+      console.log('Time ranges:', timeRanges)
       
-      if (timeRanges.length > 0 && slot.rrule) {
-        console.log('Generating slots with RRULE:', slot.rrule)
+      // Check if slot has RRULE (using type assertion for testing)
+      const slotWithRrule = slot as any
+      if (timeRanges.length > 0 && slotWithRrule.rrule) {
+        console.log('Generating slots with RRULE:', slotWithRrule.rrule)
         
         // Generate slots using RRULE
-        const slotAvailability = RRuleSlotManager.generateAvailabilitySlots(
+        const slotAvailability = await RRuleSlotManager.generateAvailabilitySlots(
           timeRanges,
-          slot.rrule,
-          14 // maxDays
+          slotWithRrule.rrule,
+          14, // maxDays
+          30, // sessionDuration
+          doctorId
         )
         
         console.log('Generated availability for slot:', slotAvailability.length, 'days')

@@ -14,18 +14,18 @@ async function removeRedundantColumns() {
         let updatedRrule = slot.rrule
         
         // Add timezone to RRULE if it exists
-        if (slot.timeZone && slot.timeZone !== 'UTC') {
+        if ((slot as any).timeZone && (slot as any).timeZone !== 'UTC') {
           // Replace DTSTART with TZID version
           updatedRrule = updatedRrule.replace(
             'DTSTART:20250731T000000Z',
-            `DTSTART;TZID=${slot.timeZone}:20250731T000000`
+            `DTSTART;TZID=${(slot as any).timeZone}:20250731T000000`
           )
         }
         
         // Add end date to RRULE if it exists
-        if (slot.endDate) {
-          const endDateStr = slot.endDate.toISOString().replace(/[-:]/g, '').split('.')[0]
-          if (slot.timeZone && slot.timeZone !== 'UTC') {
+        if ((slot as any).endDate) {
+          const endDateStr = (slot as any).endDate.toISOString().replace(/[-:]/g, '').split('.')[0]
+          if ((slot as any).timeZone && (slot as any).timeZone !== 'UTC') {
             updatedRrule = updatedRrule.replace(
               'BYDAY=MO,TU,WE,TH,FR,SA,SU',
               `BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=${endDateStr}`

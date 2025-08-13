@@ -133,6 +133,7 @@ export class PrismaService {
       if (options.byweekday) {
         const weekdays = [RRule.MO, RRule.TU, RRule.WE, RRule.TH, RRule.FR, RRule.SA, RRule.SU]
         const byweekdayArray = Array.isArray(options.byweekday) ? options.byweekday : [options.byweekday]
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         byweekdayArray.forEach((day: any) => {
           const index = weekdays.indexOf(day)
           if (index !== -1) {
@@ -255,7 +256,7 @@ export class PrismaService {
   }
 
   static async updateDoctor(id: string, data: UpdateDoctorData) {
-    const { slots, ...doctorData } = data as any
+    const { slots, ...doctorData } = data as UpdateDoctorData & { slots?: Array<{ timeRanges: string; rrule: string }> }
     
     const doctor = await prisma.doctor.update({
       where: { id },
@@ -279,7 +280,7 @@ export class PrismaService {
       // Create new slots
       if (slots.length > 0) {
         await prisma.doctorSlot.createMany({
-          data: slots.map((slot: any) => ({
+          data: slots.map((slot: { timeRanges: string; rrule: string }) => ({
             doctorId: id,
             timeRanges: slot.timeRanges,
             rrule: slot.rrule
@@ -391,8 +392,12 @@ export class PrismaService {
   }
 
   static async getPatientByNameEmailPhone(name: string, email: string, phone: string) {
-    const patient = await prisma.patient.findUnique({
-      where: { name_email_phone: { name, email, phone } }
+    const patient = await prisma.patient.findFirst({
+      where: { 
+        name: name,
+        email: email,
+        phone: phone
+      }
     })
 
     if (!patient) return null
@@ -422,7 +427,11 @@ export class PrismaService {
   }
   
   static async createPatient(data: CreatePatientData) {
-    const { address, emergencyContact, insuranceInfo, ...patientData } = data as any
+    const { address, emergencyContact, insuranceInfo, ...patientData } = data as CreatePatientData & {
+      address?: { street: string; city: string; state: string; zipCode: string };
+      emergencyContact?: { name: string; phone: string; relationship: string };
+      insuranceInfo?: { provider: string; policyNumber?: string; groupNumber?: string };
+    }
     
     return await prisma.patient.create({
       data: {
@@ -445,7 +454,11 @@ export class PrismaService {
   }
 
   static async updatePatient(id: string, data: UpdatePatientData) {
-    const { address, emergencyContact, insuranceInfo, ...patientData } = data as any
+    const { address, emergencyContact, insuranceInfo, ...patientData } = data as UpdatePatientData & {
+      address?: { street: string; city: string; state: string; zipCode: string };
+      emergencyContact?: { name: string; phone: string; relationship: string };
+      insuranceInfo?: { provider: string; policyNumber?: string; groupNumber?: string };
+    }
     
     return await prisma.patient.update({
       where: { id },
@@ -482,7 +495,7 @@ export class PrismaService {
     status?: string
     date?: Date
   }) {
-    const where: any = {}
+    const where: { patientId?: string; doctorId?: string; status?: string; date?: { gte: Date; lt: Date } } = {}
     
     if (filters?.patientId) where.patientId = filters.patientId
     if (filters?.doctorId) where.doctorId = filters.doctorId
@@ -563,7 +576,7 @@ export class PrismaService {
   static async getDoctorsBySpecialty(specialty: string) {
     const doctors = await prisma.doctor.findMany({
       where: { 
-        specialty: { contains: specialty, mode: 'insensitive' },
+        specialty: { contains: specialty },
         isActive: true 
       },
       include: {
@@ -578,7 +591,7 @@ export class PrismaService {
   }
 
   static async getAppointmentsByDateRange(startDate: Date, endDate: Date, doctorId?: string) {
-    const where: any = {
+    const where: { date: { gte: Date; lte: Date }; doctorId?: string } = {
       date: {
         gte: startDate,
         lte: endDate

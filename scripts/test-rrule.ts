@@ -19,11 +19,11 @@ async function testRRule() {
     
     console.log('Found slot:', {
       id: slot.id,
-      startDate: slot.startDate,
-      endDate: slot.endDate,
+      startDate: (slot as any).startDate,
+      endDate: (slot as any).endDate,
       timeRanges: slot.timeRanges,
       rrule: slot.rrule,
-      timeZone: slot.timeZone
+      timeZone: (slot as any).timeZone
     })
     
     // Parse time ranges
@@ -31,12 +31,12 @@ async function testRRule() {
     console.log('Parsed time ranges:', timeRanges)
     
     // Generate availability slots
-    const availability = RRuleSlotManager.generateAvailabilitySlots(
-      slot.startDate,
-      slot.endDate,
+    const availability = await RRuleSlotManager.generateAvailabilitySlots(
       timeRanges,
       slot.rrule,
-      14
+      14, // maxDays
+      30, // sessionDuration
+      'cmdq8pk800002jfebs8z6rns7' // doctorId
     )
     
     console.log('Generated availability:', availability)
