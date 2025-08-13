@@ -67,33 +67,33 @@ const data = {
       url: "/doctor/dashboard",
       icon: LayoutDashboard,
       iconClass: "sidebar-icon-dashboard",
-      items: [
-        {
-          title: "Overview",
-          url: "/doctor/dashboard/overview",
-          isActive: true,
-        },
-        {
-          title: "Analytics",
-          url: "/doctor/dashboard/analytics",
-        },
-      ],
+      // items: [
+      //   {
+      //     title: "Overview",
+      //     url: "/doctor/dashboard/overview",
+      //     isActive: true,
+      //   },
+      //   {
+      //     title: "Analytics",
+      //     url: "/doctor/dashboard/analytics",
+      //   },
+      // ],
     },
     {
       title: "Patient Management",
       url: "/doctor/dashboard/patients",
       icon: Users,
       iconClass: "sidebar-icon-patients",
-      items: [
-        {
-          title: "All Patients",
-          url: "/doctor/dashboard/patients",
-        },
-        {
-          title: "Patient Records",
-          url: "/doctor/dashboard/patients/records",
-        },
-      ],
+      // items: [
+      //   {
+      //     title: "All Patients",
+      //     url: "/doctor/dashboard/patients",
+      //   },
+      //   {
+      //     title: "Patient Records",
+      //     url: "/doctor/dashboard/patients/records",
+      //   },
+      // ],
     },
     {
       title: "Appointments",

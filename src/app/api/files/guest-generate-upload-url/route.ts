@@ -78,9 +78,7 @@ export async function POST(request: NextRequest) {
     const originalFileName = fileName
     const fileExtension = originalFileName.includes('.') ? originalFileName.split('.').pop() || '' : ''
     const timestamp = Date.now()
-    const baseNewName = `${appointmentId}_${patientId}_${timestamp}`
-    const newFileName = fileExtension ? `${baseNewName}.${fileExtension}` : baseNewName
-    const sanitizedStoredFileName = newFileName.replace(/[^a-zA-Z0-9.-]/g, '_')
+    const sanitizedStoredFileName = originalFileName.replace(/[^a-zA-Z0-9.-]/g, '_')
 
     // Create FileMetadata first to get a UUID, store the new file name
     const saved = await FileMetadataService.createFileMetadata({

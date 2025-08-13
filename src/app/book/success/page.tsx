@@ -69,6 +69,7 @@ function BookingSuccessContent() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileCategory, setFileCategory] = useState<string>("medical_record");
   const [fileDescription, setFileDescription] = useState<string>("");
+  const [fileName, setFileName] = useState<string>("");
 
 
   const verifyPaymentAndCreateAppointment = useCallback(async () => {
@@ -211,13 +212,17 @@ function BookingSuccessContent() {
 
   const handleStartGuestUpload = async () => {
     if (!appointmentDetails || !selectedFile) return;
+    if (!fileName || !fileName.trim()) {
+      setUploadError("File name is required");
+      return;
+    }
     setUploading(true);
     setUploadError(null);
     setUploadSuccess(null);
     try {
       console.log("appointmentDetails-----------------", JSON.stringify(appointmentDetails));
       console.log("selectedFile-----------------", JSON.stringify({
-        fileName: selectedFile.name,
+        fileName: fileName,
         fileSize: selectedFile.size,
         mimeType: selectedFile.type,
         appointmentId: appointmentDetails.id,
@@ -231,7 +236,7 @@ function BookingSuccessContent() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fileName: selectedFile.name,
+          fileName: fileName,
           fileSize: selectedFile.size,
           mimeType: selectedFile.type,
           appointmentId: appointmentDetails.id,
@@ -261,6 +266,7 @@ function BookingSuccessContent() {
       setUploadSuccess("File uploaded successfully.");
       setSelectedFile(null);
       setFileDescription("");
+      setFileName("");
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "Upload failed");
     } finally {
@@ -529,7 +535,11 @@ function BookingSuccessContent() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <div className="md:col-span-1">
               <Label htmlFor="file">Select file</Label>
-              <Input id="file" type="file" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
+              <Input id="file" type="file" onChange={(e) => { const f = e.target.files?.[0] || null; setSelectedFile(f); setFileName(f?.name || ""); }} />
+            </div>
+            <div>
+              <Label htmlFor="filename">File name</Label>
+              <Input id="filename" placeholder="File name (with extension)" value={fileName} onChange={(e) => setFileName(e.target.value)} />
             </div>
             <div>
               <Label>Category</Label>
