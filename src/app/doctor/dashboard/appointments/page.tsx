@@ -805,14 +805,14 @@ export default function DoctorAppointments() {
                           )
                             ? "bg-emerald-500"
                             : getAppointmentColor(appointment.type).includes(
-                                "blue"
-                              )
-                            ? "bg-blue-500"
-                            : getAppointmentColor(appointment.type).includes(
-                                "purple"
-                              )
-                            ? "bg-purple-500"
-                            : "bg-red-500"
+                                  "blue"
+                                )
+                              ? "bg-blue-500"
+                              : getAppointmentColor(appointment.type).includes(
+                                    "purple"
+                                  )
+                                ? "bg-purple-500"
+                                : "bg-red-500"
                         }`}
                       />
                       <h3 className="font-medium text-gray-900 flex items-center gap-1 truncate">

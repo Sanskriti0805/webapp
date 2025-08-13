@@ -9,7 +9,9 @@ import { useAppointment } from "@/context/AppointmentContext";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { generateMedicalReportPDF } from "@/lib/pdf-generator";
 import { cn } from "@/lib/utils";
-import DoctorVideoTile, { DoctorVideoTileRef } from "@/components/video/DoctorVideoTile";
+import DoctorVideoTile, {
+  DoctorVideoTileRef,
+} from "@/components/video/DoctorVideoTile";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -122,7 +124,8 @@ export default function EnhancedConsultationPage({
     [key: string]: unknown;
   } | null>(null);
 
-  const [isCancellationInProgress, setIsCancellationInProgress] = useState<boolean>(false);
+  const [isCancellationInProgress, setIsCancellationInProgress] =
+    useState<boolean>(false);
 
   const [recordingState, setRecordingState] = useState<
     "stopped" | "recording" | "paused"
@@ -610,107 +613,121 @@ export default function EnhancedConsultationPage({
     console.log("⏹️ Ending consultation...");
     setRecordingState("stopped");
     stopStreaming();
-    
+
     // Automatically end the video call
     if (videoTileRef.current) {
       console.log("📞 Ending video call automatically...");
       videoTileRef.current.endCall();
     }
-    
+
     setIsGeneratingPdf(true); // This will disable buttons
 
     // Generate final summary and PDF
     if (messages.length > 0) {
       try {
         setIsGeneratingPdf(true);
-        setPdfGenerationMessage("Generating your medical report, please wait...");
-        
+        setPdfGenerationMessage(
+          "Generating your medical report, please wait..."
+        );
+
         const resSummary = await generateSummary();
         console.log("🔍 Summary generated:", resSummary);
-        
+
         setPdfGenerationMessage("Creating PDF report...");
-        
+
         // Generate PDF
-        const pdf = await generateMedicalReportPDF({
-          patientName: appointment?.patientName || "",
-          date: appointment?.date || "",
-          time: appointment?.time || "",
-          duration: appointment?.duration || "N/A",
-          sessionId: `session-${Date.now()}`,
-          summary: resSummary,
-          messages: messages.map((msg) => ({
-            speaker: msg.speaker,
-            text: msg.text,
-            timestamp: msg.timestamp,
-          })),
-        }, false);
+        const pdf = await generateMedicalReportPDF(
+          {
+            patientName: appointment?.patientName || "",
+            date: appointment?.date || "",
+            time: appointment?.time || "",
+            duration: appointment?.duration || "N/A",
+            sessionId: `session-${Date.now()}`,
+            summary: resSummary,
+            messages: messages.map((msg) => ({
+              speaker: msg.speaker,
+              text: msg.text,
+              timestamp: msg.timestamp,
+            })),
+          },
+          false
+        );
 
         setPdfGenerationMessage("Uploading report to secure storage...");
         setIsGeneratingPdf(false);
         setIsUploadingPdf(true);
 
         // Convert PDF to blob
-        const pdfBlob = pdf.output('blob');
-        const fileName = `medical-report-${appointment?.patientName?.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`;
+        const pdfBlob = pdf.output("blob");
+        const fileName = `medical-report-${appointment?.patientName?.replace(/\s+/g, "-").toLowerCase()}-${Date.now()}.pdf`;
 
         // Step 1: Get presigned upload URL
-        const uploadUrlResponse = await fetch('/api/files/generate-upload-url', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            fileName: fileName,
-            fileSize: pdfBlob.size,
-            mimeType: 'application/pdf',
-            category: 'medical_report',
-            description: `Medical consultation report for ${appointment?.patientName} on ${appointment?.date}`,
-            expiresIn: 3600
-          })
-        });
+        const uploadUrlResponse = await fetch(
+          "/api/files/generate-upload-url",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              fileName: fileName,
+              fileSize: pdfBlob.size,
+              mimeType: "application/pdf",
+              category: "medical_report",
+              description: `Medical consultation report for ${appointment?.patientName} on ${appointment?.date}`,
+              expiresIn: 3600,
+            }),
+          }
+        );
 
         const uploadData = await uploadUrlResponse.json();
-        
+
         if (!uploadData.success) {
-          throw new Error(uploadData.error || 'Failed to get upload URL');
+          throw new Error(uploadData.error || "Failed to get upload URL");
         }
 
-        console.log('✅ Upload URL generated:', uploadData);
+        console.log("✅ Upload URL generated:", uploadData);
 
         // Step 2: Upload PDF directly to S3
         const uploadToS3Response = await fetch(uploadData.upload.presignedUrl, {
-          method: 'PUT',
+          method: "PUT",
           headers: {
-            'Content-Type': 'application/pdf'
+            "Content-Type": "application/pdf",
           },
-          body: pdfBlob
+          body: pdfBlob,
         });
 
         if (!uploadToS3Response.ok) {
-          throw new Error(`S3 upload failed: ${uploadToS3Response.status} ${uploadToS3Response.statusText}`);
+          throw new Error(
+            `S3 upload failed: ${uploadToS3Response.status} ${uploadToS3Response.statusText}`
+          );
         }
 
-        console.log('✅ PDF uploaded to S3 successfully');
-        
+        console.log("✅ PDF uploaded to S3 successfully");
+
         // Store the uploaded file UUID for later download
         setUploadedPdfUuid(uploadData.file.uuid);
         setPdfGenerationMessage("Report generated and uploaded successfully!");
-        
+
         // Update appointment with consultation summary file UUID and mark as completed
-        const statusUpdated = await updateAppointmentStatus('completed', uploadData.file.uuid);
+        const statusUpdated = await updateAppointmentStatus(
+          "completed",
+          uploadData.file.uuid
+        );
         if (statusUpdated) {
-          setPdfGenerationMessage("Report generated and consultation completed!");
+          setPdfGenerationMessage(
+            "Report generated and consultation completed!"
+          );
         }
-        
+
         // Clear the message after 3 seconds
         setTimeout(() => {
           setPdfGenerationMessage("");
         }, 3000);
-
       } catch (error) {
-        console.error('❌ Error generating/uploading PDF:', error);
+        console.error("❌ Error generating/uploading PDF:", error);
         setPdfGenerationMessage("Error generating report. Please try again.");
-        
+
         // Clear the error message after 5 seconds
         setTimeout(() => {
           setPdfGenerationMessage("");
@@ -951,9 +968,12 @@ export default function EnhancedConsultationPage({
     URL.revokeObjectURL(url);
   };
 
-  const updateAppointmentStatus = async (status: string, consultationSummaryFileUuid?: string) => {
+  const updateAppointmentStatus = async (
+    status: string,
+    consultationSummaryFileUuid?: string
+  ) => {
     if (!appointment?.id) {
-      console.error('No appointment ID available for status update');
+      console.error("No appointment ID available for status update");
       return false;
     }
 
@@ -964,7 +984,7 @@ export default function EnhancedConsultationPage({
         consultationSummaryFileUuid?: string;
       } = {
         id: appointment.id,
-        status: status
+        status: status,
       };
 
       // Add consultation summary file UUID if provided
@@ -972,85 +992,84 @@ export default function EnhancedConsultationPage({
         updateData.consultationSummaryFileUuid = consultationSummaryFileUuid;
       }
 
-      const response = await fetch('/api/appointments', {
-        method: 'PUT',
+      const response = await fetch("/api/appointments", {
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify(updateData)
+        body: JSON.stringify(updateData),
       });
 
       const data = await response.json();
-      
+
       if (!data.success) {
-        throw new Error(data.error || 'Failed to update appointment status');
+        throw new Error(data.error || "Failed to update appointment status");
       }
 
       // Update the appointment context
       if (appointment) {
         setAppointment({
           ...appointment,
-          status: status as "completed" | "scheduled" | "in-progress"
+          status: status as "completed" | "scheduled" | "in-progress",
         });
       }
 
-      console.log('✅ Appointment status updated successfully');
+      console.log("✅ Appointment status updated successfully");
       return true;
-
     } catch (error) {
-      console.error('❌ Error updating appointment status:', error);
+      console.error("❌ Error updating appointment status:", error);
       return false;
     }
   };
 
   const downloadMedicalReport = async () => {
     if (!uploadedPdfUuid) {
-      console.error('No PDF UUID available for download');
+      console.error("No PDF UUID available for download");
       return;
     }
 
     try {
       setIsDownloadingPdf(true);
-      
+
       // Get presigned download URL
-      const response = await fetch('/api/files/get-presigned-url', {
-        method: 'POST',
+      const response = await fetch("/api/files/get-presigned-url", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           uuid: uploadedPdfUuid,
-          expiresIn: 3600
-        })
+          expiresIn: 3600,
+        }),
       });
 
       const data = await response.json();
-      
+
       if (!data.success) {
-        throw new Error(data.error || 'Failed to get download URL');
+        throw new Error(data.error || "Failed to get download URL");
       }
 
       // Download the file using the presigned URL
       const downloadResponse = await fetch(data.presignedUrl);
       if (!downloadResponse.ok) {
-        throw new Error('Failed to download file');
+        throw new Error("Failed to download file");
       }
 
       const blob = await downloadResponse.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = data.fileName || `medical-report-${appointment?.patientName}.pdf`;
+      a.download =
+        data.fileName || `medical-report-${appointment?.patientName}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      console.log('✅ Medical report downloaded successfully');
-
+      console.log("✅ Medical report downloaded successfully");
     } catch (error) {
-      console.error('❌ Error downloading medical report:', error);
-      alert('Failed to download medical report. Please try again.');
+      console.error("❌ Error downloading medical report:", error);
+      alert("Failed to download medical report. Please try again.");
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -1058,7 +1077,7 @@ export default function EnhancedConsultationPage({
 
   // Helper function to check if consultation is completed
   const isConsultationCompleted = () => {
-    return appointment?.status === 'completed';
+    return appointment?.status === "completed";
   };
 
   // Handler for muscle click

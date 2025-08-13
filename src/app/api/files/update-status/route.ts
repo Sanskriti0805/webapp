@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentUser } from '@clerk/nextjs/server'
-import { FileMetadataService } from '@/lib/db/services/fileMetadataService'
+import { FileMetadataService, UpdateFileMetadataData } from '@/lib/db/services/fileMetadataService'
+import { FileMetadata } from '@prisma/client'
 
 export async function PATCH(request: NextRequest) {
   try {
@@ -24,7 +25,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Prepare updates object
-    const updates: any = {}
+    const updates: Partial<FileMetadata> = {}
     if (typeof isUpdated === 'boolean') updates.isUpdated = isUpdated
     if (description !== undefined) updates.description = description
     if (category !== undefined) updates.category = category
@@ -37,7 +38,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Update file metadata
-    const updatedFile = await FileMetadataService.updateFileMetadata(uuid, updates)
+    const updatedFile = await FileMetadataService.updateFileMetadata(uuid, updates as UpdateFileMetadataData)
 
     if (!updatedFile) {
       return NextResponse.json(
@@ -61,7 +62,6 @@ export async function PATCH(request: NextRequest) {
         updatedAt: updatedFile.updatedAt
       }
     })
-
   } catch (error) {
     console.error('❌ Error in update file status API:', error)
     

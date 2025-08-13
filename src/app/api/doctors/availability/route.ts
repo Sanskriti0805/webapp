@@ -124,7 +124,7 @@ export async function PUT(request: NextRequest) {
     // Update with new slots format if provided
     if (slots !== undefined) {
       // Convert new slot format to RRULE format for database storage
-      const processedSlots = slots.map(slot => {
+      const processedSlots = slots.map((slot: IAvailabilitySlot) => {
         // Generate RRULE string from slot configuration
         let rruleString = ''
         

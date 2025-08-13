@@ -73,7 +73,6 @@ export async function POST(request: NextRequest) {
     }
 
     const s3Bucket = process.env.AWS_S3_BUCKET || 'test-livconnect-1'
-    const region = process.env.AWS_REGION || 'ap-south-1'
 
     // Build a deterministic stored filename: appointmentId_patientId_timestamp.ext
     const originalFileName = fileName
