@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import {
   Room,
   RemoteParticipant,
@@ -413,7 +413,7 @@ export default function PatientMeetingRoom({
   };
 
   // Update local track states based on actual LiveKit track status
-  const updateLocalTrackStates = () => {
+  const updateLocalTrackStates = useCallback(() => {
     if (!localParticipant) return;
 
     const videoPublication = localParticipant.getTrackPublication(
@@ -435,7 +435,7 @@ export default function PatientMeetingRoom({
 
     setIsVideoEnabled(!!videoEnabled);
     setIsAudioEnabled(!!audioEnabled);
-  };
+  }, [localParticipant]);
 
   const attachTrack = (track: Track, participant: Participant) => {
     console.log(
@@ -570,7 +570,7 @@ export default function PatientMeetingRoom({
     if (localParticipant) {
       updateLocalTrackStates();
     }
-  }, [localParticipant]);
+  }, [localParticipant, updateLocalTrackStates]);
 
   // Monitor track publications and ensure proper track states
   useEffect(() => {
@@ -608,7 +608,7 @@ export default function PatientMeetingRoom({
     const interval = setInterval(checkTrackPublications, 1000);
 
     return () => clearInterval(interval);
-  }, [localParticipant]);
+  }, [localParticipant, updateLocalTrackStates]);
 
   const leaveRoom = () => {
     room.disconnect();

@@ -137,14 +137,20 @@ export async function POST(request: NextRequest) {
             phone: string
             dateOfBirth: Date
             gender: string
-            address: { street: string; city: string; state: string; zipCode: string }
-            emergencyContact: { name: string; phone: string; relationship: string }
+            street: string
+            city: string
+            state: string
+            zipCode: string
+            emergencyContactName: string
+            emergencyContactPhone: string
+            emergencyContactRelationship: string
             medicalHistory: string[]
             allergies: string[]
             currentMedications: string[]
-            insuranceInfo: { provider: string | null; policyNumber: string | null; groupNumber: string | null }
+            insuranceProvider: string | null
+            insurancePolicyNumber: string | null
+            insuranceGroupNumber: string | null
             isActive: boolean
-            type?: string
           } = {
             clerkUserId: `guest_${now.getTime()}_${Math.random().toString(36).slice(2)}`,
             name: guestName!,
@@ -152,27 +158,20 @@ export async function POST(request: NextRequest) {
             phone: guestPhone!,
             dateOfBirth: new Date('1990-01-01'),
             gender: 'other',
-            address: {
-              street: 'N/A',
-              city: 'N/A',
-              state: 'N/A',
-              zipCode: '00000',
-            },
-            emergencyContact: {
-              name: 'N/A',
-              phone: '+10000000000',
-              relationship: 'N/A',
-            },
+            street: 'N/A',
+            city: 'N/A',
+            state: 'N/A',
+            zipCode: '00000',
+            emergencyContactName: 'N/A',
+            emergencyContactPhone: '+10000000000',
+            emergencyContactRelationship: 'N/A',
             medicalHistory: [],
             allergies: [],
             currentMedications: [],
-            insuranceInfo: {
-              provider: null,
-              policyNumber: null,
-              groupNumber: null,
-            },
+            insuranceProvider: null,
+            insurancePolicyNumber: null,
+            insuranceGroupNumber: null,
             isActive: true,
-            type: 'guest',
           }
           const createdGuestPatient = await DatabaseService.createPatient(guestPatientPayload)
           const createdGuestPatientId = (createdGuestPatient as { id: string }).id

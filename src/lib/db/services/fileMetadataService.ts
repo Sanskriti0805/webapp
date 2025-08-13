@@ -129,7 +129,7 @@ export class FileMetadataService {
    */
   static async getFilesByPatientId(patientId: string, tenantId?: string) {
     try {
-      const whereClause: any = {
+      const whereClause: { patientId: string; isActive: boolean; tenantId?: string } = {
         patientId: patientId,
         isActive: true
       }
@@ -160,7 +160,7 @@ export class FileMetadataService {
    */
   static async getFilesByDoctorId(doctorId: string, tenantId?: string) {
     try {
-      const whereClause: any = {
+      const whereClause: { doctorId: string; isActive: boolean; tenantId?: string } = {
         doctorId: doctorId,
         isActive: true
       }
@@ -284,7 +284,13 @@ export class FileMetadataService {
    */
   static async searchFiles(searchTerm: string, tenantId?: string, patientId?: string, doctorId?: string) {
     try {
-      const whereClause: any = {
+      const whereClause: { 
+        isActive: boolean; 
+        OR: Array<{ fileName?: { contains: string; mode: string }; description?: { contains: string; mode: string } }>;
+        tenantId?: string;
+        patientId?: string;
+        doctorId?: string;
+      } = {
         isActive: true,
         OR: [
           { fileName: { contains: searchTerm, mode: 'insensitive' } },
@@ -321,7 +327,7 @@ export class FileMetadataService {
    */
   static async getFileStatistics(tenantId?: string) {
     try {
-      const whereClause: any = { isActive: true }
+      const whereClause: { isActive: boolean; tenantId?: string } = { isActive: true }
       if (tenantId) whereClause.tenantId = tenantId
 
       const [totalFiles, totalSize, categoryStats] = await Promise.all([

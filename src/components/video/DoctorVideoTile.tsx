@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import {
   Room,
   RemoteParticipant,
@@ -362,7 +362,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
     };
 
     // Update local track states based on actual LiveKit track status
-    const updateLocalTrackStates = () => {
+    const updateLocalTrackStates = useCallback(() => {
       if (!localParticipant) return;
 
       const videoPublication = localParticipant.getTrackPublication(
@@ -384,7 +384,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
 
       setIsVideoEnabled(!!videoEnabled);
       setIsAudioEnabled(!!audioEnabled);
-    };
+    }, [localParticipant]);
 
     const attachTrack = (track: Track, participant: Participant) => {
       console.log(
@@ -584,7 +584,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
       if (localParticipant) {
         updateLocalTrackStates();
       }
-    }, [localParticipant]);
+    }, [localParticipant, updateLocalTrackStates]);
 
     // Monitor track publications and ensure proper track states
     useEffect(() => {
@@ -622,7 +622,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
       const interval = setInterval(checkTrackPublications, 1000);
 
       return () => clearInterval(interval);
-    }, [localParticipant]);
+    }, [localParticipant, updateLocalTrackStates]);
 
     // Cleanup on unmount
     useEffect(() => {

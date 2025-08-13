@@ -250,10 +250,6 @@ export default function DoctorAppointments() {
         appointment.status === "in-progress"
           ? appointment.status
           : "scheduled",
-      type:
-        appointment.type === "past" || appointment.type === "upcoming"
-          ? appointment.type
-          : "upcoming",
       duration:
         appointment.startTime && appointment.endTime
           ? `${appointment.startTime} - ${appointment.endTime}`

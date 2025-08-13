@@ -212,7 +212,14 @@ export default function AvailabilityPage() {
   useEffect(() => {
     console.log("Doctor availability data received:", doctorAvailability);
     if (doctorAvailability) {
-      setSettings(doctorAvailability);
+      // Map IDoctorAvailability to settings format
+      setSettings({
+        slots: doctorAvailability.availability || [],
+        defaultSessionDuration: 30, // Default value
+        timezone: "UTC", // Default value
+        maxPatientsPerDay: 20, // Default value
+        advanceBookingDays: 30, // Default value
+      });
     }
   }, [doctorAvailability]);
 
@@ -538,7 +545,7 @@ export default function AvailabilityPage() {
 
   const datesWithAvailability = getDatesWithAvailability();
 
-  const isSaveSettingsDisabled = saving || settings === doctorAvailability;
+  const isSaveSettingsDisabled = saving;
 
   return (
     <>

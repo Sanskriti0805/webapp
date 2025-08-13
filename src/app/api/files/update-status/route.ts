@@ -4,15 +4,16 @@ import { FileMetadataService, UpdateFileMetadataData } from '@/lib/db/services/f
 import { FileMetadata } from '@prisma/client'
 
 export async function PATCH(request: NextRequest) {
+  // HIPAA Compliance: Verify user authentication
+  const user = await currentUser()
+  if (!user) {
+    return NextResponse.json(
+      { error: 'Unauthorized access' },
+      { status: 401 }
+    )
+  }
+
   try {
-    // HIPAA Compliance: Verify user authentication
-    const user = await currentUser()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized access' },
-        { status: 401 }
-      )
-    }
 
     const body = await request.json()
     const { uuid, isUpdated, description, category } = body
@@ -27,8 +28,8 @@ export async function PATCH(request: NextRequest) {
     // Prepare updates object
     const updates: Partial<FileMetadata> = {}
     if (typeof isUpdated === 'boolean') updates.isUpdated = isUpdated
-    if (description !== undefined) updates.description = description
-    if (category !== undefined) updates.category = category
+    if (description !== undefined && description !== null) updates.description = description
+    if (category !== undefined && category !== null) updates.category = category
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json(
@@ -81,15 +82,16 @@ export async function PATCH(request: NextRequest) {
 
 // PUT method for bulk operations
 export async function PUT(request: NextRequest) {
+  // HIPAA Compliance: Verify user authentication
+  const user = await currentUser()
+  if (!user) {
+    return NextResponse.json(
+      { error: 'Unauthorized access' },
+      { status: 401 }
+    )
+  }
+
   try {
-    // HIPAA Compliance: Verify user authentication
-    const user = await currentUser()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized access' },
-        { status: 401 }
-      )
-    }
 
     const body = await request.json()
     const { operation, uuids } = body

@@ -188,7 +188,7 @@ function BookingSuccessContent() {
     if (!appointmentDetails) return;
     
     try {
-      const meetingLink = `${window.location.origin}/consultation/consultation-${appointmentDetails.id}`;
+      const meetingLink = `${window.location.origin}/consultation/${appointmentDetails.id}`;
       
       await generateAppointmentConfirmationPDF({
         appointmentId: appointmentDetails.id,

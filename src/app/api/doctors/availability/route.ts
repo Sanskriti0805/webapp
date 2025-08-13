@@ -183,7 +183,8 @@ export async function PUT(request: NextRequest) {
     }
     
     // Update using DatabaseService with proper schema
-    const updatedDoctor = await DatabaseService.updateDoctor(doctor.id, updateData as Partial<IDoctor>)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const updatedDoctor = await DatabaseService.updateDoctor(doctor.id, updateData as any)
     
     if (!updatedDoctor) {
       return NextResponse.json({ error: 'Failed to update doctor' }, { status: 500 })

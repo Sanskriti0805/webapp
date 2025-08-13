@@ -359,7 +359,7 @@ export default function EnhancedConsultationPage({
         clearTimeout(questionGenerationTimeoutRef.current);
       }
     };
-  }, [messages]); // Only depend on messages, generateQuestions is now stable
+  }, [messages, generateQuestions]); // Only depend on messages, generateQuestions is now stable
 
   // Handle message highlighting based on current audio time
   useEffect(() => {
@@ -477,7 +477,6 @@ export default function EnhancedConsultationPage({
       setIsValidating(false);
     };
     validateAppointment();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, appointment]);
 
   // Fetch awsEntities and muscleTerms from API when messages change

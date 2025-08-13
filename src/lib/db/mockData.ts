@@ -17,13 +17,20 @@ export const mockDoctors: Doctor[] = [
       'Board Certified - American Board of Family Medicine'
     ],
     languages: ['English', 'Spanish'],
-    availability: [
-      { dayOfWeek: 1, startTime: '09:00', endTime: '17:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 2, startTime: '09:00', endTime: '17:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 3, startTime: '09:00', endTime: '17:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 4, startTime: '09:00', endTime: '17:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 5, startTime: '09:00', endTime: '15:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] }
+    slots: [
+      { 
+        id: 'slot-1',
+        startDate: '2024-01-01',
+        daysOfWeek: [1, 2, 3, 4, 5],
+        isRecurring: true,
+        frequency: 'weekly',
+        timeRanges: [{ startTime: '09:00', endTime: '17:00' }],
+        timeZone: 'UTC'
+      }
     ],
+    defaultSessionDuration: 30,
+    maxPatientsPerDay: 20,
+    advanceBookingDays: 30,
     isActive: true,
     createdAt: new Date('2023-01-15'),
     updatedAt: new Date('2025-06-20')
@@ -45,13 +52,20 @@ export const mockDoctors: Doctor[] = [
       'Board Certified - American Board of Internal Medicine'
     ],
     languages: ['English', 'French'],
-    availability: [
-      { dayOfWeek: 1, startTime: '08:00', endTime: '16:00', slotDuration: 45, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 2, startTime: '08:00', endTime: '16:00', slotDuration: 45, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 3, startTime: '08:00', endTime: '16:00', slotDuration: 45, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 4, startTime: '08:00', endTime: '16:00', slotDuration: 45, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 5, startTime: '08:00', endTime: '14:00', slotDuration: 45, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] }
+    slots: [
+      { 
+        id: 'slot-2',
+        startDate: '2024-01-01',
+        daysOfWeek: [1, 2, 3, 4, 5],
+        isRecurring: true,
+        frequency: 'weekly',
+        timeRanges: [{ startTime: '08:00', endTime: '16:00' }],
+        timeZone: 'UTC'
+      }
     ],
+    defaultSessionDuration: 45,
+    maxPatientsPerDay: 15,
+    advanceBookingDays: 30,
     isActive: true,
     createdAt: new Date('2023-02-10'),
     updatedAt: new Date('2025-06-20')
@@ -73,13 +87,20 @@ export const mockDoctors: Doctor[] = [
       'Board Certified - American Board of Dermatology'
     ],
     languages: ['English', 'Italian'],
-    availability: [
-      { dayOfWeek: 1, startTime: '10:00', endTime: '18:00', slotDuration: 30, breakTimes: [{ startTime: '13:00', endTime: '14:00' }] },
-      { dayOfWeek: 2, startTime: '10:00', endTime: '18:00', slotDuration: 30, breakTimes: [{ startTime: '13:00', endTime: '14:00' }] },
-      { dayOfWeek: 3, startTime: '10:00', endTime: '18:00', slotDuration: 30, breakTimes: [{ startTime: '13:00', endTime: '14:00' }] },
-      { dayOfWeek: 4, startTime: '10:00', endTime: '18:00', slotDuration: 30, breakTimes: [{ startTime: '13:00', endTime: '14:00' }] },
-      { dayOfWeek: 6, startTime: '09:00', endTime: '15:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] }
+    slots: [
+      { 
+        id: 'slot-3',
+        startDate: '2024-01-01',
+        daysOfWeek: [1, 2, 3, 4, 6],
+        isRecurring: true,
+        frequency: 'weekly',
+        timeRanges: [{ startTime: '10:00', endTime: '18:00' }],
+        timeZone: 'UTC'
+      }
     ],
+    defaultSessionDuration: 30,
+    maxPatientsPerDay: 25,
+    advanceBookingDays: 30,
     isActive: true,
     createdAt: new Date('2023-03-05'),
     updatedAt: new Date('2025-06-20')
@@ -101,13 +122,20 @@ export const mockDoctors: Doctor[] = [
       'Sports Medicine Fellowship - Andrews Sports Medicine'
     ],
     languages: ['English', 'Spanish', 'Portuguese'],
-    availability: [
-      { dayOfWeek: 1, startTime: '07:00', endTime: '15:00', slotDuration: 60, breakTimes: [{ startTime: '11:00', endTime: '12:00' }] },
-      { dayOfWeek: 2, startTime: '07:00', endTime: '15:00', slotDuration: 60, breakTimes: [{ startTime: '11:00', endTime: '12:00' }] },
-      { dayOfWeek: 3, startTime: '07:00', endTime: '15:00', slotDuration: 60, breakTimes: [{ startTime: '11:00', endTime: '12:00' }] },
-      { dayOfWeek: 4, startTime: '07:00', endTime: '15:00', slotDuration: 60, breakTimes: [{ startTime: '11:00', endTime: '12:00' }] },
-      { dayOfWeek: 5, startTime: '07:00', endTime: '13:00', slotDuration: 60, breakTimes: [{ startTime: '11:00', endTime: '12:00' }] }
+    slots: [
+      { 
+        id: 'slot-4',
+        startDate: '2024-01-01',
+        daysOfWeek: [1, 2, 3, 4, 5],
+        isRecurring: true,
+        frequency: 'weekly',
+        timeRanges: [{ startTime: '07:00', endTime: '15:00' }],
+        timeZone: 'UTC'
+      }
     ],
+    defaultSessionDuration: 60,
+    maxPatientsPerDay: 10,
+    advanceBookingDays: 30,
     isActive: true,
     createdAt: new Date('2023-01-20'),
     updatedAt: new Date('2025-06-20')
@@ -129,13 +157,20 @@ export const mockDoctors: Doctor[] = [
       'Board Certified - American Board of Pediatrics'
     ],
     languages: ['English', 'Mandarin', 'Cantonese'],
-    availability: [
-      { dayOfWeek: 1, startTime: '08:00', endTime: '16:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 2, startTime: '08:00', endTime: '16:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 3, startTime: '08:00', endTime: '16:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 4, startTime: '08:00', endTime: '16:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] },
-      { dayOfWeek: 5, startTime: '08:00', endTime: '14:00', slotDuration: 30, breakTimes: [{ startTime: '12:00', endTime: '13:00' }] }
+    slots: [
+      { 
+        id: 'slot-5',
+        startDate: '2024-01-01',
+        daysOfWeek: [1, 2, 3, 4, 5],
+        isRecurring: true,
+        frequency: 'weekly',
+        timeRanges: [{ startTime: '08:00', endTime: '16:00' }],
+        timeZone: 'UTC'
+      }
     ],
+    defaultSessionDuration: 30,
+    maxPatientsPerDay: 20,
+    advanceBookingDays: 30,
     isActive: true,
     createdAt: new Date('2023-04-12'),
     updatedAt: new Date('2025-06-20')
