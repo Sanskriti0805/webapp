@@ -124,7 +124,8 @@ export async function PUT(request: NextRequest) {
     // Update with new slots format if provided
     if (slots !== undefined) {
       // Convert new slot format to RRULE format for database storage
-      const processedSlots = slots.map(slot => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const processedSlots = slots.map((slot: any) => {
         // Generate RRULE string from slot configuration
         let rruleString = ''
         
@@ -183,7 +184,8 @@ export async function PUT(request: NextRequest) {
     }
     
     // Update using DatabaseService with proper schema
-    const updatedDoctor = await DatabaseService.updateDoctor(doctor.id, updateData as Partial<IDoctor>)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const updatedDoctor = await DatabaseService.updateDoctor(doctor.id, updateData as any)
     
     if (!updatedDoctor) {
       return NextResponse.json({ error: 'Failed to update doctor' }, { status: 500 })

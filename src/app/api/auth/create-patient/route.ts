@@ -34,25 +34,19 @@ export async function POST(request: NextRequest) {
       phone: formData.phone || user.phoneNumbers?.[0]?.phoneNumber || '+1 (555) 000-0000',
       dateOfBirth: new Date(formData.dateOfBirth || '1990-01-01'),
       gender: formData.gender || 'other',
-      address: {
-        street: formData.address?.street || 'Address to be updated',
-        city: formData.address?.city || 'City to be updated',
-        state: formData.address?.state || 'State to be updated',
-        zipCode: formData.address?.zipCode || '00000'
-      },
-      emergencyContact: {
-        name: formData.emergencyContact?.name || 'Emergency Contact to be updated',
-        phone: formData.emergencyContact?.phone || '+1 (555) 000-0000',
-        relationship: formData.emergencyContact?.relationship || 'Family'
-      },
+      street: formData.address?.street || 'Address to be updated',
+      city: formData.address?.city || 'City to be updated',
+      state: formData.address?.state || 'State to be updated',
+      zipCode: formData.address?.zipCode || '00000',
+      emergencyContactName: formData.emergencyContact?.name || 'Emergency Contact to be updated',
+      emergencyContactPhone: formData.emergencyContact?.phone || '+1 (555) 000-0000',
+      emergencyContactRelationship: formData.emergencyContact?.relationship || 'Family',
       medicalHistory: formData.medicalHistory ? formData.medicalHistory.split(',').map((item: string) => item.trim()) : [],
       allergies: formData.allergies ? formData.allergies.split(',').map((item: string) => item.trim()) : [],
       currentMedications: formData.currentMedications ? formData.currentMedications.split(',').map((item: string) => item.trim()) : [],
-      insuranceInfo: {
-        provider: formData.insuranceInfo?.provider || 'Insurance to be updated',
-        policyNumber: formData.insuranceInfo?.policyNumber || 'POL000000',
-        groupNumber: formData.insuranceInfo?.groupNumber || 'GRP000'
-      },
+      insuranceProvider: formData.insuranceInfo?.provider || 'Insurance to be updated',
+      insurancePolicyNumber: formData.insuranceInfo?.policyNumber || 'POL000000',
+      insuranceGroupNumber: formData.insuranceInfo?.groupNumber || 'GRP000',
       isActive: true
     }
 

@@ -8,7 +8,7 @@ async function debugRRule() {
     const doctor = await DatabaseService.getDoctorById(doctorId)
     
     if (doctor?.slots?.[0]) {
-      const slot = doctor.slots[0]
+      const slot = doctor.slots[0] as any
       console.log('RRULE string:', JSON.stringify(slot.rrule))
       console.log('RRULE length:', slot.rrule.length)
       console.log('RRULE bytes:', Buffer.from(slot.rrule).toString('hex'))

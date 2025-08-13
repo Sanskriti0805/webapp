@@ -97,7 +97,7 @@ export default function PatientPreJoin({
         mediaStream.getTracks().forEach((track) => track.stop());
       }
     };
-  }, []);
+  }, [mediaStream]);
 
   // Update media stream when video/audio settings change
   useEffect(() => {
@@ -112,7 +112,7 @@ export default function PatientPreJoin({
         audioTrack.enabled = audioEnabled;
       }
     }
-  }, [videoEnabled, audioEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [videoEnabled, audioEnabled, mediaStream]);
 
   const handleDeviceChange = async (
     deviceId: string,

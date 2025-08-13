@@ -155,7 +155,6 @@ export async function POST(request: NextRequest) {
     const fileExtension = fileName.split('.').pop()
 
     const s3Bucket = process.env.AWS_S3_BUCKET || 'test-livconnect-1'
-    const region = process.env.AWS_REGION || 'ap-south-1'
     
     console.log(`💾 [UPLOAD] Creating file metadata record...`);
     console.log(`🪣 [UPLOAD] Target S3 bucket: ${s3Bucket}`);

@@ -21,11 +21,12 @@ async function testDoctorAPI() {
     })
     
     if (doctor.slots && doctor.slots.length > 0) {
+      const slot = doctor.slots[0] as any
       console.log('First slot:', {
-        id: doctor.slots[0].id,
-        startDate: doctor.slots[0].startDate,
-        timeRanges: doctor.slots[0].timeRanges,
-        rrule: doctor.slots[0].rrule
+        id: slot.id,
+        startDate: slot.startDate,
+        timeRanges: slot.timeRanges,
+        rrule: slot.rrule
       })
     }
     

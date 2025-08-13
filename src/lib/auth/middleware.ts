@@ -9,7 +9,7 @@ export interface AuthenticatedUser {
   lastName?: string
   role: 'doctor' | 'patient' | null
   doctorRecord?: IDoctor
-  patientRecord?: any
+  patientRecord?: Patient
 }
 
 export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
@@ -20,7 +20,7 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     const role = user.unsafeMetadata?.role as 'doctor' | 'patient' | null
     
     let doctorRecord: IDoctor | undefined = undefined
-    let patientRecord: any = undefined
+    let patientRecord: Patient | undefined = undefined
 
     if (role === 'doctor') {
       const doctor = await DatabaseService.getDoctorByClerkUserId(user.id)

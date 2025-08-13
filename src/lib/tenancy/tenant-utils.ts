@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { TenantConfigService } from './tenant-config'
+import { TenantConfigService, TenantConfig } from './tenant-config'
 
 export class TenantUtils {
   /**
@@ -48,7 +48,8 @@ export class TenantUtils {
   /**
    * Validate tenant access for a user
    */
-  static validateTenantAccess(tenantId: string, userId: string): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  static validateTenantAccess(tenantId: string, _userId: string): boolean {
     // In a real implementation, you would check if the user has access to this tenant
     // This could involve checking user-tenant relationships in the database
     const tenantConfig = TenantConfigService.getTenantConfig(tenantId)

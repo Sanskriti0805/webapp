@@ -1,12 +1,14 @@
 import { RRuleSlotManager } from './src/lib/utils/rruleSlots'
+import { RRule } from 'rrule'
 
-// Test the availability generation with the doctor's actual RRULE
-const testRRULE = "DTSTART:20250101T000000Z\nRRULE:FREQ=WEEKLY;UNTIL=20251231T000000Z;INTERVAL=1;BYDAY=FR,SA"
-const timeRanges = [{ startTime: "09:00", endTime: "17:00" }]
+async function testAvailability() {
+  // Test the availability generation with the doctor's actual RRULE
+  const testRRULE = "DTSTART:20250101T000000Z\nRRULE:FREQ=WEEKLY;UNTIL=20251231T000000Z;INTERVAL=1;BYDAY=FR,SA"
+  const timeRanges = [{ startTime: "09:00", endTime: "17:00" }]
 
-console.log('Testing availability generation...')
-console.log('RRULE:', testRRULE)
-console.log('Time ranges:', timeRanges)
+  console.log('Testing availability generation...')
+  console.log('RRULE:', testRRULE)
+  console.log('Time ranges:', timeRanges)
 
 // Test with different date ranges
 const today = new Date()
@@ -18,11 +20,12 @@ console.log('Tomorrow:', tomorrow.toISOString().split('T')[0])
 console.log('Next week:', nextWeek.toISOString().split('T')[0])
 
 // Test availability generation for next 14 days
-const availability = RRuleSlotManager.generateAvailabilitySlots(
+const availability = await RRuleSlotManager.generateAvailabilitySlots(
   timeRanges,
   testRRULE,
   14, // maxDays
-  30  // sessionDuration
+  30, // sessionDuration
+  'test-doctor-id' // doctorId
 )
 
 console.log('\nGenerated availability:')
@@ -55,4 +58,8 @@ try {
   })
 } catch (error) {
   console.error('Error parsing RRULE:', error)
-} 
+}
+}
+
+// Run the test
+testAvailability().catch(console.error) 

@@ -35,7 +35,7 @@ async function addRruleColumn() {
         let rruleString = ''
         if (isRecurring && daysOfWeek.length > 0) {
           const weekdays = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
-          const byday = daysOfWeek.map(day => weekdays[day - 1]).join(',')
+          const byday = daysOfWeek.map((day: number) => weekdays[day - 1]).join(',')
           rruleString = `DTSTART:${startDate.toISOString().replace(/[-:]/g, '').split('.')[0]}Z\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=${byday}`
           
           if (repeatUntil) {

@@ -88,14 +88,8 @@ export async function POST(request: NextRequest) {
       accessCount: result.fileMetadata.accessCount,
       presignedUrl: result.presignedUrl,
       expiresAt: result.expiresAt,
-      patient: result.fileMetadata.patient ? {
-        id: result.fileMetadata.patient.id,
-        name: result.fileMetadata.patient.name
-      } : null,
-      doctor: result.fileMetadata.doctor ? {
-        id: result.fileMetadata.doctor.id,
-        name: result.fileMetadata.doctor.name
-      } : null
+      patient: null, // Patient info not included in metadata
+      doctor: null, // Doctor info not included in metadata
     })
 
   } catch (error) {
@@ -179,14 +173,8 @@ export async function GET(request: NextRequest) {
       isUpdated: fileMetadata.isUpdated,
       uploadedAt: fileMetadata.uploadedAt,
       accessCount: fileMetadata.accessCount,
-      patient: fileMetadata.patient ? {
-        id: fileMetadata.patient.id,
-        name: fileMetadata.patient.name
-      } : null,
-      doctor: fileMetadata.doctor ? {
-        id: fileMetadata.doctor.id,
-        name: fileMetadata.doctor.name
-      } : null
+      patient: null, // Patient info not included in metadata
+      doctor: null // Doctor info not included in metadata
     })
 
   } catch (error) {
