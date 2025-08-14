@@ -2292,8 +2292,8 @@ export default function EnhancedConsultationPage({
 
         {/* Enhanced Sidebar - Mobile Optimized */}
         <div className="flex-1 lg:flex-[1] xl:flex-[1] flex flex-col gap-4 lg:gap-6 min-w-0">
-          {/* Right rail: Suggestions before/during; Summary after completion */}
-          {isCancellationInProgress || !isConsultationCompleted() ? (
+          {/* Right rail: Suggestions only while live; Summary when ending or completed */}
+          {!isCancellationInProgress && !isConsultationCompleted() ? (
             <Card className="h-fit">
               <CardHeader className="pb-3 sm:pb-4">
                 <CardTitle className="flex items-center text-sm sm:text-base lg:text-lg">
@@ -2432,40 +2432,32 @@ export default function EnhancedConsultationPage({
                     </div>
                   )}
 
-                  {!summary ? (
-                    <p className="text-xs sm:text-sm text-gray-500">
-                      End the consultation to generate a summary
-                    </p>
-                  ) : (
-                    <>
-                      <motion.div
-                        variants={buttonHoverVariants}
-                        whileHover="hover"
-                        whileTap="tap"
-                      >
-                        <Button
-                          onClick={downloadMedicalReport}
-                          disabled={!uploadedPdfUuid || isDownloadingPdf}
-                          className="w-full h-9 text-xs sm:text-sm"
-                        >
-                          {isDownloadingPdf ? (
-                            <>
-                              <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
-                              Downloading...
-                            </>
-                          ) : (
-                            <>
-                              <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
-                              Download Medical Report
-                            </>
-                          )}
-                        </Button>
-                      </motion.div>
-                      <div className="prose prose-sm max-w-none text-xs sm:text-sm">
-                        <MarkdownDisplay content={summary} />
-                      </div>
-                    </>
-                  )}
+                  <motion.div
+                    variants={buttonHoverVariants}
+                    whileHover="hover"
+                    whileTap="tap"
+                  >
+                    <Button
+                      onClick={downloadMedicalReport}
+                      disabled={!uploadedPdfUuid || isDownloadingPdf}
+                      className="w-full h-9 text-xs sm:text-sm"
+                    >
+                      {isDownloadingPdf ? (
+                        <>
+                          <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
+                          Downloading...
+                        </>
+                      ) : (
+                        <>
+                          <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
+                          Download Medical Report
+                        </>
+                      )}
+                    </Button>
+                  </motion.div>
+                  <div className="prose prose-sm max-w-none text-xs sm:text-sm">
+                    <MarkdownDisplay content={summary} />
+                  </div>
                 </div>
               </CardContent>
             </Card>
