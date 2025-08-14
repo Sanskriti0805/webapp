@@ -30,12 +30,14 @@ export async function GET(
           select: {
             id: true,
             name: true,
+            email: true,
           },
         },
         doctor: {
           select: {
             id: true,
             name: true,
+            email: true,
           },
         },
       },
@@ -82,7 +84,9 @@ export async function GET(
       success: true,
       appointmentId: appointment.id,
       patientName: appointment.patient?.name || 'Unknown Patient',
+      patientEmail: appointment.patient?.email || null,
       doctorName: appointment.doctor?.name || 'Unknown Doctor',
+      doctorEmail: appointment.doctor?.email || null,
       fileName: result.fileMetadata.fileName,
       fileSize: result.fileMetadata.fileSize,
       presignedUrl: result.presignedUrl,
