@@ -18,7 +18,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Video, VideoOff, Mic, MicOff, Users } from "lucide-react";
+import {
+  Video,
+  VideoOff,
+  Mic,
+  MicOff,
+  Users,
+  Phone,
+  PhoneOff,
+} from "lucide-react";
 import { motion } from "framer-motion";
 import { forwardRef, useImperativeHandle } from "react";
 
@@ -29,6 +37,25 @@ interface DoctorVideoTileProps {
   onCallStart?: () => void;
   onCallEnd?: () => void;
   isConsultationCompleted?: boolean;
+  embedded?: boolean;
+  // Transcription controls (moved here from page)
+  onStartRecording?: () => void;
+  onPauseRecording?: () => void;
+  onStopRecording?: () => void;
+  onEndConsultation?: () => void;
+  onClearMessages?: () => void;
+  onDownloadTranscript?: () => void;
+  isRecording?: boolean;
+  recordingState?: "stopped" | "recording" | "paused";
+  transcriptConnectionStatus?:
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "error";
+  isGeneratingPdf?: boolean;
+  isUploadingPdf?: boolean;
+  consultationStartTime?: number | null;
+  messagesLength?: number;
 }
 
 export interface DoctorVideoTileRef {
@@ -51,6 +78,17 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
       onCallStart,
       onCallEnd,
       isConsultationCompleted = false,
+      embedded = false,
+      // transcription props
+      onStartRecording,
+      onEndConsultation,
+      onClearMessages,
+      onDownloadTranscript,
+      isRecording = false,
+      transcriptConnectionStatus = "disconnected",
+      isGeneratingPdf = false,
+      isUploadingPdf = false,
+      messagesLength = 0,
     },
     ref
   ) => {
@@ -64,6 +102,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
     const [isVideoEnabled, setIsVideoEnabled] = useState(true);
     const [isAudioEnabled, setIsAudioEnabled] = useState(true);
     // removed isConnecting UI state (handled externally)
+    const [isExpanded] = useState(true);
 
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -95,7 +134,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            roomName: `appointment-${appointmentId}`,
+            roomName: `${appointmentId}`,
             appointmentId,
             maxParticipants: 2,
           }),
@@ -112,7 +151,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            roomName: `appointment-${appointmentId}`,
+            roomName: `${appointmentId}`,
             participantName: doctorName,
             participantRole: "doctor",
           }),
@@ -151,6 +190,10 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
               width: 1280,
               height: 720,
             },
+          },
+          // Graceful disconnect; prevent auto-reconnect loops after end
+          reconnectPolicy: {
+            nextRetryDelayInMs: () => -1, // disable reconnects after manual end
           },
         });
 
@@ -644,11 +687,13 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
     return (
       <motion.div
         layout
-        drag
+        drag={!embedded}
         dragMomentum={false}
-        dragElastic={0.2}
+        dragElastic={embedded ? 0 : 0.2}
         className={
-          "fixed bottom-4 right-4 z-50 w-72 md:w-80 bg-white rounded-lg shadow-lg border"
+          embedded
+            ? "w-full bg-white rounded-lg shadow-sm border"
+            : "fixed bottom-4 right-4 z-50 w-72 md:w-80 bg-white rounded-lg shadow-lg border"
         }
       >
         <Card className="h-full">
@@ -679,34 +724,72 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                   </span>
                 </Badge>
               </div>
+              <div className="flex items-center gap-2">
+                {!isConnected && !isConsultationCompleted && (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={startCall}
+                    className="h-8"
+                  >
+                    <Phone className="h-3 w-3 md:mr-2" />
+                    <span className="hidden md:inline">Start</span>
+                  </Button>
+                )}
+                {isConnected && (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      // Delegate ending the entire consultation (transcription + video) to parent
+                      onEndConsultation?.();
+                    }}
+                    className="h-8"
+                  >
+                    <PhoneOff className="h-3 w-3 md:mr-2" />
+                    <span className="hidden md:inline">End</span>
+                  </Button>
+                )}
+                {/* Expand/Minimize removed; expanded by default */}
+              </div>
             </div>
           </CardHeader>
 
           <CardContent className="space-y-3 md:space-y-4 px-3 md:px-6">
             {!isConnected ? (
-              // Not connected state
-              <div className="text-center py-6 md:py-8 space-y-3 md:space-y-4">
-                <div className="w-12 h-12 md:w-16 md:h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto">
-                  <Video className="h-6 w-6 md:h-8 md:w-8 text-gray-400" />
-                </div>
-                <div className="px-4">
-                  <h3 className="font-medium text-gray-900 mb-1 text-sm md:text-base">
-                    {isConsultationCompleted
-                      ? "Consultation Ended"
-                      : "Ready to start consultation"}
-                  </h3>
-                  <p className="text-xs md:text-sm text-gray-500">
-                    {isConsultationCompleted
-                      ? "This consultation has been completed"
-                      : `Use Start Consultation to begin the video call with ${patientName}`}
-                  </p>
+              // Not connected state (respect expand)
+              <div
+                className={`flex items-center justify-center ${
+                  isExpanded
+                    ? "h-56 md:h-72 lg:h-[20rem]"
+                    : "h-32 md:h-40 lg:h-48"
+                } bg-gray-50 rounded-lg`}
+              >
+                <div className="text-center space-y-3 md:space-y-4 px-4">
+                  <div className="w-12 h-12 md:w-16 md:h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto">
+                    <Video className="h-6 w-6 md:h-8 md:w-8 text-gray-400" />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900 mb-1 text-sm md:text-base">
+                      {isConsultationCompleted
+                        ? "Consultation Ended"
+                        : "Ready to start consultation"}
+                    </h3>
+                    <p className="text-xs md:text-sm text-gray-500">
+                      {isConsultationCompleted
+                        ? "This consultation has been completed"
+                        : `Use Start Consultation to begin the video call with ${patientName}`}
+                    </p>
+                  </div>
                 </div>
               </div>
             ) : (
               // Connected state
               <div className="space-y-3 md:space-y-4">
                 {/* Video Participants */}
-                <div className={`grid gap-2 md:gap-3 grid-cols-1`}>
+                <div
+                  className={`grid gap-2 md:gap-3 ${participants.length >= 2 ? "grid-cols-2" : "grid-cols-1"}`}
+                >
                   {participants.map((participantInfo) => {
                     const isLocal =
                       participantInfo.participant === localParticipant;
@@ -715,7 +798,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                         key={participantInfo.participant.sid}
                         initial={{ opacity: 0, scale: 0.9 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className={`relative bg-gray-900 rounded-lg overflow-hidden h-32 md:h-40 lg:h-48`}
+                        className={`relative bg-gray-900 rounded-lg overflow-hidden ${isExpanded ? "h-80 md:h-[28rem] lg:h-[32rem]" : "h-48 md:h-64 lg:h-72"}`}
                       >
                         <video
                           ref={
@@ -795,6 +878,60 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                       {isAudioEnabled ? "Mic On" : "Mic Off"}
                     </span>
                   </Button>
+
+                  {/* Transcription controls */}
+                  {onStartRecording && !isRecording && (
+                    <Button
+                      size="sm"
+                      className="h-8 md:h-9"
+                      variant="default"
+                      onClick={onStartRecording}
+                      disabled={
+                        transcriptConnectionStatus === "connecting" ||
+                        isConsultationCompleted ||
+                        isGeneratingPdf ||
+                        isUploadingPdf
+                      }
+                    >
+                      {transcriptConnectionStatus === "connecting"
+                        ? "Connecting..."
+                        : "Start"}
+                    </Button>
+                  )}
+                  {/* Pause/Stop controls removed as unnecessary */}
+                  {/* End button removed from control row; header End handles termination */}
+                  {onClearMessages && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 md:h-9"
+                      onClick={onClearMessages}
+                      disabled={
+                        (messagesLength || 0) === 0 ||
+                        isConsultationCompleted ||
+                        isGeneratingPdf ||
+                        isUploadingPdf
+                      }
+                    >
+                      Clear
+                    </Button>
+                  )}
+                  {onDownloadTranscript && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 md:h-9"
+                      onClick={onDownloadTranscript}
+                      disabled={
+                        (messagesLength || 0) === 0 ||
+                        isConsultationCompleted ||
+                        isGeneratingPdf ||
+                        isUploadingPdf
+                      }
+                    >
+                      Download
+                    </Button>
+                  )}
                 </div>
 
                 {/* Participant List */}
