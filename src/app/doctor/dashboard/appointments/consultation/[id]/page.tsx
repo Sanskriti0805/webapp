@@ -3,6 +3,13 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { MarkdownDisplay } from "@/components/ui/markdown-display";
 import { MuscleInfoModal } from "@/components/ui/muscle-info-modal";
 import { useAppointment } from "@/context/AppointmentContext";
@@ -17,6 +24,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Download,
+  Info,
   FileText,
   Loader2,
   MessageSquare,
@@ -1308,6 +1316,145 @@ export default function EnhancedConsultationPage({
                     </div>
                   </Badge>
                 )}
+
+              {/* Info button to open Live Session Statistics */}
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    aria-label="Session info"
+                  >
+                    <Info className="h-4 w-4" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Live Session Statistics</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-3 sm:space-y-4">
+                    <div className="bg-gray-50 rounded-lg p-2 sm:p-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center space-x-2">
+                          <div
+                            className={cn(
+                              "w-2 h-2 rounded-full",
+                              connectionStatus === "connected"
+                                ? "bg-green-500"
+                                : connectionStatus === "connecting"
+                                  ? "bg-yellow-500"
+                                  : connectionStatus === "error"
+                                    ? "bg-red-500"
+                                    : "bg-gray-400"
+                            )}
+                          />
+                          <span className="text-xs sm:text-sm font-bold">
+                            {connectionStatus.charAt(0).toUpperCase() +
+                              connectionStatus.slice(1)}
+                          </span>
+                        </div>
+                        {speechDetected && (
+                          <span className="text-blue-600 flex items-center text-xs">
+                            <Volume2 className="h-3 w-3 mr-1" />
+                            <span className="hidden sm:inline">
+                              Speech Active
+                            </span>
+                            <span className="sm:hidden">Active</span>
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-600">
+                        <b>Features:</b> Diarization • Interim Results • VAD •
+                        Endpointing
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <motion.div
+                        className="text-center p-2 sm:p-3 bg-blue-50 rounded-lg"
+                        whileHover={{ scale: 1.02 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <div className="text-lg sm:text-xl lg:text-2xl font-bold text-blue-600">
+                          {messages.length}
+                        </div>
+                        <div className="text-xs text-blue-600">Messages</div>
+                      </motion.div>
+                      <motion.div
+                        className="text-center p-2 sm:p-3 bg-green-50 rounded-lg"
+                        whileHover={{ scale: 1.02 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <div className="text-lg sm:text-xl lg:text-2xl font-bold text-green-600">
+                          {[...new Set(messages.map((m) => m.speaker))].length}
+                        </div>
+                        <div className="text-xs text-green-600">Speakers</div>
+                      </motion.div>
+                    </div>
+
+                    <div className="space-y-2 text-xs sm:text-sm">
+                      <div className="flex justify-between">
+                        <span>Avg Confidence:</span>
+                        <span className="font-medium">
+                          {messages.length > 0
+                            ? Math.round(
+                                (messages.reduce(
+                                  (acc, msg) => acc + (msg.confidence || 0),
+                                  0
+                                ) /
+                                  messages.length) *
+                                  100
+                              )
+                            : 0}
+                          %
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Connection:</span>
+                        <span
+                          className={`font-medium capitalize ${connectionStatus === "connected" ? "text-green-600" : connectionStatus === "error" ? "text-red-600" : "text-gray-600"}`}
+                        >
+                          {connectionStatus}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Model:</span>
+                        <span className="font-medium">
+                          {metadata?.model_info?.name || "Nova-2-Medical"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 sm:pt-3 border-t">
+                      <div className="flex items-center justify-between text-xs">
+                        <span>Speech Detection:</span>
+                        <span
+                          className={`font-medium ${speechDetected ? "text-green-600" : "text-gray-400"}`}
+                        >
+                          {speechDetected ? "Active" : "Standby"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span>Interim Results:</span>
+                        <span
+                          className={`font-medium ${interimText ? "text-blue-600" : "text-gray-400"}`}
+                        >
+                          {interimText ? "Processing" : "Ready"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span>Current Speaker:</span>
+                        <span
+                          className={`font-medium ${currentSpeaker ? "text-purple-600" : "text-gray-400"}`}
+                        >
+                          {currentSpeaker || "None"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
         </div>
@@ -1362,6 +1509,145 @@ export default function EnhancedConsultationPage({
                     </div>
                   </Badge>
                 )}
+
+              {/* Info button (mobile) */}
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    aria-label="Session info"
+                  >
+                    <Info className="h-4 w-4" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Live Session Statistics</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-3 sm:space-y-4">
+                    <div className="bg-gray-50 rounded-lg p-2 sm:p-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center space-x-2">
+                          <div
+                            className={cn(
+                              "w-2 h-2 rounded-full",
+                              connectionStatus === "connected"
+                                ? "bg-green-500"
+                                : connectionStatus === "connecting"
+                                  ? "bg-yellow-500"
+                                  : connectionStatus === "error"
+                                    ? "bg-red-500"
+                                    : "bg-gray-400"
+                            )}
+                          />
+                          <span className="text-xs sm:text-sm font-bold">
+                            {connectionStatus.charAt(0).toUpperCase() +
+                              connectionStatus.slice(1)}
+                          </span>
+                        </div>
+                        {speechDetected && (
+                          <span className="text-blue-600 flex items-center text-xs">
+                            <Volume2 className="h-3 w-3 mr-1" />
+                            <span className="hidden sm:inline">
+                              Speech Active
+                            </span>
+                            <span className="sm:hidden">Active</span>
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-600">
+                        <b>Features:</b> Diarization • Interim Results • VAD •
+                        Endpointing
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <motion.div
+                        className="text-center p-2 sm:p-3 bg-blue-50 rounded-lg"
+                        whileHover={{ scale: 1.02 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <div className="text-lg sm:text-xl lg:text-2xl font-bold text-blue-600">
+                          {messages.length}
+                        </div>
+                        <div className="text-xs text-blue-600">Messages</div>
+                      </motion.div>
+                      <motion.div
+                        className="text-center p-2 sm:p-3 bg-green-50 rounded-lg"
+                        whileHover={{ scale: 1.02 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <div className="text-lg sm:text-xl lg:text-2xl font-bold text-green-600">
+                          {[...new Set(messages.map((m) => m.speaker))].length}
+                        </div>
+                        <div className="text-xs text-green-600">Speakers</div>
+                      </motion.div>
+                    </div>
+
+                    <div className="space-y-2 text-xs sm:text-sm">
+                      <div className="flex justify-between">
+                        <span>Avg Confidence:</span>
+                        <span className="font-medium">
+                          {messages.length > 0
+                            ? Math.round(
+                                (messages.reduce(
+                                  (acc, msg) => acc + (msg.confidence || 0),
+                                  0
+                                ) /
+                                  messages.length) *
+                                  100
+                              )
+                            : 0}
+                          %
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Connection:</span>
+                        <span
+                          className={`font-medium capitalize ${connectionStatus === "connected" ? "text-green-600" : connectionStatus === "error" ? "text-red-600" : "text-gray-600"}`}
+                        >
+                          {connectionStatus}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Model:</span>
+                        <span className="font-medium">
+                          {metadata?.model_info?.name || "Nova-2-Medical"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 sm:pt-3 border-t">
+                      <div className="flex items-center justify-between text-xs">
+                        <span>Speech Detection:</span>
+                        <span
+                          className={`font-medium ${speechDetected ? "text-green-600" : "text-gray-400"}`}
+                        >
+                          {speechDetected ? "Active" : "Standby"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span>Interim Results:</span>
+                        <span
+                          className={`font-medium ${interimText ? "text-blue-600" : "text-gray-400"}`}
+                        >
+                          {interimText ? "Processing" : "Ready"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span>Current Speaker:</span>
+                        <span
+                          className={`font-medium ${currentSpeaker ? "text-purple-600" : "text-gray-400"}`}
+                        >
+                          {currentSpeaker || "None"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
 
@@ -2179,146 +2465,7 @@ export default function EnhancedConsultationPage({
             </CardContent>
           </Card>
 
-          {/* Enhanced Session Stats - Mobile Optimized */}
-          <Card className="h-fit">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="text-sm sm:text-base lg:text-lg">
-                Live Session Statistics
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 sm:space-y-4 px-3 sm:px-6">
-              {/* Connection Status Section */}
-              <div className="bg-gray-50 rounded-lg p-2 sm:p-3">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center space-x-2">
-                    <div
-                      className={cn(
-                        "w-2 h-2 rounded-full",
-                        connectionStatus === "connected"
-                          ? "bg-green-500"
-                          : connectionStatus === "connecting"
-                            ? "bg-yellow-500"
-                            : connectionStatus === "error"
-                              ? "bg-red-500"
-                              : "bg-gray-400"
-                      )}
-                    />
-                    <span className="text-xs sm:text-sm font-bold">
-                      {connectionStatus.charAt(0).toUpperCase() +
-                        connectionStatus.slice(1)}
-                    </span>
-                  </div>
-                  {speechDetected && (
-                    <span className="text-blue-600 flex items-center text-xs">
-                      <Volume2 className="h-3 w-3 mr-1" />
-                      <span className="hidden sm:inline">Speech Active</span>
-                      <span className="sm:hidden">Active</span>
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs text-gray-600">
-                  <b>Features:</b> Diarization • Interim Results • VAD •
-                  Endpointing
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <motion.div
-                  className="text-center p-2 sm:p-3 bg-blue-50 rounded-lg"
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="text-lg sm:text-xl lg:text-2xl font-bold text-blue-600">
-                    {messages.length}
-                  </div>
-                  <div className="text-xs text-blue-600">Messages</div>
-                </motion.div>
-                <motion.div
-                  className="text-center p-2 sm:p-3 bg-green-50 rounded-lg"
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="text-lg sm:text-xl lg:text-2xl font-bold text-green-600">
-                    {[...new Set(messages.map((m) => m.speaker))].length}
-                  </div>
-                  <div className="text-xs text-green-600">Speakers</div>
-                </motion.div>
-              </div>
-
-              <div className="space-y-2 text-xs sm:text-sm">
-                <div className="flex justify-between">
-                  <span>Avg Confidence:</span>
-                  <span className="font-medium">
-                    {messages.length > 0
-                      ? Math.round(
-                          (messages.reduce(
-                            (acc, msg) => acc + (msg.confidence || 0),
-                            0
-                          ) /
-                            messages.length) *
-                            100
-                        )
-                      : 0}
-                    %
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Connection:</span>
-                  <span
-                    className={`font-medium capitalize ${
-                      connectionStatus === "connected"
-                        ? "text-green-600"
-                        : connectionStatus === "error"
-                          ? "text-red-600"
-                          : "text-gray-600"
-                    }`}
-                  >
-                    {connectionStatus}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Model:</span>
-                  <span className="font-medium">
-                    {metadata?.model_info?.name || "Nova-2-Medical"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Real-time indicators */}
-              <div className="pt-2 sm:pt-3 border-t">
-                <div className="flex items-center justify-between text-xs">
-                  <span>Speech Detection:</span>
-                  <span
-                    className={`font-medium ${
-                      speechDetected ? "text-green-600" : "text-gray-400"
-                    }`}
-                  >
-                    {speechDetected ? "Active" : "Standby"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span>Interim Results:</span>
-                  <span
-                    className={`font-medium ${
-                      interimText ? "text-blue-600" : "text-gray-400"
-                    }`}
-                  >
-                    {interimText ? "Processing" : "Ready"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span>Current Speaker:</span>
-                  <span
-                    className={`font-medium ${
-                      currentSpeaker ? "text-purple-600" : "text-gray-400"
-                    }`}
-                  >
-                    {currentSpeaker || "None"}
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          {/* Enhanced Session Stats - moved to header info dialog; removed from sidebar */}
         </div>
       </div>
 
