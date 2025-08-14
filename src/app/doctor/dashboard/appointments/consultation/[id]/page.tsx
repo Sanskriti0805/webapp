@@ -624,7 +624,12 @@ export default function EnhancedConsultationPage({
         ) {
           return;
         }
-        if (!isRecording && recordingState === "stopped") {
+        // Only auto-start for video mode; physical should be manual
+        if (
+          appointment?.mode === "video" &&
+          !isRecording &&
+          recordingState === "stopped"
+        ) {
           hasAutoStartedRef.current = true;
           await startConsultation();
         }
@@ -639,9 +644,29 @@ export default function EnhancedConsultationPage({
     recordingState,
     isCancellationInProgress,
     appointment?.status,
+    appointment?.mode,
   ]);
 
   // Pause/stop made redundant; single End handles full termination
+  const pauseRecording = () => {
+    console.log("⏸️ Pausing recording (physical)...");
+    setRecordingState("paused");
+    try {
+      stopStreaming();
+    } catch (e) {
+      console.warn("pause stopStreaming error:", e);
+    }
+  };
+
+  const stopRecording = () => {
+    console.log("⏹️ Stopping recording (physical)...");
+    setRecordingState("stopped");
+    try {
+      stopStreaming();
+    } catch (e) {
+      console.warn("stop stopStreaming error:", e);
+    }
+  };
 
   const endConsultation = async () => {
     // Block any auto-starts and stop streaming right away
@@ -1227,7 +1252,7 @@ export default function EnhancedConsultationPage({
 
   return (
     <motion.div
-      className="p-4 md:py-6 md:px-6 lg:py-8 lg:px-0 max-w-full overflow-x-hidden"
+      className="p-2 max-w-full overflow-x-hidden"
       variants={pageVariants}
       initial="initial"
       animate="in"
@@ -1780,8 +1805,10 @@ export default function EnhancedConsultationPage({
               messagesLength={messages.length}
             />
           )}
-          {/* Mobile-Optimized Recording Status */}
-          <Card className="h-fit hidden">
+          {/* Controls for in-person (physical) consultations */}
+          <Card
+            className={cn("h-fit", appointment.mode === "video" && "hidden")}
+          >
             <CardHeader className="pb-3 md:pb-4">
               <CardTitle className="flex items-center space-x-2 text-sm md:text-base lg:text-lg">
                 <Mic className="h-4 w-4 md:h-5 md:w-5" />
@@ -1792,9 +1819,9 @@ export default function EnhancedConsultationPage({
               </CardTitle>
             </CardHeader>
             <CardContent className="pb-3 md:pb-4">
-              <div className={cn(recordedAudio && "flex flex-col gap-3 mb-4")}>
+              <div className={cn(recordedAudio && "flex flex-col gap-4")}>
                 {/* Main Controls - Mobile Responsive */}
-                <div className="space-y-3">
+                <div className="flex flex-row justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Start/Pause Toggle Button */}
                     <motion.div
@@ -1803,7 +1830,9 @@ export default function EnhancedConsultationPage({
                       whileTap="tap"
                     >
                       <Button
-                        onClick={startConsultation}
+                        onClick={
+                          isRecording ? stopRecording : startConsultation
+                        }
                         disabled={
                           connectionStatus === "connecting" ||
                           isConsultationCompleted() ||
@@ -1821,10 +1850,36 @@ export default function EnhancedConsultationPage({
                         )}
                         {connectionStatus === "connecting"
                           ? "Connecting..."
-                          : "Start"}
+                          : isRecording
+                            ? "Stop"
+                            : "Start"}
                       </Button>
                     </motion.div>
-                    {/* Stop/Pause removed; End handles full termination */}
+                    {/* Pause / Stop visible only for physical mode */}
+                    {appointment.mode !== "video" && (
+                      <>
+                        <motion.div
+                          variants={buttonHoverVariants}
+                          whileHover="hover"
+                          whileTap="tap"
+                        >
+                          <Button
+                            onClick={pauseRecording}
+                            disabled={
+                              !isRecording ||
+                              isConsultationCompleted() ||
+                              isGeneratingPdf ||
+                              isUploadingPdf
+                            }
+                            variant="outline"
+                            size="sm"
+                            className="h-9 text-xs sm:text-sm"
+                          >
+                            Pause
+                          </Button>
+                        </motion.div>
+                      </>
+                    )}
 
                     {/* End Consultation Button */}
                     <motion.div
@@ -1897,18 +1952,6 @@ export default function EnhancedConsultationPage({
                         <span className="sm:hidden">Download</span>
                       </Button>
                     </motion.div>
-                  </div>
-
-                  {/* Status Badges Row - Mobile */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {currentSpeaker && (
-                      <Badge
-                        variant="outline"
-                        className="animate-pulse text-xs px-2 py-1"
-                      >
-                        Speaking: {currentSpeaker}
-                      </Badge>
-                    )}
                   </div>
                 </div>
 
@@ -2057,7 +2100,7 @@ export default function EnhancedConsultationPage({
           </Card>
 
           {/* Enhanced Messages Display - Mobile Optimized (hidden on lg; moved to right column on desktop) */}
-          <Card className="h-fit lg:hidden">
+          <Card className="h-fit">
             <CardHeader className="pb-3 sm:pb-4">
               <CardTitle className="flex items-center space-x-2 text-sm sm:text-base lg:text-lg">
                 <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -2299,10 +2342,9 @@ export default function EnhancedConsultationPage({
               </div>
             </CardContent>
           </Card>
-          {/* Suggestions moved to sidebar (mutually exclusive with summary) */}
         </div>
 
-        {/* Enhanced Sidebar - Mobile Optimized */}
+        {/* Enhanced Sidebar - Right column */}
         <div className="flex flex-col gap-4 lg:gap-6 min-w-0 lg:col-span-4">
           {/* Right rail: Suggestions only while live; Summary when ending or completed */}
           {!isCancellationInProgress && !isConsultationCompleted() ? (
@@ -2474,215 +2516,6 @@ export default function EnhancedConsultationPage({
               </CardContent>
             </Card>
           )}
-
-          {/* Live Conversation (desktop) */}
-          <Card className="h-fit hidden lg:block">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="flex items-center space-x-2 text-sm sm:text-base lg:text-lg">
-                <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span>Live Conversation</span>
-                {speechDetected && (
-                  <div className="w-2 h-2 sm:w-3 sm:h-3 bg-red-500 rounded-full animate-pulse" />
-                )}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-3 sm:px-6">
-              <div>
-                {(() => {
-                  type Message = (typeof messages)[number];
-                  type Group = { speaker: string; messages: Message[] };
-                  const groupedMessages: Group[] = [];
-                  let lastSpeaker: string | null = null;
-                  let currentGroup: Group | null = null;
-                  messages.forEach((msg: Message) => {
-                    if (msg.speaker !== lastSpeaker) {
-                      if (currentGroup) groupedMessages.push(currentGroup);
-                      currentGroup = { speaker: msg.speaker, messages: [msg] };
-                      lastSpeaker = msg.speaker;
-                    } else if (currentGroup) {
-                      currentGroup.messages.push(msg);
-                    }
-                  });
-                  if (currentGroup) groupedMessages.push(currentGroup);
-                  return (
-                    <div
-                      ref={messagesContainerRef}
-                      className="space-y-3 sm:space-y-4 max-h-[40vh] sm:max-h-[50vh] lg:max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100"
-                      onScroll={() => {
-                        if (!isUserScrolling) {
-                          setIsUserScrolling(true);
-                          setAutoScrollEnabled(false);
-                        }
-                      }}
-                      onMouseEnter={() => {
-                        setIsUserScrolling(true);
-                        setAutoScrollEnabled(false);
-                      }}
-                      onMouseLeave={() => {
-                        setIsUserScrolling(false);
-                        setAutoScrollEnabled(true);
-                      }}
-                    >
-                      {groupedMessages.map((group: Group) => {
-                        const relativeTime = consultationStartTime
-                          ? (group.messages[0].timestamp -
-                              consultationStartTime) /
-                            1000
-                          : 0;
-                        const isCurrentlyPlaying = group.messages.some(
-                          (msg: Message) => currentPlayingMessageId === msg.id
-                        );
-                        return (
-                          <div
-                            key={group.messages[0].id}
-                            id={`message-${group.messages[0].id}`}
-                            className={cn(
-                              "group relative mb-3 transition-all duration-300 cursor-pointer"
-                            )}
-                            onClick={() => {
-                              const firstMsg = group.messages[0];
-                              console.log(
-                                `🎵 Message clicked - Speaker: ${firstMsg.speaker}, Text: "${firstMsg.text.substring(0, 30)}...", relativeTime: ${relativeTime}s`
-                              );
-                              if (recordedAudio) {
-                                setCurrentPlayingMessageId(
-                                  group.messages[0].id
-                                );
-                                seekToTime(relativeTime);
-                              }
-                            }}
-                          >
-                            <div
-                              className={cn(
-                                "flex items-start gap-2 sm:gap-3",
-                                group.speaker === "Patient" &&
-                                  "flex-row-reverse"
-                              )}
-                            >
-                              <motion.div
-                                className={cn(
-                                  "flex-shrink-0 w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shadow-sm",
-                                  group.speaker === "Doctor"
-                                    ? "bg-gradient-to-br from-blue-500 to-blue-600"
-                                    : group.speaker === "Patient"
-                                      ? "bg-gradient-to-br from-green-500 to-green-600"
-                                      : "bg-gradient-to-br from-gray-400 to-gray-500"
-                                )}
-                                initial={{ scale: 0 }}
-                                animate={{ scale: 1 }}
-                                transition={{ delay: 0.1 }}
-                              >
-                                {group.speaker === "Doctor" ? (
-                                  <Stethoscope className="h-3 w-3 sm:h-4 sm:w-4 text-white" />
-                                ) : (
-                                  <User className="h-3 w-3 sm:h-4 sm:w-4 text-white" />
-                                )}
-                              </motion.div>
-                              <div className="flex-1 min-w-0">
-                                <div
-                                  className={cn(
-                                    "flex items-center gap-2 mb-1",
-                                    group.speaker === "Patient" &&
-                                      "flex-row-reverse"
-                                  )}
-                                >
-                                  <span
-                                    className={cn(
-                                      "font-semibold text-xs sm:text-sm",
-                                      group.speaker === "Doctor"
-                                        ? "text-blue-700"
-                                        : group.speaker === "Patient"
-                                          ? "text-green-700"
-                                          : "text-gray-700"
-                                    )}
-                                  >
-                                    {group.speaker}
-                                  </span>
-                                </div>
-                                <div
-                                  className={cn(
-                                    "relative rounded-2xl px-2 py-1 sm:px-3 sm:py-2 shadow-sm cursor-pointer transition-all duration-300 break-words",
-                                    group.speaker === "Doctor"
-                                      ? isCurrentlyPlaying
-                                        ? "bg-blue-200 border-2 border-blue-500 shadow-lg"
-                                        : "bg-blue-50 hover:bg-blue-100 border border-blue-200"
-                                      : isCurrentlyPlaying
-                                        ? "bg-green-200 border-2 border-green-500 shadow-lg"
-                                        : "bg-green-50 hover:bg-green-100 border border-green-200",
-                                    !isCurrentlyPlaying &&
-                                      "group-hover:shadow-md"
-                                  )}
-                                >
-                                  {group.messages.map((message: Message) => (
-                                    <p
-                                      key={message.id}
-                                      className="text-gray-800 leading-relaxed text-xs sm:text-sm mb-1 last:mb-0 break-words"
-                                    >
-                                      {highlightText(
-                                        message.text,
-                                        awsEntities,
-                                        muscleTerms
-                                      )}
-                                    </p>
-                                  ))}
-                                  <div
-                                    className={cn(
-                                      "flex items-center gap-1 mt-1 sm:mt-2 text-xs text-gray-500",
-                                      group.speaker === "Patient" &&
-                                        "flex-row-reverse"
-                                    )}
-                                  >
-                                    <span className="text-xs">
-                                      {consultationStartTime
-                                        ? `${Math.floor(relativeTime / 60)}:${String(Math.floor(relativeTime % 60)).padStart(2, "0")}`
-                                        : new Date(
-                                            group.messages[0].timestamp
-                                          ).toLocaleTimeString([], {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                          })}
-                                    </span>
-                                    {recordedAudio && (
-                                      <span className="flex items-center gap-1 text-blue-600 hover:text-blue-700 transition-colors">
-                                        <Volume2 className="h-3 w-3" />
-                                        <span className="hidden sm:inline text-xs">
-                                          Click to seek
-                                        </span>
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-
-                {messages.length === 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="text-center text-gray-500 py-6 sm:py-8 lg:py-12"
-                  >
-                    <MessageSquare className="h-8 w-8 sm:h-12 sm:w-12 lg:h-16 lg:w-16 mx-auto mb-2 sm:mb-4 opacity-30" />
-                    <h3 className="text-sm sm:text-base lg:text-lg font-medium mb-1 sm:mb-2">
-                      Ready for Real-time Transcription
-                    </h3>
-                    <p className="text-xs sm:text-sm lg:text-base px-4">
-                      Click &quot;Start Recording&quot; to begin live
-                      transcription.
-                    </p>
-                  </motion.div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Enhanced Session Stats - moved to header info dialog; removed from sidebar */}
         </div>
       </div>
 
