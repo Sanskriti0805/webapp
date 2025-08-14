@@ -186,6 +186,10 @@ export default function EnhancedConsultationPage({
     ) => {
       if (isGeneratingQuestions) return;
 
+      // Avoid generating during/after ending
+      if (isCancellationInProgress || appointment?.status === "completed")
+        return;
+
       // Use provided finalMessages (should always be provided now)
       if (!finalMessages || finalMessages.length === 0) return;
 
@@ -211,7 +215,7 @@ export default function EnhancedConsultationPage({
         setIsGeneratingQuestions(false);
       }
     },
-    [isGeneratingQuestions]
+    [isGeneratingQuestions, appointment?.status, isCancellationInProgress]
   ); // Keep only isGeneratingQuestions as dependency
 
   const initializeAudio = useCallback(() => {
@@ -336,20 +340,17 @@ export default function EnhancedConsultationPage({
       finalMessagesRef.current
     );
 
-    // Only generate questions if we have new final messages
-    if (
-      finalMessagesCount > finalMessagesRef.current &&
-      finalMessagesCount > 3 &&
-      finalMessagesCount % 3 === 0
-    ) {
-      // Less frequent generation (every 3 messages instead of 2)
+    // Generate suggestions early and often: after 1st message and then every 2 new final messages
+    const hasNewFinals = finalMessagesCount > finalMessagesRef.current;
+    const shouldGenerate =
+      hasNewFinals &&
+      (finalMessagesCount === 1 || finalMessagesCount % 2 === 0);
 
-      // Clear existing timeout
+    if (shouldGenerate) {
       if (questionGenerationTimeoutRef.current) {
         clearTimeout(questionGenerationTimeoutRef.current);
       }
 
-      // Debounce the question generation by 2 seconds
       questionGenerationTimeoutRef.current = setTimeout(() => {
         console.log(
           "🤖 Generating questions for",
@@ -358,10 +359,9 @@ export default function EnhancedConsultationPage({
         );
         generateQuestions(finalMessages);
         finalMessagesRef.current = finalMessagesCount;
-      }, 2000);
+      }, 1200);
     }
 
-    // Cleanup timeout on unmount
     return () => {
       if (questionGenerationTimeoutRef.current) {
         clearTimeout(questionGenerationTimeoutRef.current);
@@ -2287,9 +2287,13 @@ export default function EnhancedConsultationPage({
               </div>
             </CardContent>
           </Card>
-          {(isRecording ||
-            recordingState !== "stopped" ||
-            suggestedQuestions.length > 0) && (
+          {/* Suggestions moved to sidebar (mutually exclusive with summary) */}
+        </div>
+
+        {/* Enhanced Sidebar - Mobile Optimized */}
+        <div className="flex-1 lg:flex-[1] xl:flex-[1] flex flex-col gap-4 lg:gap-6 min-w-0">
+          {/* Right rail: Suggestions before/during; Summary after completion */}
+          {isCancellationInProgress || !isConsultationCompleted() ? (
             <Card className="h-fit">
               <CardHeader className="pb-3 sm:pb-4">
                 <CardTitle className="flex items-center text-sm sm:text-base lg:text-lg">
@@ -2321,7 +2325,6 @@ export default function EnhancedConsultationPage({
                                 whileHover={{ scale: 1.01 }}
                                 className="text-xs text-gray-600 p-2 bg-gray-50 rounded cursor-pointer hover:bg-gray-100 transition-colors break-words"
                                 onClick={() => {
-                                  // Copy to clipboard
                                   navigator.clipboard.writeText(question);
                                 }}
                               >
@@ -2358,112 +2361,115 @@ export default function EnhancedConsultationPage({
                 )}
               </CardContent>
             </Card>
-          )}
-        </div>
-
-        {/* Enhanced Sidebar - Mobile Optimized */}
-        <div className="flex-1 lg:flex-[1] xl:flex-[1] flex flex-col gap-4 lg:gap-6 min-w-0">
-          {/* AI Summary */}
-          <Card className="h-fit">
-            <CardHeader className="pb-3 sm:pb-4">
-              <CardTitle className="flex items-center space-x-2 text-sm sm:text-base lg:text-lg">
-                <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span>AI Medical Summary</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-3 sm:px-6">
-              <div className="space-y-3 sm:space-y-4">
-                {/* PDF Generation Status */}
-                {(isGeneratingPdf || isUploadingPdf) && (
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2">
-                      <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
-                      <span className="text-blue-700 text-sm font-medium">
-                        {pdfGenerationMessage || "Processing..."}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* PDF Generation Error */}
-                {pdfGenerationMessage &&
-                  !isGeneratingPdf &&
-                  !isUploadingPdf &&
-                  pdfGenerationMessage.includes("Error") && (
-                    <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+          ) : (
+            <Card className="h-fit">
+              <CardHeader className="pb-3 sm:pb-4">
+                <CardTitle className="flex items-center space-x-2 text-sm sm:text-base lg:text-lg">
+                  <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
+                  <span>AI Medical Summary</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-3 sm:px-6">
+                <div className="space-y-3 sm:space-y-4">
+                  {/* Show a loading state immediately after ending, before summary is ready */}
+                  {isCancellationInProgress && !summary && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                       <div className="flex items-center space-x-2">
-                        <AlertCircle className="h-4 w-4 text-red-600" />
-                        <span className="text-red-700 text-sm">
-                          {pdfGenerationMessage}
+                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
+                        <span className="text-blue-700 text-sm font-medium">
+                          Generating summary...
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {(isGeneratingPdf || isUploadingPdf) && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2">
+                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
+                        <span className="text-blue-700 text-sm font-medium">
+                          {pdfGenerationMessage || "Processing..."}
                         </span>
                       </div>
                     </div>
                   )}
 
-                {/* PDF Generation Success */}
-                {pdfGenerationMessage &&
-                  !isGeneratingPdf &&
-                  !isUploadingPdf &&
-                  !pdfGenerationMessage.includes("Error") && (
-                    <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                  {pdfGenerationMessage &&
+                    !isGeneratingPdf &&
+                    !isUploadingPdf &&
+                    pdfGenerationMessage.includes("Error") && (
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                        <div className="flex items-center space-x-2">
+                          <AlertCircle className="h-4 w-4 text-red-600" />
+                          <span className="text-red-700 text-sm">
+                            {pdfGenerationMessage}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                  {pdfGenerationMessage &&
+                    !isGeneratingPdf &&
+                    !isUploadingPdf &&
+                    !pdfGenerationMessage.includes("Error") && (
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-2 h-2 bg-green-600 rounded-full" />
+                          <span className="text-green-700 text-sm">
+                            {pdfGenerationMessage}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                  {isConsultationCompleted() && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                       <div className="flex items-center space-x-2">
-                        <div className="w-2 h-2 bg-green-600 rounded-full" />
-                        <span className="text-green-700 text-sm">
-                          {pdfGenerationMessage}
+                        <div className="w-2 h-2 bg-blue-600 rounded-full" />
+                        <span className="text-blue-700 text-sm font-medium">
+                          Consultation completed.
                         </span>
                       </div>
                     </div>
                   )}
 
-                {/* Consultation Completed Message */}
-                {isConsultationCompleted() && (
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 bg-blue-600 rounded-full" />
-                      <span className="text-blue-700 text-sm font-medium">
-                        Consultation completed.
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {!summary ? (
-                  <p className="text-xs sm:text-sm text-gray-500">
-                    End the consultation to generate a summary
-                  </p>
-                ) : (
-                  <>
-                    <motion.div
-                      variants={buttonHoverVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                    >
-                      <Button
-                        onClick={downloadMedicalReport}
-                        disabled={!uploadedPdfUuid || isDownloadingPdf}
-                        className="w-full h-9 text-xs sm:text-sm"
+                  {!summary ? (
+                    <p className="text-xs sm:text-sm text-gray-500">
+                      End the consultation to generate a summary
+                    </p>
+                  ) : (
+                    <>
+                      <motion.div
+                        variants={buttonHoverVariants}
+                        whileHover="hover"
+                        whileTap="tap"
                       >
-                        {isDownloadingPdf ? (
-                          <>
-                            <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
-                            Downloading...
-                          </>
-                        ) : (
-                          <>
-                            <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
-                            Download Medical Report
-                          </>
-                        )}
-                      </Button>
-                    </motion.div>
-                    <div className="prose prose-sm max-w-none text-xs sm:text-sm">
-                      <MarkdownDisplay content={summary} />
-                    </div>
-                  </>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                        <Button
+                          onClick={downloadMedicalReport}
+                          disabled={!uploadedPdfUuid || isDownloadingPdf}
+                          className="w-full h-9 text-xs sm:text-sm"
+                        >
+                          {isDownloadingPdf ? (
+                            <>
+                              <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
+                              Downloading...
+                            </>
+                          ) : (
+                            <>
+                              <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
+                              Download Medical Report
+                            </>
+                          )}
+                        </Button>
+                      </motion.div>
+                      <div className="prose prose-sm max-w-none text-xs sm:text-sm">
+                        <MarkdownDisplay content={summary} />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Enhanced Session Stats - moved to header info dialog; removed from sidebar */}
         </div>
