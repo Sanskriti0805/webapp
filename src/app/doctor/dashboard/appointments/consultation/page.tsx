@@ -268,7 +268,7 @@ const ConsultationPage: React.FC = () => {
                             ) : (
                               <>
                                 <Download className="h-3 w-3 mr-1" />
-                                Download Summary
+                                Download Report
                               </>
                             )}
                           </Button>
@@ -282,12 +282,12 @@ const ConsultationPage: React.FC = () => {
                             {emailSending[appointment.id]?.patient ? (
                               <>
                                 <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                                Emailing patient summary...
+                                Emailing patient report...
                               </>
                             ) : (
                               <>
                                 <Mail className="h-3 w-3 mr-1" />
-                                Email Summary to Patient
+                                Email Report to Patient
                               </>
                             )}
                           </Button>
@@ -301,12 +301,12 @@ const ConsultationPage: React.FC = () => {
                             {emailSending[appointment.id]?.doctor ? (
                               <>
                                 <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                                Emailing your summary...
+                                Emailing your report...
                               </>
                             ) : (
                               <>
                                 <Mail className="h-3 w-3 mr-1" />
-                                Email Summary to Me
+                                Email Report to Me
                               </>
                             )}
                           </Button>
