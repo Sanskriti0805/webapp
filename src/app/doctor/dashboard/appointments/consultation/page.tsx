@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Play, Calendar, Clock, Sparkles, Check, Loader2, Download } from "lucide-react";
+import { Play, Calendar, Clock, Sparkles, Check, Loader2, Download, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAppointment } from "../../../../../context/AppointmentContext";
 import { useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ const ConsultationPage: React.FC = () => {
   const { setAppointment } = useAppointment();
   const router = useRouter();
   const [downloadingAppointments, setDownloadingAppointments] = useState<Set<string>>(new Set());
+  const [emailSending, setEmailSending] = useState<Record<string, { patient: boolean; doctor: boolean }>>({});
 
   const handleStartConsultation = (appointment: AppointmentDisplay) => {
     setAppointment(appointment);
@@ -63,6 +64,65 @@ const ConsultationPage: React.FC = () => {
         newSet.delete(appointmentId);
         return newSet;
       });
+    }
+  };
+
+  const sendEmail = async (
+    appointmentId: string,
+    target: 'patient' | 'doctor'
+  ) => {
+    try {
+      setEmailSending(prev => ({
+        ...prev,
+        [appointmentId]: { patient: target === 'patient' ? true : prev[appointmentId]?.patient || false, doctor: target === 'doctor' ? true : prev[appointmentId]?.doctor || false }
+      }));
+
+      // First, get the summary details (names, emails, presigned URL)
+      const summaryRes = await fetch(`/api/doctors/appointments/${appointmentId}/consultation-summary`);
+      const summary = await summaryRes.json();
+      console.log('summary--------------------', summary)
+      if (!summary.success) {
+        throw new Error(summary.error || 'Failed to get consultation summary');
+      }
+
+      const endpoint = target === 'patient' ? '/api/mail-to-patient' : '/api/mail-to-doctor';
+      const payload = {
+        patientName: summary.patientName,
+        patientEmail: summary.patientEmail || 'no-reply@example.com',
+        toEmail: target === 'patient' ? (summary.patientEmail || '') : (summary.doctorEmail || ''),
+        presignedUrl: summary.presignedUrl,
+        subject: target === 'patient'
+          ? `Your Consultation Report - ${summary.patientName}`
+          : `Consultation Report for ${summary.patientName}`,
+      };
+
+      if (!payload.toEmail) {
+        throw new Error('Missing recipient email');
+      }
+
+      console.log('payload--------------------', payload)
+      
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'Failed to send email');
+      }
+
+      console.log(`✅ Email sent to ${target}`);
+     // alert(`Email sent to ${target === 'patient' ? 'patient' : 'you'}.`);
+
+    } catch (error) {
+      console.error('❌ Error sending email:', error);
+     // alert('Failed to send email. Please try again.');
+    } finally {
+      setEmailSending(prev => ({
+        ...prev,
+        [appointmentId]: { patient: target === 'patient' ? false : prev[appointmentId]?.patient || false, doctor: target === 'doctor' ? false : prev[appointmentId]?.doctor || false }
+      }));
     }
   };
 
@@ -209,6 +269,44 @@ const ConsultationPage: React.FC = () => {
                               <>
                                 <Download className="h-3 w-3 mr-1" />
                                 Download Summary
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => sendEmail(appointment.id, 'patient')}
+                            disabled={!!emailSending[appointment.id]?.patient}
+                            className="w-full sm:w-auto"
+                          >
+                            {emailSending[appointment.id]?.patient ? (
+                              <>
+                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                Emailing patient summary...
+                              </>
+                            ) : (
+                              <>
+                                <Mail className="h-3 w-3 mr-1" />
+                                Email Summary to Patient
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => sendEmail(appointment.id, 'doctor')}
+                            disabled={!!emailSending[appointment.id]?.doctor}
+                            className="w-full sm:w-auto"
+                          >
+                            {emailSending[appointment.id]?.doctor ? (
+                              <>
+                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                Emailing your summary...
+                              </>
+                            ) : (
+                              <>
+                                <Mail className="h-3 w-3 mr-1" />
+                                Email Summary to Me
                               </>
                             )}
                           </Button>
