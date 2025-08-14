@@ -1,6 +1,15 @@
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+let resendClient: Resend | null = null;
+function getResend(): Resend {
+  if (resendClient) return resendClient;
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error('RESEND_API_KEY is not configured');
+  }
+  resendClient = new Resend(apiKey);
+  return resendClient;
+}
 
 export interface AppointmentEmailData {
   patientName: string;
@@ -96,6 +105,7 @@ export async function sendAppointmentConfirmationEmail(data: AppointmentEmailDat
       </div>
     `;
 
+    const resend = getResend();
     const { data: emailResult, error } = await resend.emails.send({
       from: 'Clinic <noreply@clinic.com>',
       to: [patientEmail],
@@ -161,6 +171,7 @@ export async function sendAppointmentReminderEmail(data: AppointmentEmailData) {
       </div>
     `;
 
+    const resend = getResend();
     const { data: emailResult, error } = await resend.emails.send({
       from: 'Clinic <noreply@clinic.com>',
       to: [patientEmail],
