@@ -1,35 +1,49 @@
-"use client"
+"use client";
 
-import { useUser } from '@clerk/nextjs'
-import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Stethoscope, ArrowRight, Calendar, Users, Clock, MapPin } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { useUser } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Stethoscope,
+  ArrowRight,
+  Calendar,
+  Users,
+  Clock,
+  MapPin,
+} from "lucide-react";
+import { motion } from "framer-motion";
+import { Logo } from "@/components/ui/logo";
 
 export default function Home() {
-  const { isLoaded, isSignedIn, user } = useUser()
-  const router = useRouter()
+  const { isLoaded, isSignedIn, user } = useUser();
+  const router = useRouter();
 
   useEffect(() => {
     if (isLoaded && isSignedIn && user) {
       // Redirect all users to doctor dashboard
-      router.push('/doctor/dashboard')
+      router.push("/doctor/dashboard");
     }
-  }, [isLoaded, isSignedIn, user, router])
+  }, [isLoaded, isSignedIn, user, router]);
 
   if (!isLoaded) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
         <div className="text-lg">Loading...</div>
       </div>
-    )
+    );
   }
 
   if (isSignedIn) {
-    return null // Will be redirected by useEffect
+    return null; // Will be redirected by useEffect
   }
 
   return (
@@ -55,7 +69,10 @@ export default function Home() {
       <div className="relative z-20 p-4">
         <div className="flex justify-end">
           <Link href="/doctor/sign-in">
-            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+            <Button
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
               <Stethoscope className="h-4 w-4 mr-2" />
               Provider Portal
             </Button>
@@ -68,21 +85,25 @@ export default function Home() {
         <motion.div
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: 'easeOut' }}
+          transition={{ duration: 0.7, ease: "easeOut" }}
           className="w-full max-w-4xl space-y-8"
         >
           {/* Header */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.7, ease: 'easeOut' }}
+            transition={{ delay: 0.2, duration: 0.7, ease: "easeOut" }}
             className="text-center space-y-4"
           >
+            <div className="flex justify-center mb-6">
+              <Logo size="lg" />
+            </div>
             <h1 className="text-4xl md:text-6xl font-bold text-gray-900 dark:text-white">
               Welcome to <span className="text-blue-600">HealthCare</span>
             </h1>
             <p className="text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
-              Quick and easy appointment booking with our healthcare professionals
+              Quick and easy appointment booking with our healthcare
+              professionals
             </p>
           </motion.div>
 
@@ -90,7 +111,7 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.7, ease: 'easeOut' }}
+            transition={{ delay: 0.4, duration: 0.7, ease: "easeOut" }}
             className="max-w-2xl mx-auto"
           >
             <Card className="group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 border-0 shadow-lg bg-white/80 backdrop-blur-sm">
@@ -98,9 +119,12 @@ export default function Home() {
                 <div className="mx-auto w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-blue-200 transition-colors">
                   <Calendar className="h-10 w-10 text-blue-600" />
                 </div>
-                <CardTitle className="text-3xl font-bold text-gray-900">Book Your Appointment</CardTitle>
+                <CardTitle className="text-3xl font-bold text-gray-900">
+                  Book Your Appointment
+                </CardTitle>
                 <CardDescription className="text-gray-600 text-lg">
-                  Quick and easy appointment booking with our healthcare professionals
+                  Quick and easy appointment booking with our healthcare
+                  professionals
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -108,15 +132,21 @@ export default function Home() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
                   <div className="flex flex-col items-center space-y-2">
                     <Users className="h-6 w-6 text-blue-600" />
-                    <span className="text-sm font-medium text-gray-700">No Account Required</span>
+                    <span className="text-sm font-medium text-gray-700">
+                      No Account Required
+                    </span>
                   </div>
                   <div className="flex flex-col items-center space-y-2">
                     <Clock className="h-6 w-6 text-blue-600" />
-                    <span className="text-sm font-medium text-gray-700">Instant Booking</span>
+                    <span className="text-sm font-medium text-gray-700">
+                      Instant Booking
+                    </span>
                   </div>
                   <div className="flex flex-col items-center space-y-2">
                     <MapPin className="h-6 w-6 text-blue-600" />
-                    <span className="text-sm font-medium text-gray-700">Online Consultation</span>
+                    <span className="text-sm font-medium text-gray-700">
+                      Online Consultation
+                    </span>
                   </div>
                 </div>
 
@@ -129,7 +159,8 @@ export default function Home() {
                     </Button>
                   </Link>
                   <p className="text-xs text-gray-500 text-center">
-                    Secure payment processing • 24/7 availability • Professional healthcare
+                    Secure payment processing • 24/7 availability • Professional
+                    healthcare
                   </p>
                 </div>
               </CardContent>
@@ -138,5 +169,5 @@ export default function Home() {
         </motion.div>
       </div>
     </div>
-  )
+  );
 }

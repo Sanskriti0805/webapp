@@ -5,11 +5,8 @@ import {
   Calendar,
   CreditCard,
   FileText,
-  Heart,
-  Hospital,
   LayoutDashboard,
   Users,
-  Activity,
   Pill,
   Clock,
   BookOpen,
@@ -19,11 +16,11 @@ import {
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { Logo } from "@/components/ui/logo";
 
 import { NavMain } from "@/components/nav-main";
 //import { NavProjects } from "@/components/nav-projects";
 import { NavUser } from "@/components/nav-user";
-import { TeamSwitcher } from "@/components/team-switcher";
 import {
   Sidebar,
   SidebarContent,
@@ -41,24 +38,6 @@ const data = {
     name: "Dr. Neeraj Rohilla",
     email: "sarah.johnson@clinic.com",
   },
-  clinics: [
-    {
-      name: "Main Clinic",
-      logo: Hospital,
-      plan: "Premium",
-      isActive: true,
-    },
-    {
-      name: "Downtown Branch",
-      logo: Heart,
-      plan: "Standard",
-    },
-    {
-      name: "Emergency Care",
-      logo: Activity,
-      plan: "Professional",
-    },
-  ],
   navMain: [
     {
       title: "Dashboard",
@@ -107,7 +86,6 @@ const data = {
           title: "Consultation",
           url: "/doctor/dashboard/appointments/consultation",
         },
-        
       ],
     },
     {
@@ -220,13 +198,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
-        <TeamSwitcher teams={data.clinics} />
+        {/* Logo branding */}
+        <div className="flex items-center justify-center p-4">
+          <Logo size="md" />
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <motion.div
           initial={{ opacity: 0, x: -30 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
           className="h-full"
         >
           <NavMain items={data.navMain} />
@@ -244,20 +225,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 animate="expanded"
                 exit="collapsed"
               >
-
-
                 <motion.div variants={footerItemVariants}>
-                  <SidebarMenuItem className="hidden">
-                    
-                  </SidebarMenuItem>
+                  <SidebarMenuItem className="hidden"></SidebarMenuItem>
                 </motion.div>
               </motion.div>
             </AnimatePresence>
           ) : (
             // Collapsed state - show only icons
             <>
-
-
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Search">
                   <Link
@@ -283,7 +258,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarFooter>
       <SidebarRail />
       <style jsx global>{`
-        .sidebar, .Sidebar, .sidebar-content, .SidebarContent {
+        .sidebar,
+        .Sidebar,
+        .sidebar-content,
+        .SidebarContent {
           background: rgba(255, 255, 255, 0.75) !important;
           backdrop-filter: blur(16px) !important;
           box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07) !important;

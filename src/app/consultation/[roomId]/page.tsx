@@ -8,6 +8,7 @@ import PatientMeetingRoom from "@/components/video/PatientMeetingRoom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle, Home } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 
 interface ConsultationPageProps {
   params: Promise<{ roomId: string }>;
@@ -147,6 +148,9 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
         <div className="text-center">
+          <div className="flex justify-center mb-6">
+            <Logo size="lg" />
+          </div>
           <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mx-auto mb-4"></div>
           <h2 className="text-xl font-semibold text-gray-900 mb-2">
             Loading consultation...
@@ -165,6 +169,9 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
       <div className="min-h-screen bg-gradient-to-br from-red-50 to-rose-100 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
+            <div className="flex justify-center mb-4">
+              <Logo size="md" />
+            </div>
             <div className="mx-auto mb-4 p-3 bg-red-100 rounded-full w-fit">
               <AlertCircle className="h-6 w-6 text-red-600" />
             </div>
@@ -195,6 +202,9 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
       <div className="min-h-screen bg-gradient-to-br from-green-50 to-emerald-100 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
+            <div className="flex justify-center mb-4">
+              <Logo size="md" />
+            </div>
             <CardTitle className="text-green-600">Consultation Ended</CardTitle>
           </CardHeader>
           <CardContent className="text-center space-y-4">

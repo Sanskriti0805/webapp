@@ -17,6 +17,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { Logo } from "@/components/ui/logo";
 
 interface PatientPreJoinProps {
   patientName: string;
@@ -233,6 +234,9 @@ export default function PatientPreJoin({
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
+            <div className="flex justify-center mb-4">
+              <Logo size="md" />
+            </div>
             <CardTitle className="text-red-600">
               Camera and Microphone Access Required
             </CardTitle>
@@ -260,6 +264,9 @@ export default function PatientPreJoin({
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-8"
         >
+          <div className="flex justify-center mb-6">
+            <Logo size="lg" />
+          </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
             Ready to Join Your Consultation?
           </h1>

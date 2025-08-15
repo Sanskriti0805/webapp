@@ -1,4 +1,4 @@
-import { Heart } from "lucide-react";
+import Image from "next/image";
 
 interface LogoProps {
   size?: "sm" | "md" | "lg";
@@ -24,10 +24,14 @@ export function Logo({
   };
 
   const icon = (
-    <div
-      className={`flex items-center justify-center rounded-full bg-blue-600 text-white ${sizeClasses[size]}`}
-    >
-      <Heart className={`${sizeClasses[size]} p-1`} />
+    <div className={sizeClasses[size]}>
+      <Image
+        src="/Logo1.svg"
+        alt="Clinix Logo"
+        width={size === "sm" ? 24 : size === "md" ? 32 : 48}
+        height={size === "sm" ? 24 : size === "md" ? 32 : 48}
+        className="w-full h-full"
+      />
     </div>
   );
 

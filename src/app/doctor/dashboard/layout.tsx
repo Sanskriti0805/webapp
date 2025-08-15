@@ -17,8 +17,9 @@ import {
 import { ReactNode, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { generateBreadcrumbs } from "@/lib/utils";
+import { Logo } from "@/components/ui/logo";
 
-import { useUser } from '@clerk/nextjs';
+import { useUser } from "@clerk/nextjs";
 
 const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
   const pathname = usePathname();
@@ -35,9 +36,9 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
   // Role validation - redirect if not doctor
   useEffect(() => {
     if (isLoaded && user) {
-      const userRole = user.unsafeMetadata?.role as string
-      if (userRole && userRole !== 'doctor') {
-        router.push('/doctor/dashboard')
+      const userRole = user.unsafeMetadata?.role as string;
+      if (userRole && userRole !== "doctor") {
+        router.push("/doctor/dashboard");
       }
     }
   }, [isLoaded, user, router]);
@@ -47,10 +48,10 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-lg">Loading...</div>
       </div>
-    )
+    );
   }
 
-  console.log(breadcrumbs)
+  console.log(breadcrumbs);
   return (
     <SidebarProvider className="p-2">
       <AppSidebar />
@@ -64,6 +65,7 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
                   orientation="vertical"
                   className="mr-2 data-[orientation=vertical]:h-4 bg-gray-200/60"
                 />
+                <Logo size="sm" variant="icon" className="mr-4" />
                 <Breadcrumb>
                   <BreadcrumbList>
                     {breadcrumbs.map((crumb, index) => (
