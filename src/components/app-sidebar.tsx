@@ -198,10 +198,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
-        {/* Logo branding */}
-        <div className="flex items-center justify-center p-4">
-          <Logo size="md" />
-        </div>
+        {/* Logo branding - only show when expanded */}
+        {state === "expanded" ? (
+          <div className="flex items-center justify-center p-4">
+            <Logo size="md" />
+          </div>
+        ) : (
+          <div className="flex items-center justify-center p-4">
+            <Logo size="sm" variant="icon" />
+          </div>
+        )}
       </SidebarHeader>
       <SidebarContent>
         <motion.div
