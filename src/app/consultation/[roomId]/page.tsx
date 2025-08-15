@@ -105,7 +105,7 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
     try {
       setCurrentStep("loading");
 
-      // Create LiveKit room instance
+      // Create LiveKit room instance with improved configuration
       const newRoom = new Room({
         adaptiveStream: true,
         dynacast: true,
@@ -114,12 +114,15 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
             width: 1280,
             height: 720,
           },
+          facingMode: "user",
         },
         audioCaptureDefaults: {
           autoGainControl: true,
           echoCancellation: true,
           noiseSuppression: true,
         },
+        // Ensure proper track subscription
+        stopLocalTrackOnUnpublish: false,
       });
 
       setRoom(newRoom);
