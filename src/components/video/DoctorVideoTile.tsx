@@ -311,6 +311,41 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
         await newRoom.connect(wsUrl, token);
         setLocalParticipant(newRoom.localParticipant);
 
+        // Register LiveKit text stream handler for transcription topic
+        if (typeof newRoom.registerTextStreamHandler === "function") {
+          newRoom.registerTextStreamHandler(
+            "lk.transcription",
+            async (reader, participantInfo) => {
+              const info = reader.info;
+              console.log("info:", info);
+              console.log(
+                `Received text stream from ${participantInfo.identity}\n` +
+                  `  Topic: ${info.topic}\n` +
+                  `  Timestamp: ${info.timestamp}\n` +
+                  `  ID: ${info.id}\n` +
+                  `  Size: ${info.size}` // Optional, only available if the stream was sent with `sendText`
+              );
+
+              // Process the stream incrementally using a for-await loop.
+              // let fullText = "";
+              // for await (const chunk of reader) {
+              //   console.log(`Next chunk: ${chunk}`);
+              //   fullText += chunk;
+              // }
+              // console.log(`Full transcription: ${fullText}`);
+
+              const text = await reader.readAll();
+              console.log(
+                `Full transcription from ${participantInfo.identity}: ${text}`
+              );
+            }
+          );
+        } else {
+          console.warn(
+            "LiveKit text streams are not supported by this client version."
+          );
+        }
+
         // Enable camera and microphone
         await newRoom.localParticipant.enableCameraAndMicrophone();
 
