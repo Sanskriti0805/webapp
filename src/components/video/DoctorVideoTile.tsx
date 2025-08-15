@@ -877,12 +877,12 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
 
                         {/* Status Indicators */}
                         <div className="absolute top-1 right-1 md:top-2 md:right-2 flex gap-1">
-                          {!participantInfo.videoTrack && (
+                          {(!participantInfo.videoTrack || participantInfo.videoTrack.isMuted) && (
                             <div className="bg-red-500 p-0.5 md:p-1 rounded">
                               <VideoOff className="h-2 w-2 md:h-3 md:w-3 text-white" />
                             </div>
                           )}
-                          {!participantInfo.audioTrack && (
+                          {(!participantInfo.audioTrack || participantInfo.audioTrack.isMuted) && (
                             <div className="bg-red-500 p-0.5 md:p-1 rounded">
                               <MicOff className="h-2 w-2 md:h-3 md:w-3 text-white" />
                             </div>
