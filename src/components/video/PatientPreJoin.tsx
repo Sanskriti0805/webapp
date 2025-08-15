@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -50,24 +50,55 @@ export default function PatientPreJoin({
   const [permissionStatus, setPermissionStatus] = useState<
     "granted" | "denied" | "prompt"
   >("prompt");
+  const [isInitializing, setIsInitializing] = useState(true);
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
-  // Get user media and devices
+  // Get user media and devices - optimized to prevent multiple calls
   useEffect(() => {
+    let isMounted = true;
+
     const initializeMedia = async () => {
+      if (!isMounted) return;
+
       try {
-        // Request permissions
+        setIsInitializing(true);
+
+        // Request permissions with specific constraints to reduce flickering
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: true,
+          video: {
+            width: { ideal: 1280, max: 1920 },
+            height: { ideal: 720, max: 1080 },
+            frameRate: { ideal: 30, max: 60 },
+            facingMode: "user",
+          },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
         });
 
+        if (!isMounted) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+
+        streamRef.current = stream;
         setMediaStream(stream);
         setPermissionStatus("granted");
 
+        // Attach stream to video element
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+
+          // Ensure video plays smoothly
+          try {
+            await videoRef.current.play();
+          } catch (playError) {
+            console.error("Failed to play video:", playError);
+          }
         }
 
         // Get available devices
@@ -79,90 +110,123 @@ export default function PatientPreJoin({
           (device) => device.kind === "audioinput"
         );
 
-        setDevices({ cameras, microphones });
+        if (isMounted) {
+          setDevices({ cameras, microphones });
 
-        if (cameras.length > 0) setSelectedCamera(cameras[0].deviceId);
-        if (microphones.length > 0)
-          setSelectedMicrophone(microphones[0].deviceId);
+          if (cameras.length > 0) setSelectedCamera(cameras[0].deviceId);
+          if (microphones.length > 0)
+            setSelectedMicrophone(microphones[0].deviceId);
+        }
       } catch (error) {
         console.error("Failed to get user media:", error);
-        setPermissionStatus("denied");
+        if (isMounted) {
+          setPermissionStatus("denied");
+        }
+      } finally {
+        if (isMounted) {
+          setIsInitializing(false);
+        }
       }
     };
 
     initializeMedia();
 
     return () => {
-      if (mediaStream) {
-        mediaStream.getTracks().forEach((track) => track.stop());
+      isMounted = false;
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
       }
     };
+  }, []);
+
+  // Ensure video element is properly attached when it becomes available
+  useEffect(() => {
+    if (mediaStream && videoRef.current && !videoRef.current.srcObject) {
+      videoRef.current.srcObject = mediaStream;
+      videoRef.current.play().catch(console.error);
+    }
   }, [mediaStream]);
 
-  // Update media stream when video/audio settings change
+  // Update media stream when video/audio settings change - optimized
   useEffect(() => {
-    if (mediaStream && videoRef.current) {
-      const videoTrack = mediaStream.getVideoTracks()[0];
-      const audioTrack = mediaStream.getAudioTracks()[0];
+    if (!mediaStream) return;
 
-      if (videoTrack) {
-        videoTrack.enabled = videoEnabled;
-      }
-      if (audioTrack) {
-        audioTrack.enabled = audioEnabled;
-      }
+    const videoTrack = mediaStream.getVideoTracks()[0];
+    const audioTrack = mediaStream.getAudioTracks()[0];
+
+    if (videoTrack) {
+      videoTrack.enabled = videoEnabled;
+    }
+    if (audioTrack) {
+      audioTrack.enabled = audioEnabled;
     }
   }, [videoEnabled, audioEnabled, mediaStream]);
 
-  const handleDeviceChange = async (
-    deviceId: string,
-    kind: "video" | "audio"
-  ) => {
-    if (!mediaStream) return;
+  // Optimized device change handler
+  const handleDeviceChange = useCallback(
+    async (deviceId: string, kind: "video" | "audio") => {
+      if (!mediaStream) return;
 
-    try {
-      const constraints: MediaStreamConstraints = {};
+      try {
+        const constraints: MediaStreamConstraints = {};
 
-      if (kind === "video") {
-        constraints.video = { deviceId: { exact: deviceId } };
-        setSelectedCamera(deviceId);
-      } else {
-        constraints.audio = { deviceId: { exact: deviceId } };
-        setSelectedMicrophone(deviceId);
-      }
-
-      const newStream = await navigator.mediaDevices.getUserMedia(constraints);
-
-      // Replace tracks
-      if (kind === "video") {
-        const videoTrack = newStream.getVideoTracks()[0];
-        const oldVideoTrack = mediaStream.getVideoTracks()[0];
-        if (oldVideoTrack) {
-          mediaStream.removeTrack(oldVideoTrack);
-          oldVideoTrack.stop();
+        if (kind === "video") {
+          constraints.video = {
+            deviceId: { exact: deviceId },
+            width: { ideal: 1280, max: 1920 },
+            height: { ideal: 720, max: 1080 },
+            frameRate: { ideal: 30, max: 60 },
+          };
+          setSelectedCamera(deviceId);
+        } else {
+          constraints.audio = {
+            deviceId: { exact: deviceId },
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          };
+          setSelectedMicrophone(deviceId);
         }
-        mediaStream.addTrack(videoTrack);
-      } else {
-        const audioTrack = newStream.getAudioTracks()[0];
-        const oldAudioTrack = mediaStream.getAudioTracks()[0];
-        if (oldAudioTrack) {
-          mediaStream.removeTrack(oldAudioTrack);
-          oldAudioTrack.stop();
+
+        const newStream =
+          await navigator.mediaDevices.getUserMedia(constraints);
+
+        // Replace tracks without recreating the entire stream
+        if (kind === "video") {
+          const videoTrack = newStream.getVideoTracks()[0];
+          const oldVideoTrack = mediaStream.getVideoTracks()[0];
+          if (oldVideoTrack) {
+            mediaStream.removeTrack(oldVideoTrack);
+            oldVideoTrack.stop();
+          }
+          mediaStream.addTrack(videoTrack);
+          newStream.getVideoTracks().forEach((track) => track.stop()); // Stop the temporary stream
+        } else {
+          const audioTrack = newStream.getAudioTracks()[0];
+          const oldAudioTrack = mediaStream.getAudioTracks()[0];
+          if (oldAudioTrack) {
+            mediaStream.removeTrack(oldAudioTrack);
+            oldAudioTrack.stop();
+          }
+          mediaStream.addTrack(audioTrack);
+          newStream.getAudioTracks().forEach((track) => track.stop()); // Stop the temporary stream
         }
-        mediaStream.addTrack(audioTrack);
-      }
 
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
+        // Update the video element only if it's not already attached
+        if (videoRef.current && videoRef.current.srcObject !== mediaStream) {
+          videoRef.current.srcObject = mediaStream;
+        }
+      } catch (error) {
+        console.error("Failed to change device:", error);
       }
-    } catch (error) {
-      console.error("Failed to change device:", error);
-    }
-  };
+    },
+    [mediaStream]
+  );
 
-  const handleJoinRoom = () => {
+  const handleJoinRoom = useCallback(() => {
     onJoinRoom({ videoEnabled, audioEnabled });
-  };
+  }, [onJoinRoom, videoEnabled, audioEnabled]);
 
   if (permissionStatus === "denied") {
     return (
@@ -221,21 +285,44 @@ export default function PatientPreJoin({
                 </CardHeader>
                 <CardContent>
                   <div className="relative aspect-video bg-gray-900 rounded-lg overflow-hidden">
-                    {videoEnabled && permissionStatus === "granted" ? (
+                    {/* Always render video element when we have permission, but control visibility with CSS */}
+                    {permissionStatus === "granted" && (
                       <video
                         ref={videoRef}
                         autoPlay
                         playsInline
                         muted
-                        className="w-full h-full object-cover"
+                        className={`w-full h-full object-cover transition-opacity duration-300 ${
+                          videoEnabled ? "opacity-100" : "opacity-0"
+                        }`}
+                        style={{
+                          transform: "scaleX(-1)",
+                          willChange: "transform",
+                          backfaceVisibility: "hidden",
+                        }}
                       />
-                    ) : (
-                      <div className="flex items-center justify-center h-full">
+                    )}
+
+                    {/* Show camera off overlay when video is disabled */}
+                    {(!videoEnabled || permissionStatus !== "granted") && (
+                      <div className="absolute inset-0 flex items-center justify-center">
                         <div className="text-center text-white">
                           <VideoOff className="h-12 w-12 mx-auto mb-2 opacity-50" />
                           <p className="text-sm opacity-75">
-                            Camera is turned off
+                            {permissionStatus !== "granted"
+                              ? "Camera access required"
+                              : "Camera is turned off"}
                           </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Loading indicator */}
+                    {isInitializing && (
+                      <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+                        <div className="text-white text-center">
+                          <div className="animate-spin rounded-full h-8 w-8 border-2 border-white border-t-transparent mx-auto mb-2"></div>
+                          <p className="text-sm">Initializing camera...</p>
                         </div>
                       </div>
                     )}
@@ -247,6 +334,7 @@ export default function PatientPreJoin({
                         variant={videoEnabled ? "default" : "destructive"}
                         onClick={() => setVideoEnabled(!videoEnabled)}
                         className="rounded-full"
+                        disabled={isInitializing}
                       >
                         {videoEnabled ? (
                           <Video className="h-4 w-4" />
@@ -259,6 +347,7 @@ export default function PatientPreJoin({
                         variant={audioEnabled ? "default" : "destructive"}
                         onClick={() => setAudioEnabled(!audioEnabled)}
                         className="rounded-full"
+                        disabled={isInitializing}
                       >
                         {audioEnabled ? (
                           <Mic className="h-4 w-4" />
@@ -281,6 +370,7 @@ export default function PatientPreJoin({
                           handleDeviceChange(e.target.value, "video")
                         }
                         className="w-full p-2 border border-gray-300 rounded-md"
+                        disabled={isInitializing}
                       >
                         {devices.cameras.map((camera) => (
                           <option key={camera.deviceId} value={camera.deviceId}>
@@ -300,6 +390,7 @@ export default function PatientPreJoin({
                           handleDeviceChange(e.target.value, "audio")
                         }
                         className="w-full p-2 border border-gray-300 rounded-md"
+                        disabled={isInitializing}
                       >
                         {devices.microphones.map((mic) => (
                           <option key={mic.deviceId} value={mic.deviceId}>
@@ -401,7 +492,9 @@ export default function PatientPreJoin({
             >
               <Button
                 onClick={handleJoinRoom}
-                disabled={isLoading || permissionStatus !== "granted"}
+                disabled={
+                  isLoading || permissionStatus !== "granted" || isInitializing
+                }
                 className="w-full h-12 text-lg font-semibold"
                 size="lg"
               >

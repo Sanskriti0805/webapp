@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import {
   Room,
   RemoteParticipant,
@@ -72,10 +72,19 @@ export default function PatientMeetingRoom({
   const [newMessage, setNewMessage] = useState("");
   const [showChat, setShowChat] = useState(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [isUpdatingParticipants, setIsUpdatingParticipants] = useState(false);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Memoized filtered participants to prevent unnecessary re-renders
+  const visibleParticipants = useMemo(() => {
+    return participants.filter(
+      (participantInfo) =>
+        !participantInfo.participant.identity.toLowerCase().startsWith("agent")
+    );
+  }, [participants]);
 
   // Get local media stream for immediate display
   useEffect(() => {
@@ -124,51 +133,8 @@ export default function PatientMeetingRoom({
 
         console.log("🎥 Camera and microphone enabled, waiting for tracks...");
 
-        // Wait a bit for tracks to be published
-        setTimeout(async () => {
-          updateParticipants();
-          console.log(
-            "Local participant tracks:",
-            room.localParticipant.getTrackPublications()
-          );
-
-          // Debug: Check if video track exists
-          const videoPublication = room.localParticipant.getTrackPublication(
-            Track.Source.Camera
-          );
-          console.log("🎥 Video publication:", videoPublication);
-
-          if (videoPublication?.track) {
-            console.log("🎥 Video track found, attaching to element");
-            if (localVideoRef.current) {
-              localVideoRef.current.srcObject = null; // Clear existing stream
-              videoPublication.track.attach(localVideoRef.current);
-            }
-          } else {
-            console.log(
-              "🎥 No video track found, attempting manual publish..."
-            );
-
-            // Fallback: Manually publish camera track if it wasn't auto-published
-            try {
-              if (localStream) {
-                const videoTrack = localStream.getVideoTracks()[0];
-                if (videoTrack) {
-                  console.log("🎥 Publishing video track manually...");
-                  await room.localParticipant.publishTrack(videoTrack, {
-                    source: Track.Source.Camera,
-                    name: "camera",
-                  });
-                }
-              }
-            } catch (error) {
-              console.error(
-                "🎥 Failed to manually publish video track:",
-                error
-              );
-            }
-          }
-        }, 2000); // Increased timeout to 2 seconds
+        // Let the event listeners handle track management instead of manual timeout
+        updateParticipants();
 
         console.log("Connected to LiveKit room:", room.name);
       } catch (error) {
@@ -321,39 +287,17 @@ export default function PatientMeetingRoom({
     };
   }, [room, token, wsUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Ensure video tracks are attached when participant or video refs change
-  useEffect(() => {
-    if (localParticipant && localVideoRef.current) {
-      const videoPublication = localParticipant.getTrackPublication(
-        Track.Source.Camera
-      );
-      const videoTrack = videoPublication?.track;
-
-      console.log("🎥 Checking local video track:");
-      console.log("  - Publication:", videoPublication);
-      console.log("  - Track:", videoTrack);
-      console.log("  - Video element:", localVideoRef.current);
-
-      if (videoTrack && videoTrack.kind === Track.Kind.Video) {
-        console.log(
-          "🎥 Attaching local video track to element (replacing local stream)"
-        );
-        // Clear the srcObject first to avoid conflicts
-        localVideoRef.current.srcObject = null;
-        videoTrack.attach(localVideoRef.current);
-      } else {
-        console.log(
-          "🎥 No local video track available yet, keeping local stream"
-        );
-        // Keep showing the local stream until LiveKit track is available
-        if (localStream && !localVideoRef.current.srcObject) {
-          localVideoRef.current.srcObject = localStream;
-        }
-      }
-    }
-  }, [localParticipant, localStream]);
+  // Removed problematic useEffect that was causing multiple track attachments
+  // Track attachment is now handled only by the attachTrack function and event listeners
 
   const updateParticipants = () => {
+    // Prevent concurrent updates that could cause flickering
+    if (isUpdatingParticipants) {
+      console.log("🔄 Skipping participant update - already in progress");
+      return;
+    }
+
+    setIsUpdatingParticipants(true);
     const participantInfos: ParticipantInfo[] = [];
 
     console.log("🔄 Updating participants...");
@@ -378,11 +322,8 @@ export default function PatientMeetingRoom({
         audioTrack: localAudioTrack,
       });
 
-      // Attach local video track to video element
-      if (localVideoTrack && localVideoRef.current) {
-        console.log("🔄 Attaching local video track in updateParticipants");
-        localVideoTrack.attach(localVideoRef.current);
-      }
+      // Don't attach local video track here - let the useEffect handle it
+      // This prevents multiple attachment attempts that cause flickering
     }
 
     // Add remote participants
@@ -400,16 +341,16 @@ export default function PatientMeetingRoom({
         audioTrack: remoteAudioTrack,
       });
 
-      // Attach remote video track to video element
-      if (remoteVideoTrack) {
-        const videoElement = remoteVideoRefs.current.get(participant.sid);
-        if (videoElement) {
-          remoteVideoTrack.attach(videoElement);
-        }
-      }
+      // Don't attach remote video track here - let the attachTrack function handle it
+      // This prevents multiple attachment attempts that cause flickering
     });
 
     setParticipants(participantInfos);
+
+    // Reset the updating flag after a short delay to allow for state updates
+    setTimeout(() => {
+      setIsUpdatingParticipants(false);
+    }, 100);
   };
 
   // Update local track states based on actual LiveKit track status
@@ -448,8 +389,7 @@ export default function PatientMeetingRoom({
       if (isLocal && localVideoRef.current) {
         console.log("🎥 Patient: Attaching local video track");
         try {
-          // Clear any existing srcObject first
-          localVideoRef.current.srcObject = null;
+          // Simple attachment to reduce flickering
           track.attach(localVideoRef.current);
         } catch (error) {
           console.error(
@@ -467,7 +407,7 @@ export default function PatientMeetingRoom({
             track.attach(videoRef);
           } catch (error) {
             console.error(
-              `🎥 Patient: Failed to attach remote video track for ${participant.identity}:`,
+              `�� Patient: Failed to attach remote video track for ${participant.identity}:`,
               error
             );
           }
@@ -527,8 +467,6 @@ export default function PatientMeetingRoom({
   const attachLocalTrack = (track: LocalTrack) => {
     if (track.kind === Track.Kind.Video && localVideoRef.current) {
       console.log("🎥 attachLocalTrack called with track:", track);
-      // Clear srcObject to avoid conflicts with getUserMedia stream
-      localVideoRef.current.srcObject = null;
       track.attach(localVideoRef.current);
     }
   };
@@ -693,7 +631,7 @@ export default function PatientMeetingRoom({
           </div>
           <Badge variant="outline" className="text-white border-white">
             <Users className="h-3 w-3 mr-1" />
-            {participants.length} participants
+            {visibleParticipants.length} participants
           </Badge>
         </div>
 
@@ -726,14 +664,14 @@ export default function PatientMeetingRoom({
         {/* Video Area */}
         <div className="flex-1 p-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-full">
-            {participants.map((participantInfo) => {
+            {visibleParticipants.map((participantInfo) => {
               const isLocal = participantInfo.participant === localParticipant;
               return (
                 <motion.div
                   key={participantInfo.participant.sid}
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="relative bg-gray-800 rounded-lg overflow-hidden"
+                  className="relative bg-gray-800 rounded-lg overflow-hidden aspect-[4/3]"
                 >
                   <video
                     ref={
@@ -750,7 +688,12 @@ export default function PatientMeetingRoom({
                     autoPlay
                     playsInline
                     muted={isLocal}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain"
+                    style={{
+                      transform: "scaleX(-1)",
+                      willChange: "transform",
+                      backfaceVisibility: "hidden",
+                    }}
                   />
 
                   {/* Participant Info Overlay */}

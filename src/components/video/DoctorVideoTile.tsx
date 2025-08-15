@@ -107,6 +107,16 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
 
+    // Helper function to filter out agent participants
+    const getVisibleParticipants = useCallback(() => {
+      return participants.filter(
+        (participantInfo) =>
+          !participantInfo.participant.identity
+            .toLowerCase()
+            .startsWith("agent")
+      );
+    }, [participants]);
+
     // Expose endCall method to parent component
     useImperativeHandle(ref, () => ({
       startCall: async () => {
@@ -823,9 +833,9 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
               <div className="space-y-3 md:space-y-4">
                 {/* Video Participants */}
                 <div
-                  className={`grid gap-2 md:gap-3 ${participants.length >= 2 ? "grid-cols-2" : "grid-cols-1"}`}
+                  className={`grid gap-2 md:gap-3 ${getVisibleParticipants().length >= 2 ? "grid-cols-2" : "grid-cols-1"}`}
                 >
-                  {participants.map((participantInfo) => {
+                  {getVisibleParticipants().map((participantInfo) => {
                     const isLocal =
                       participantInfo.participant === localParticipant;
                     return (
@@ -833,7 +843,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                         key={participantInfo.participant.sid}
                         initial={{ opacity: 0, scale: 0.9 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className={`relative bg-gray-900 rounded-lg overflow-hidden ${isExpanded ? "h-80 md:h-[28rem] lg:h-[32rem]" : "h-48 md:h-64 lg:h-72"}`}
+                        className={`relative bg-gray-900 rounded-lg overflow-hidden aspect-[4/3] ${isExpanded ? "max-h-80 md:max-h-[28rem] lg:max-h-[32rem]" : "max-h-48 md:max-h-64 lg:max-h-72"}`}
                       >
                         <video
                           ref={
@@ -850,7 +860,12 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                           autoPlay
                           playsInline
                           muted={isLocal}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain"
+                          style={{
+                            transform: "scaleX(-1)",
+                            willChange: "transform",
+                            backfaceVisibility: "hidden",
+                          }}
                         />
 
                         {/* Participant Info */}
@@ -970,16 +985,16 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                 </div>
 
                 {/* Participant List */}
-                {participants.length > 0 && (
+                {getVisibleParticipants().length > 0 && (
                   <div className="bg-gray-50 rounded-lg p-2 md:p-3">
                     <div className="flex items-center gap-2 mb-2">
                       <Users className="h-3 w-3 md:h-4 md:w-4 text-gray-600" />
                       <span className="text-xs md:text-sm font-medium text-gray-700">
-                        Participants ({participants.length})
+                        Participants ({getVisibleParticipants().length})
                       </span>
                     </div>
                     <div className="space-y-1">
-                      {participants.map((participantInfo) => {
+                      {getVisibleParticipants().map((participantInfo) => {
                         const isLocal =
                           participantInfo.participant === localParticipant;
                         return (
