@@ -14,8 +14,6 @@ import {
   Clock,
   BookOpen,
   UserCog,
-  Settings,
-  HelpCircle,
   Search,
 } from "lucide-react";
 import Link from "next/link";
@@ -246,26 +244,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 animate="expanded"
                 exit="collapsed"
               >
-                <motion.div variants={footerItemVariants}>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild>
-                      <Link href="/settings">
-                        <Settings className="sidebar-icon-settings" />
-                        Settings
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </motion.div>
-                <motion.div variants={footerItemVariants}>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild>
-                      <Link href="/help">
-                        <HelpCircle className="sidebar-icon-help" />
-                        Get Help
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </motion.div>
+
+
                 <motion.div variants={footerItemVariants}>
                   <SidebarMenuItem className="hidden">
                     
@@ -276,42 +256,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           ) : (
             // Collapsed state - show only icons
             <>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Settings">
-                  <Link
-                    href="/settings"
-                    onClick={(e) => {
-                      if (!isMobile) {
-                        e.preventDefault();
-                        toggleSidebar();
-                        setTimeout(() => {
-                          router.push("/settings");
-                        }, 100);
-                      }
-                    }}
-                  >
-                    <Settings className="sidebar-icon-settings" />
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Get Help">
-                  <Link
-                    href="/help"
-                    onClick={(e) => {
-                      if (!isMobile) {
-                        e.preventDefault();
-                        toggleSidebar();
-                        setTimeout(() => {
-                          router.push("/help");
-                        }, 100);
-                      }
-                    }}
-                  >
-                    <HelpCircle className="sidebar-icon-help" />
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+
+
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Search">
                   <Link

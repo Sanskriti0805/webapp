@@ -73,7 +73,11 @@ interface IDoctorMetrics {
 
 interface IDoctorAvailability {
   doctorId: string;
-  availability: IAvailabilitySlot[];
+  slots: IAvailabilitySlot[];
+  defaultSessionDuration: number;
+  timezone: string;
+  maxPatientsPerDay: number;
+  advanceBookingDays: numbr;
 }
 
 // Type alias for consistency with other types (Appointment, Patient)

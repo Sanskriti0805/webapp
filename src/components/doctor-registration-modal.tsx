@@ -18,7 +18,7 @@ import {
   type DoctorRegistrationData,
 } from "@/lib/validation/schemas";
 import { useAppSelector } from "@/store/hooks";
-import { updateDoctorProfile } from "@/store/api/doctorApi";
+import { fetchDoctorInfo, updateDoctorProfile } from "@/store/api/doctorApi";
 
 interface DoctorRegistrationModalProps {
   isOpen: boolean;
@@ -31,6 +31,14 @@ export default function DoctorRegistrationModal({
 }: DoctorRegistrationModalProps) {
   const doctor = useAppSelector((state) => state.doctor.doctor.data);
   const error = useAppSelector((state) => state.doctor.doctor.error);
+
+  useEffect(() => {
+    const fetchDoctor = async () => {
+      const doctor = await fetchDoctorInfo();
+      console.log("Doctor data:", doctor);
+    };
+    fetchDoctor();
+  }, []);
 
   const form = useForm<DoctorRegistrationData>({
     resolver: zodResolver(doctorRegistrationSchema),
@@ -46,7 +54,6 @@ export default function DoctorRegistrationModal({
       bio: doctor?.bio || "",
       education: doctor?.education || [""],
       languages: doctor?.languages || ["English"],
-      availability: doctor?.availability || [],
     },
   });
 
@@ -65,7 +72,6 @@ export default function DoctorRegistrationModal({
         bio: doctor.bio || "",
         education: doctor.education || [""],
         languages: doctor.languages || ["English"],
-        availability: doctor.availability || [],
       });
     }
   }, [doctor, form]);

@@ -214,11 +214,11 @@ export default function AvailabilityPage() {
     if (doctorAvailability) {
       // Map IDoctorAvailability to settings format
       setSettings({
-        slots: doctorAvailability.availability || [],
-        defaultSessionDuration: 30, // Default value
-        timezone: "UTC", // Default value
-        maxPatientsPerDay: 20, // Default value
-        advanceBookingDays: 30, // Default value
+        slots: doctorAvailability.slots || [],
+        defaultSessionDuration: doctorAvailability.defaultSessionDuration ?? 30, // Default value
+        timezone:doctorAvailability.timezone ?? "UTC", // Default value
+        maxPatientsPerDay: doctorAvailability.maxPatientsPerDay ?? 20, // Default value
+        advanceBookingDays: doctorAvailability.advanceBookingDays ?? 30, // Default value
       });
     }
   }, [doctorAvailability]);
@@ -545,7 +545,7 @@ export default function AvailabilityPage() {
 
   const datesWithAvailability = getDatesWithAvailability();
 
-  const isSaveSettingsDisabled = saving;
+  const isSaveSettingsDisabled = saving || JSON.stringify(settings) === JSON.stringify(doctorAvailability);
 
   return (
     <>

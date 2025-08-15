@@ -1524,7 +1524,7 @@ export default function EnhancedConsultationPage({
         <div className="lg:hidden space-y-3">
           {/* Navigation and Back Button */}
           <div className="flex items-center justify-between">
-            <Link href="/dashboard/appointments">
+            <Link href="/doctor/dashboard/appointments">
               <motion.div
                 variants={buttonHoverVariants}
                 whileHover="hover"

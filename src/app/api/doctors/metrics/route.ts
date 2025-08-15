@@ -62,9 +62,9 @@ export async function GET() {
     const monthlyGrowth = currentMonthCount - lastMonthCount
 
     // Calculate revenue (assuming consultationFee per appointment)
-    const totalRevenue = totalCount * doctor.consultationFee
-    const lastMonthRevenue = lastMonthCount * doctor.consultationFee
-    const currentMonthRevenue = currentMonthCount * doctor.consultationFee
+    const totalRevenue = totalAppointments.reduce((acc, apt) => acc + apt.paymentAmount, 0)
+    const lastMonthRevenue = lastMonthAppointments.reduce((acc, apt) => acc + apt.paymentAmount, 0)
+    const currentMonthRevenue = currentMonthAppointments.reduce((acc, apt) => acc + apt.paymentAmount, 0)
     const revenueGrowth = currentMonthRevenue - lastMonthRevenue
 
     return NextResponse.json({

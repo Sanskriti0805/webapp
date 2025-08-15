@@ -188,7 +188,7 @@ export default function DoctorAppointments() {
         .padStart(2, "0");
       const appointmentDateStr = `${appointmentYear}-${appointmentMonth}-${appointmentDay}`;
 
-      return appointmentDateStr === dateStr;
+      return appointmentDateStr === dateStr && apt.status !== "completed";
     });
 
     // Debug logging for today's appointments
