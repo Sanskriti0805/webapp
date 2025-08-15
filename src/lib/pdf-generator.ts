@@ -31,7 +31,7 @@ interface AppointmentConfirmationData {
 
 // Helper function to create clinic logo as base64 data for PDF
 const createClinicLogoData = (): string => {
-  // Create a canvas to draw the clinic logo (heart icon with "MediCare" text)
+  // Create a canvas to draw the clinic logo (heart icon with "Clinix" text)
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   
@@ -60,11 +60,11 @@ const createClinicLogoData = (): string => {
   ctx.textAlign = 'center';
   ctx.fillText('♥', centerX, centerY + 7);
   
-  // Draw "MediCare" text
+  // Draw "Clinix" text
   ctx.fillStyle = '#2563eb';
   ctx.font = 'bold 24px Arial';
   ctx.textAlign = 'left';
-  ctx.fillText('MediCare', 65, 38);
+  ctx.fillText('Clinix', 65, 38);
   
   return canvas.toDataURL('image/png');
 };
@@ -241,8 +241,8 @@ export async function generateAppointmentConfirmationPDF(data: AppointmentConfir
   // Footer at bottom of page
   pdf.setFontSize(8);
   pdf.setFont('helvetica', 'normal');
-  pdf.text('MediCare - Your Health, Our Priority', margin, pageHeight - 15);
-  pdf.text('For questions, contact us at info@medicare.com | (555) 123-4567', margin, pageHeight - 10);
+  pdf.text('Clinix - Your Health, Our Priority', margin, pageHeight - 15);
+  pdf.text('For questions, contact us at info@Clinix.com | (555) 123-4567', margin, pageHeight - 10);
 
   // Save the PDF
   pdf.save(`appointment-confirmation-${data.appointmentId}.pdf`);
