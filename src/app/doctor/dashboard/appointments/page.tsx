@@ -13,6 +13,7 @@ import {
   User,
   Phone,
   Mail,
+  Plus,
 } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import {
@@ -24,6 +25,7 @@ import {
 import { User as UserIcon } from "lucide-react";
 import { useAppointment } from "@/context/AppointmentContext";
 import { useRouter } from "next/navigation";
+import CreateAppointmentForm from "@/components/CreateAppointmentForm";
 
 // Types for appointment data
 interface Patient {
@@ -92,6 +94,7 @@ export default function DoctorAppointments() {
   const [loading, setLoading] = useState(true);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [createAppointmentModalOpen, setCreateAppointmentModalOpen] = useState(false);
   const { setAppointment } = useAppointment();
   const router = useRouter();
 
@@ -297,6 +300,27 @@ export default function DoctorAppointments() {
     </Dialog>
   );
 
+  // Create Appointment Modal
+  const CreateAppointmentModal = (
+    <Dialog open={createAppointmentModalOpen} onOpenChange={setCreateAppointmentModalOpen}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden">
+        <DialogHeader className="flex-shrink-0">
+          <DialogTitle>Create New Appointment</DialogTitle>
+        </DialogHeader>
+        <div className="flex-1 overflow-hidden">
+          <CreateAppointmentForm 
+            onSuccess={() => {
+              setCreateAppointmentModalOpen(false);
+              // Refresh appointments
+              window.location.reload();
+            }}
+            onCancel={() => setCreateAppointmentModalOpen(false)}
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+
   if (loading) {
     return (
       <div className="p-4 lg:p-6 space-y-6">
@@ -310,17 +334,27 @@ export default function DoctorAppointments() {
   return (
     <div className="p-4 lg:p-6 space-y-6">
       {PatientDetailsModal}
+      {CreateAppointmentModal}
 
       {/* Mobile-Responsive Header */}
       <div className="space-y-4">
         {/* Title Section */}
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">
-            Appointments
-          </h1>
-          <p className="text-gray-600 text-sm lg:text-base">
-            Manage your patient appointments
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">
+              Appointments
+            </h1>
+            <p className="text-gray-600 text-sm lg:text-base">
+              Manage your patient appointments
+            </p>
+          </div>
+          <Button
+            onClick={() => setCreateAppointmentModalOpen(true)}
+            className="w-full sm:w-auto"
+          >
+            <Calendar className="h-4 w-4 mr-2" />
+            Create Appointment
+          </Button>
         </div>
       </div>
 
