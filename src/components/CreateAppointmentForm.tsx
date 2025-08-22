@@ -39,7 +39,7 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [reason, setReason] = useState("General consultation");
-  const [mode, setMode] = useState<'physical' | 'video'>('video');
+  const [mode, setMode] = useState<'physical' | 'video'>('physical');
 
   // Fetch doctor information on component mount
   useEffect(() => {
@@ -388,7 +388,7 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="video">Video Consultation</SelectItem>
+                    <SelectItem value="physical">Physical Consultation</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
