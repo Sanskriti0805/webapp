@@ -362,9 +362,7 @@ export default function AvailabilityPage() {
 
     const newSlot: IAvailabilitySlot = {
       id: `slot-${Date.now()}`,
-      startDate: currentSlot.isRecurring
-        ? formatLocalDate(selectedDate)
-        : currentSlot.startDate!,
+      startDate: currentSlot.startDate!,
       timeRanges: currentSlot.timeRanges,
       daysOfWeek: currentSlot.isRecurring
         ? currentSlot.daysOfWeek
