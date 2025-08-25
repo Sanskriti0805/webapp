@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAppSelector } from "@/store/hooks";
 
 // Animation variants
 const pageVariants = {
@@ -86,6 +87,10 @@ export default function EnhancedConsultationPage({
   params,
 }: ConsultationPageProps) {
   const { appointment, setAppointment } = useAppointment();
+  
+  // Get doctor data from Redux store
+  const doctor = useAppSelector((state) => state.doctor.doctor.data);
+  
   const [isValidating, setIsValidating] = useState(true);
   const [summary, setSummary] = useState<string>("");
   const [suggestedQuestions, setSuggestedQuestions] = useState<
@@ -719,6 +724,14 @@ export default function EnhancedConsultationPage({
               text: msg.text,
               timestamp: msg.timestamp,
             })),
+            doctor: doctor ? {
+              name: doctor.name,
+              specialty: doctor.specialty,
+              email: doctor.email,
+              phone: doctor.phone,
+              license: `LIC-${doctor.id.slice(0, 8).toUpperCase()}`,
+              experience: doctor.experience,
+            } : undefined,
           },
           false
         );

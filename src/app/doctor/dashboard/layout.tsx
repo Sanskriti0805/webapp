@@ -51,7 +51,6 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
     );
   }
 
-  console.log(breadcrumbs);
   return (
     <SidebarProvider className="p-2">
       <AppSidebar />

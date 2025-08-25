@@ -22,7 +22,7 @@ const ConsultationPage: React.FC = () => {
   const [downloadingAppointments, setDownloadingAppointments] = useState<Set<string>>(new Set());
   const [emailSending, setEmailSending] = useState<Record<string, { patient: boolean; doctor: boolean }>>({});
   const [activeTab, setActiveTab] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<string>("time-desc");
+  const [sortBy, setSortBy] = useState<string>("date-desc");
 
   // Separate appointments by status
   const { scheduledAppointments, completedAppointments, allAppointments } = useMemo(() => {
@@ -44,9 +44,15 @@ const ConsultationPage: React.FC = () => {
     return [...appointments].sort((a, b) => {
       switch (sortBy) {
         case "date-desc":
-          return new Date(b.date).getTime() - new Date(a.date).getTime();
+          // First compare by date, then by time if dates are equal
+          const dateComparison = new Date(b.date).getTime() - new Date(a.date).getTime();
+          if (dateComparison !== 0) return dateComparison;
+          return b.time.localeCompare(a.time);
         case "date-asc":
-          return new Date(a.date).getTime() - new Date(b.date).getTime();
+          // First compare by date, then by time if dates are equal
+          const dateComparisonAsc = new Date(a.date).getTime() - new Date(b.date).getTime();
+          if (dateComparisonAsc !== 0) return dateComparisonAsc;
+          return a.time.localeCompare(b.time);
         case "name-asc":
           return a.patientName.localeCompare(b.patientName);
         case "name-desc":
@@ -446,8 +452,6 @@ const ConsultationPage: React.FC = () => {
                     <SelectItem value="date-asc">Date (Oldest First)</SelectItem>
                     <SelectItem value="name-asc">Patient Name (A-Z)</SelectItem>
                     <SelectItem value="name-desc">Patient Name (Z-A)</SelectItem>
-                    <SelectItem value="time-asc">Time (Earliest First)</SelectItem>
-                    <SelectItem value="time-desc">Time (Latest First)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

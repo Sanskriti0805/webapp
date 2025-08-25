@@ -13,6 +13,14 @@ interface MedicalReportData {
     text: string;
     timestamp: number;
   }>;
+  doctor?: {
+    name: string;
+    specialty: string;
+    email: string;
+    phone: string;
+    license?: string;
+    experience?: number;
+  };
 }
 
 interface AppointmentConfirmationData {
@@ -253,7 +261,7 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 20;
-  const lineHeight = 6;
+  const lineHeight = 5;
   let yPosition = margin;
 
   // Helper function to add text with word wrapping
@@ -266,48 +274,88 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
 
   // Helper function to check if we need a new page
   const checkNewPage = (currentY: number, requiredSpace: number = 20) => {
-    if (currentY + requiredSpace > pageHeight - margin) {
+    if (currentY + requiredSpace > pageHeight - margin - 20) {
       pdf.addPage();
       return margin;
     }
     return currentY;
   };
 
-  // Header
-  pdf.setFontSize(18);
+  // Title - Centered
+  pdf.setFontSize(20);
   pdf.setFont('helvetica', 'bold');
-  pdf.text('Medical Consultation Report', margin, yPosition);
+  pdf.setTextColor(37, 99, 235); // Blue color
+  const titleText = 'Consultation Report';
+  const titleWidth = pdf.getTextWidth(titleText);
+  const titleX = (pageWidth - titleWidth) / 2;
+  pdf.text(titleText, titleX, yPosition);
+  pdf.setTextColor(0, 0, 0); // Reset to black
+  yPosition += 15;
+
+  // Doctor Details - Top right
+  const doctorName = data.doctor?.name || 'Dr. [Provider Name]';
+  const doctorPhone = data.doctor?.phone || '[Contact no]';
+  const doctorEmail = data.doctor?.email || '[Email]';
+  
+  pdf.setFontSize(12);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(37, 99, 235);
+  pdf.text(doctorName, pageWidth - margin - 50, yPosition);
+  pdf.setTextColor(0, 0, 0);
+  yPosition += lineHeight;
+  
+  pdf.setFontSize(10);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(`Contact no - ${doctorPhone}`, pageWidth - margin - 50, yPosition);
+  yPosition += lineHeight;
+  pdf.text(doctorEmail, pageWidth - margin - 50, yPosition);
   yPosition += lineHeight * 2;
 
-  // Add a line
+  // First solid line separator
   pdf.setLineWidth(0.5);
+  pdf.setDrawColor(100, 100, 100);
   pdf.line(margin, yPosition, pageWidth - margin, yPosition);
-  yPosition += lineHeight;
+  yPosition += lineHeight * 2;
 
   // Patient Information Section
   pdf.setFontSize(14);
   pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(37, 99, 235);
   pdf.text('Patient Information', margin, yPosition);
+  pdf.setTextColor(0, 0, 0);
   yPosition += lineHeight;
 
+  // Patient details in a simple format
   pdf.setFontSize(10);
   pdf.setFont('helvetica', 'normal');
-  yPosition = addWrappedText(`Patient: ${data.patientName}`, margin, yPosition, pageWidth - 2 * margin);
-  yPosition = addWrappedText(`Date: ${data.date}`, margin, yPosition, pageWidth - 2 * margin);
-  yPosition = addWrappedText(`Time: ${data.time}`, margin, yPosition, pageWidth - 2 * margin);
-  yPosition = addWrappedText(`Duration: ${data.duration || 'In Progress'}`, margin, yPosition, pageWidth - 2 * margin);
-  yPosition = addWrappedText(`Session ID: ${data.sessionId}`, margin, yPosition, pageWidth - 2 * margin);
-  yPosition += lineHeight;
+  
+  const patientDetails = [
+    `Patient Name: ${data.patientName}`,
+    `Date: ${data.date}`,
+    `Time: ${data.time}`,
+    `Duration: ${data.duration || 'In Progress'}`,
+    `Session ID: ${data.sessionId}`
+  ];
 
-  yPosition = checkNewPage(yPosition);
+  patientDetails.forEach((detail, index) => {
+    pdf.text(detail, margin, yPosition + (index * 4));
+  });
 
-  // Medical Summary Section
+  yPosition += patientDetails.length * 4 + lineHeight * 2;
+
+  // Second solid line separator
+  pdf.line(margin, yPosition, pageWidth - margin, yPosition);
+  yPosition += lineHeight * 2;
+
+  // Consultation Summary Section
   pdf.setFontSize(14);
   pdf.setFont('helvetica', 'bold');
-  pdf.text('Medical Summary', margin, yPosition);
+  pdf.setTextColor(37, 99, 235);
+  pdf.text('Consultation Summary', margin, yPosition);
+  pdf.setTextColor(0, 0, 0);
   yPosition += lineHeight;
 
-  // Process markdown summary - basic parsing
+  // Process markdown summary
   let summaryText = data.summary || 'Summary not generated yet';
   
   // Remove markdown headers and format them
@@ -324,62 +372,26 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   pdf.setFontSize(10);
   pdf.setFont('helvetica', 'normal');
   yPosition = addWrappedText(summaryText, margin, yPosition, pageWidth - 2 * margin);
-  yPosition += lineHeight;
-
-  yPosition = checkNewPage(yPosition);
-
-  // Full Transcript Section
-  pdf.setFontSize(14);
-  pdf.setFont('helvetica', 'bold');
-  pdf.text('Full Transcript', margin, yPosition);
-  yPosition += lineHeight;
-
-  pdf.setFontSize(9);
-  pdf.setFont('helvetica', 'normal');
-
-  data.messages
-    .filter((msg) => msg.text.trim())
-    .forEach((message) => {
-      yPosition = checkNewPage(yPosition, 15);
-      
-      const time = new Date(message.timestamp).toLocaleTimeString();
-      const speaker = message.speaker;
-      const text = message.text;
-
-      // Speaker and time header
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(`${time} - ${speaker}:`, margin, yPosition);
-      yPosition += lineHeight;
-
-      // Message text
-      pdf.setFont('helvetica', 'normal');
-      yPosition = addWrappedText(text, margin + 5, yPosition, pageWidth - 2 * margin - 5, 9);
-      yPosition += lineHeight * 0.5;
-    });
-
-  yPosition = checkNewPage(yPosition);
-
-  // Session Statistics Section
-  pdf.setFontSize(14);
-  pdf.setFont('helvetica', 'bold');
-  pdf.text('Session Statistics', margin, yPosition);
-  yPosition += lineHeight;
-
-  pdf.setFontSize(10);
-  pdf.setFont('helvetica', 'normal');
-  yPosition = addWrappedText(`Total Messages: ${data.messages.length}`, margin, yPosition, pageWidth - 2 * margin);
-  yPosition = addWrappedText(`Speakers Detected: ${new Set(data.messages.map(m => m.speaker)).size}`, margin, yPosition, pageWidth - 2 * margin);
-  yPosition = addWrappedText(`Generated on: ${new Date().toLocaleString()}`, margin, yPosition, pageWidth - 2 * margin);
-  yPosition += lineHeight;
+  yPosition += lineHeight * 2;
 
   // Footer note
-  yPosition = checkNewPage(yPosition);
+  yPosition = checkNewPage(yPosition, 15);
   pdf.setFontSize(8);
   pdf.setFont('helvetica', 'italic');
+  pdf.setTextColor(107, 114, 128); // Gray color
   pdf.text('This report was generated using AI-powered transcription and medical summarization.', margin, yPosition);
+  yPosition += lineHeight;
+  pdf.text('For questions or concerns, please contact your healthcare provider.', margin, yPosition);
+
+  // Footer at bottom of page
+  const footerY = pageHeight - 15;
+  pdf.setFontSize(8);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setTextColor(37, 99, 235);
+  pdf.text('Clinix - Your Health, Our Priority', margin, footerY);
 
   if(download){
-    const fileName = `medical-report-${data.patientName.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`;
+    const fileName = `consultation-report-${data.patientName.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`;
     pdf.save(fileName);
   }
   return pdf;
