@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ musc
 
     const vector2 = await encodeText(muscleName);
     // Search Qdrant for the muscle (exact match)
-    const searchResult = await qdrantClient.search('muscles_group', {
+    const searchResult = await qdrantClient.search('muscles_cyro', {
       vector: vector2,
       filter: {
   

@@ -20,7 +20,7 @@ export async function searchMuscleInQdrant(query: string): Promise<QdrantSearchR
     const queryVector = await encodeText(query);
     
     // Perform similarity search in Qdrant
-    const searchResult = await qdrantClient.search('muscles_group', {
+    const searchResult = await qdrantClient.search('muscles_cyro', {
       vector: queryVector,
       limit: 1,
       score_threshold: 0.7 // Adjust threshold as needed

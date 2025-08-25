@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RoomServiceClient } from 'livekit-server-sdk';
 
-const livekitHost = process.env.LIVEKIT_WS_URL || 'ws://localhost:7880';
-const apiKey = process.env.LIVEKIT_API_KEY;
-const apiSecret = process.env.LIVEKIT_API_SECRET;
-
-if (!apiKey || !apiSecret) {
-  throw new Error('LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set');
+function getRoomClient(): RoomServiceClient | null {
+  const livekitHost = process.env.LIVEKIT_WS_URL || 'ws://localhost:7880';
+  const apiKey = process.env.LIVEKIT_API_KEY;
+  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  if (!apiKey || !apiSecret) {
+    return null;
+  }
+  return new RoomServiceClient(livekitHost, apiKey, apiSecret);
 }
-const roomClient = new RoomServiceClient(livekitHost, apiKey, apiSecret);
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,7 +21,16 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-   // Create room with appointment metadata
+
+    const roomClient = getRoomClient();
+    if (!roomClient) {
+      return NextResponse.json(
+        { error: 'LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set' },
+        { status: 500 }
+      );
+    }
+
+    // Create room with appointment metadata
     const room = await roomClient.createRoom({
       name: roomName,
       maxParticipants,
@@ -45,6 +55,14 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    const roomClient = getRoomClient();
+    if (!roomClient) {
+      return NextResponse.json(
+        { error: 'LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set' },
+        { status: 500 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const roomName = searchParams.get('roomName');
 
@@ -73,6 +91,14 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const roomClient = getRoomClient();
+    if (!roomClient) {
+      return NextResponse.json(
+        { error: 'LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set' },
+        { status: 500 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const roomName = searchParams.get('roomName');
 
