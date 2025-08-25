@@ -35,7 +35,7 @@ export default function DemoSecretGate({ children }: DemoSecretGateProps) {
     setError("");
 
     if (!secretInput.trim()) {
-      setError("Please enter the demo secret");
+      setError("Please enter the Beta secret");
       return;
     }
 
@@ -105,13 +105,13 @@ export default function DemoSecretGate({ children }: DemoSecretGateProps) {
             </div>
             <DialogTitle className="text-2xl font-bold text-gray-900 flex items-center justify-center gap-2">
               <Lock className="h-6 w-6 text-blue-600" />
-              Demo Access Required
+              Beta Access Required
             </DialogTitle>
           </DialogHeader>
           
           <div className="space-y-4 mt-6">
             <p className="text-gray-600 text-center text-sm">
-              This is a demo environment. Please enter the demo secret to continue.
+              This is a Beta environment. Please enter the Beta secret to continue.
             </p>
             
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -125,7 +125,7 @@ export default function DemoSecretGate({ children }: DemoSecretGateProps) {
                     type={showSecret ? "text" : "password"}
                     value={secretInput}
                     onChange={(e) => setSecretInput(e.target.value)}
-                    placeholder="Enter demo secret"
+                    placeholder="Enter Beta secret"
                     className="pr-10"
                     autoFocus
                   />
