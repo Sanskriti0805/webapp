@@ -1,13 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AccessToken } from 'livekit-server-sdk';
 
-const apiKey = process.env.LIVEKIT_API_KEY;
-const apiSecret = process.env.LIVEKIT_API_SECRET;
-
-if (!apiKey || !apiSecret) {
-  throw new Error('LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set');
-}
-
 export async function POST(request: NextRequest) {
   try {
     const { roomName, participantName, participantRole } = await request.json();
@@ -16,6 +9,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'roomName and participantName are required' },
         { status: 400 }
+      );
+    }
+
+    const apiKey = process.env.LIVEKIT_API_KEY;
+    const apiSecret = process.env.LIVEKIT_API_SECRET;
+
+    if (!apiKey || !apiSecret) {
+      return NextResponse.json(
+        { error: 'LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set' },
+        { status: 500 }
       );
     }
 

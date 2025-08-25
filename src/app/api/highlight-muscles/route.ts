@@ -3,6 +3,7 @@ import { detectMedicalEntities } from '@/lib/comprehend-medical';
 import { searchMultipleMuscles } from '@/lib/muscle-search';
 import { fetchImageFromS3, generatePresignedUrl, checkS3ImageExists } from '@/lib/s3-client';
 import { getS3Config } from '@/lib/s3-config';
+import { MUSCLE_TERMS } from '@/lib/constants';
 
 interface QdrantResult {
   score: number;
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
     console.log('✅ AWS entities found:', awsEntities.length);
 
     // Extract entity texts for direct Qdrant search
-    const entityTexts = awsEntities.map(entity => entity.Text.trim());
+    const entityTexts = awsEntities.map(entity => entity.Text.trim().toLowerCase());
     console.log('🎯 Entity texts for Qdrant search:', entityTexts);
 
     // Search Qdrant directly with AWS entity texts
