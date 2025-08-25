@@ -284,7 +284,7 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   // Title - Centered
   pdf.setFontSize(20);
   pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(37, 99, 235); // Blue color
+  pdf.setTextColor(24, 132, 171); // #1884ab color
   const titleText = 'Consultation Report';
   const titleWidth = pdf.getTextWidth(titleText);
   const titleX = (pageWidth - titleWidth) / 2;
@@ -299,7 +299,7 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   
   pdf.setFontSize(12);
   pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(37, 99, 235);
+  pdf.setTextColor(24, 132, 171);
   pdf.text(doctorName, pageWidth - margin - 50, yPosition);
   pdf.setTextColor(0, 0, 0);
   yPosition += lineHeight;
@@ -320,7 +320,7 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   // Patient Information Section
   pdf.setFontSize(14);
   pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(37, 99, 235);
+  pdf.setTextColor(24, 132, 171);
   pdf.text('Patient Information', margin, yPosition);
   pdf.setTextColor(0, 0, 0);
   yPosition += lineHeight;
@@ -350,7 +350,7 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   // Consultation Summary Section
   pdf.setFontSize(14);
   pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(37, 99, 235);
+  pdf.setTextColor(24, 132, 171);
   pdf.text('Consultation Summary', margin, yPosition);
   pdf.setTextColor(0, 0, 0);
   yPosition += lineHeight;
@@ -387,7 +387,7 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   const footerY = pageHeight - 15;
   pdf.setFontSize(8);
   pdf.setFont('helvetica', 'normal');
-  pdf.setTextColor(37, 99, 235);
+  pdf.setTextColor(24, 132, 171);
   pdf.text('Clinix - Your Health, Our Priority', margin, footerY);
 
   if(download){
