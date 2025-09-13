@@ -50,6 +50,7 @@ interface AppointmentDisplay {
   hasAI?: boolean;
   features?: string[];
   mode?: 'physical' | 'video';
+  notes?: string;
 }
 
 interface TimeSlot {

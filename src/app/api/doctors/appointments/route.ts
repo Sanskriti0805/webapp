@@ -67,7 +67,8 @@ export async function GET() {
           "AI suggested questions",
           "Medical summary",
         ],
-        mode: apt.mode || "physical"
+        mode: apt.mode || "physical",
+        notes: apt.notes || undefined
       })
     )
     console.log('mapped', mapped)

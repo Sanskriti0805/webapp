@@ -10,8 +10,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Textarea } from "@/components/ui/textarea";
 import { MarkdownDisplay } from "@/components/ui/markdown-display";
 import { MuscleInfoModal } from "@/components/ui/muscle-info-modal";
+import { SummaryEditor } from "@/components/SummaryEditor";
+import { useSummaryEditor } from "@/hooks/useSummaryEditor";
 import { useAppointment } from "@/context/AppointmentContext";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { generateMedicalReportPDF } from "@/lib/pdf-generator";
@@ -24,16 +33,19 @@ import {
   AlertCircle,
   ArrowLeft,
   Download,
+  Edit3,
   Info,
   FileText,
   Loader2,
   MessageSquare,
   Mic,
+  Save,
   Sparkles,
   Square,
   Stethoscope,
   User,
   Volume2,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -93,6 +105,34 @@ export default function EnhancedConsultationPage({
   
   const [isValidating, setIsValidating] = useState(true);
   const [summary, setSummary] = useState<string>("");
+  const [editableSummary, setEditableSummary] = useState<string>("");
+  const [isEditingSummary, setIsEditingSummary] = useState(false);
+  const [summaryGenerated, setSummaryGenerated] = useState(false);
+  
+  // Summary editor hook
+  const {
+    isSaving: isSavingSummary,
+    parseSummaryIntoFields,
+    reconstructSummaryFromFields,
+    handleSave: handleSummaryApiSave,
+  } = useSummaryEditor({
+    appointmentId: appointment?.id,
+    onSaveSuccess: (newSummary) => {
+      setSummary(newSummary);
+      setEditableSummary(newSummary);
+      setIsEditingSummary(false);
+      setPdfGenerationMessage("✅ Summary saved successfully!");
+      setTimeout(() => {
+        setPdfGenerationMessage("");
+      }, 3000);
+    },
+    onSaveError: (errorMessage) => {
+      setPdfGenerationMessage(`❌ ${errorMessage}`);
+      setTimeout(() => {
+        setPdfGenerationMessage("");
+      }, 5000);
+    },
+  });
   const [suggestedQuestions, setSuggestedQuestions] = useState<
     QuestionCategory[]
   >([]);
@@ -110,6 +150,10 @@ export default function EnhancedConsultationPage({
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
+  const [lastScrollTime, setLastScrollTime] = useState<number>(0);
+  const [isNearBottom, setIsNearBottom] = useState(true);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Add new state for PDF handling
   const [uploadedPdfUuid, setUploadedPdfUuid] = useState<string | null>(null);
@@ -333,6 +377,244 @@ export default function EnhancedConsultationPage({
   const finalMessagesRef = useRef<number>(0);
   const questionGenerationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Auto-scroll to new messages
+  const scrollToBottom = useCallback((smooth = true) => {
+    if (!messagesContainerRef.current) {
+      console.log('❌ scrollToBottom: No container ref');
+      return;
+    }
+    
+    const container = messagesContainerRef.current;
+    
+    console.log('🔄 scrollToBottom called', {
+      scrollHeight: container.scrollHeight,
+      clientHeight: container.clientHeight,
+      currentScrollTop: container.scrollTop,
+      smooth,
+      hasChildren: container.children.length
+    });
+    
+    // Force scroll to the very bottom
+    const targetScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+    
+    console.log('🔄 Scrolling to target:', targetScrollTop);
+    
+    if (smooth) {
+      container.scrollTo({
+        top: targetScrollTop,
+        behavior: 'smooth'
+      });
+    } else {
+      container.scrollTop = targetScrollTop;
+    }
+    
+    // Verify scroll happened
+    setTimeout(() => {
+      console.log('🔄 Scroll verification', {
+        actualScrollTop: container.scrollTop,
+        targetScrollTop,
+        difference: Math.abs(container.scrollTop - targetScrollTop),
+        success: Math.abs(container.scrollTop - targetScrollTop) < 10
+      });
+    }, smooth ? 300 : 50);
+    
+    // Also scroll the body if the container is not fully visible
+    const containerRect = container.getBoundingClientRect();
+    const viewportHeight = window.innerHeight;
+    
+    if (containerRect.bottom > viewportHeight) {
+      const bodyScrollTarget = document.documentElement.scrollTop + (containerRect.bottom - viewportHeight) + 20;
+      
+      console.log('🔄 Also scrolling body to:', bodyScrollTarget);
+      
+      if (smooth) {
+        window.scrollTo({
+          top: bodyScrollTarget,
+          behavior: 'smooth'
+        });
+      } else {
+        window.scrollTo(0, bodyScrollTarget);
+      }
+    }
+  }, []);
+
+  // Check if user is near bottom of messages
+  const checkIfNearBottom = useCallback(() => {
+    if (!messagesContainerRef.current) return false;
+    
+    const container = messagesContainerRef.current;
+    const threshold = 50; // pixels from bottom
+    const scrollTop = container.scrollTop;
+    const scrollHeight = container.scrollHeight;
+    const clientHeight = container.clientHeight;
+    
+    // Calculate how far from bottom we are
+    const distanceFromBottom = scrollHeight - (scrollTop + clientHeight);
+    const isNear = distanceFromBottom <= threshold;
+    
+    console.log('📍 checkIfNearBottom', {
+      scrollTop,
+      scrollHeight,
+      clientHeight,
+      distanceFromBottom,
+      threshold,
+      isNear,
+      wasNear: isNearBottom
+    });
+    
+    setIsNearBottom(isNear);
+    return isNear;
+  }, [isNearBottom]);
+
+  // Handle scroll events with debouncing
+  const handleScroll = useCallback(() => {
+    const now = Date.now();
+    setLastScrollTime(now);
+    
+    // Clear existing timeout
+    if (scrollTimeoutRef.current) {
+      clearTimeout(scrollTimeoutRef.current);
+    }
+    
+    // Check if near bottom immediately
+    const nearBottom = checkIfNearBottom();
+    
+    console.log('📜 User scrolled', {
+      nearBottom,
+      scrollTop: messagesContainerRef.current?.scrollTop,
+      scrollHeight: messagesContainerRef.current?.scrollHeight,
+      clientHeight: messagesContainerRef.current?.clientHeight
+    });
+    
+    // Only disable auto-scroll if user scrolled away from bottom
+    if (!nearBottom) {
+      console.log('📜 User scrolled away from bottom - disabling auto-scroll');
+      setIsUserScrolling(true);
+      setAutoScrollEnabled(false);
+    } else {
+      console.log('📜 User is at bottom - keeping auto-scroll enabled');
+      // If user is at bottom, we can keep auto-scroll enabled
+      setIsUserScrolling(false);
+      setAutoScrollEnabled(true);
+    }
+    
+    // Reset scrolling state after user stops scrolling
+    scrollTimeoutRef.current = setTimeout(() => {
+      console.log('📜 Scroll timeout - resetting user scrolling state');
+      setIsUserScrolling(false);
+      
+      // Re-check if near bottom and re-enable auto-scroll if so
+      const stillNearBottom = checkIfNearBottom();
+      if (stillNearBottom) {
+        console.log('📜 User is near bottom, re-enabling auto-scroll');
+        setAutoScrollEnabled(true);
+      }
+    }, 1000); // Reduced to 1 second for faster re-enabling
+  }, [checkIfNearBottom]);
+
+  // Track previous message count to detect new messages
+  const prevMessageCountRef = useRef(0);
+  
+  // Auto-scroll ONLY when new messages are added (message count increases)
+  useEffect(() => {
+    const currentMessageCount = messages.length;
+    const previousMessageCount = prevMessageCountRef.current;
+    
+    // Only scroll if message count actually increased (new message added)
+    if (currentMessageCount > previousMessageCount && currentMessageCount > 0) {
+      console.log('🚀 NEW MESSAGE ADDED - Auto-scrolling', {
+        previousCount: previousMessageCount,
+        currentCount: currentMessageCount,
+        isUserScrolling,
+        containerExists: !!messagesContainerRef.current
+      });
+      
+      // Always scroll when new messages are generated, regardless of user scroll state
+      console.log('🚀 EXECUTING AUTO-SCROLL for new message');
+      
+      // Use requestAnimationFrame to ensure DOM is updated
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          scrollToBottom(true);
+          
+          // Update scroll state after scrolling
+          setTimeout(() => {
+            const nearBottom = checkIfNearBottom();
+            setShowScrollToBottom(!nearBottom && messages.length > 0);
+            setIsUserScrolling(false); // Reset user scrolling state when new message arrives
+            setAutoScrollEnabled(true); // Re-enable auto-scroll
+            console.log('🚀 POST-SCROLL STATE', { nearBottom });
+          }, 200);
+        });
+      });
+    } else if (currentMessageCount > 0) {
+      console.log('🔄 MESSAGE CONTENT CHANGED (no new messages)', {
+        count: currentMessageCount,
+        previousCount: previousMessageCount
+      });
+      
+      // Just update scroll-to-bottom button visibility for content changes
+      requestAnimationFrame(() => {
+        const nearBottom = checkIfNearBottom();
+        setShowScrollToBottom(!nearBottom && messages.length > 0);
+      });
+    }
+    
+    // Update the previous count
+    prevMessageCountRef.current = currentMessageCount;
+  }, [messages.length, scrollToBottom, checkIfNearBottom]);
+
+  // Handle content changes (interim -> final transitions) - only scroll if actively generating AND near bottom
+  useEffect(() => {
+    if (messages.length === 0) return;
+    
+    const currentMessageCount = messages.length;
+    const previousMessageCount = prevMessageCountRef.current;
+    
+    // Only handle content changes if message count hasn't increased (no new messages)
+    if (currentMessageCount === previousMessageCount && currentMessageCount > 0) {
+      console.log('🔄 CONTENT CHANGE EFFECT (same count)', {
+        messagesCount: messages.length,
+        isUserScrolling,
+        lastMessageText: messages[messages.length - 1]?.text?.substring(0, 50),
+        isRecording,
+        connectionStatus,
+        isNearBottom
+      });
+      
+      // Only auto-scroll for content changes if:
+      // 1. We're actively recording/connected (messages being generated)
+      // 2. User is not manually scrolling
+      // 3. User is already near the bottom (don't force scroll if they scrolled up)
+      if (!isUserScrolling && isRecording && connectionStatus === 'connected' && isNearBottom) {
+        requestAnimationFrame(() => {
+          console.log('🔄 CONTENT CHANGE - Executing scroll (actively recording & near bottom)');
+          scrollToBottom(true);
+        });
+      } else {
+        console.log('🔄 CONTENT CHANGE - Skipping scroll', {
+          reason: !isRecording ? 'not recording' : 
+                  connectionStatus !== 'connected' ? 'not connected' :
+                  isUserScrolling ? 'user scrolling' :
+                  !isNearBottom ? 'not near bottom' : 'unknown'
+        });
+      }
+    }
+  }, [messages, isUserScrolling, scrollToBottom, isRecording, connectionStatus, isNearBottom]);
+
+  // Initial scroll to bottom when messages first appear
+  useEffect(() => {
+    if (messages.length > 0 && messagesContainerRef.current) {
+      // Small delay to ensure DOM is rendered
+      setTimeout(() => {
+        scrollToBottom(false); // Use instant scroll for initial load
+        const nearBottom = checkIfNearBottom();
+        setIsNearBottom(nearBottom);
+        setAutoScrollEnabled(true);
+      }, 100);
+    }
+  }, [messages.length > 0 ? 'has-messages' : 'no-messages']); // Only trigger when transitioning from 0 to >0 messages
+
   // Auto-generate questions when final messages change (debounced)
   useEffect(() => {
     const finalMessages = messages.filter((msg) => !msg.isInterim);
@@ -437,17 +719,28 @@ export default function EnhancedConsultationPage({
         );
         setCurrentPlayingMessageId(activeMessage.id);
 
-        // Auto-scroll only if enabled and user isn't manually scrolling
+        // Auto-scroll to message only if enabled and user isn't manually scrolling
         if (autoScrollEnabled && !isUserScrolling) {
           const messageElement = document.getElementById(
             `message-${activeMessage.id}`
           );
           if (messageElement && messagesContainerRef.current) {
+            // Check if message is visible in viewport
+            const container = messagesContainerRef.current;
+            const messageRect = messageElement.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            
+            const isMessageVisible = 
+              messageRect.top >= containerRect.top && 
+              messageRect.bottom <= containerRect.bottom;
+            
+            if (!isMessageVisible) {
             messageElement.scrollIntoView({
               behavior: "smooth",
               block: "center",
               inline: "nearest",
             });
+            }
           }
         }
       }
@@ -475,12 +768,15 @@ export default function EnhancedConsultationPage({
     }
   }, [recordedAudio, initializeAudio]);
 
-  // Clean up audio when component unmounts
+  // Clean up audio and scroll timeouts when component unmounts
   useEffect(() => {
     return () => {
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
+      }
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
       }
     };
   }, []);
@@ -493,6 +789,17 @@ export default function EnhancedConsultationPage({
     };
     validateAppointment();
   }, [params, appointment]);
+
+  // Initialize summary from appointment notes if available
+  useEffect(() => {
+    const appointmentNotes = (appointment as any)?.notes;
+    if (appointmentNotes && !summaryGenerated && !summary) {
+      console.log("📋 Initializing summary from appointment notes:", appointmentNotes);
+      setSummary(appointmentNotes);
+      setEditableSummary(appointmentNotes);
+      setSummaryGenerated(true);
+    }
+  }, [(appointment as any)?.notes, summaryGenerated, summary]);
 
   // moved below to avoid use-before-declare
 
@@ -695,22 +1002,35 @@ export default function EnhancedConsultationPage({
       }
     }
 
-    setIsGeneratingPdf(true); // This will disable buttons
-
-    // Generate final summary and PDF
-    if (messages.length > 0) {
+    // Generate final summary first (without PDF generation)
+    if (messages.length > 0 && !summaryGenerated) {
       try {
-        setIsGeneratingPdf(true);
         setPdfGenerationMessage(
-          "Generating your medical report, please wait..."
+          "Generating medical summary for review..."
         );
 
         const resSummary = await generateSummary();
         console.log("🔍 Summary generated:", resSummary);
 
-        setPdfGenerationMessage("Creating PDF report...");
+        setPdfGenerationMessage("Summary generated! Please review and edit if needed.");
+        
+        // Stop here - don't generate PDF yet, wait for user to review/edit
+        setIsCancellationInProgress(false);
+        return;
+      } catch (error) {
+        console.error("❌ Error generating summary:", error);
+        setPdfGenerationMessage("Error generating summary. Please try again.");
+        setIsCancellationInProgress(false);
+        return;
+      }
+    }
 
-        // Generate PDF
+    // If summary is already generated, proceed with PDF generation
+    if (summaryGenerated) {
+      try {
+        setIsGeneratingPdf(true);
+        setPdfGenerationMessage("Creating PDF report...");
+        // Generate PDF using the edited summary
         const pdf = await generateMedicalReportPDF(
           {
             patientName: appointment?.patientName || "",
@@ -718,7 +1038,7 @@ export default function EnhancedConsultationPage({
             time: appointment?.time || "",
             duration: appointment?.duration || "N/A",
             sessionId: `session-${Date.now()}`,
-            summary: resSummary,
+            summary: editableSummary || (appointment as any)?.notes || "", // Use the edited summary or saved notes
             messages: messages.map((msg) => ({
               speaker: msg.speaker,
               text: msg.text,
@@ -1023,11 +1343,26 @@ export default function EnhancedConsultationPage({
       if (response.ok) {
         const data = await response.json();
         setSummary(data.summary);
+        setEditableSummary(data.summary);
+        setSummaryGenerated(true);
         return data.summary;
       }
     } catch (error) {
       console.error("Error generating summary:", error);
     }
+  };
+
+  const handleSummaryEdit = () => {
+    setIsEditingSummary(true);
+  };
+
+  const handleSummaryCancel = () => {
+    setIsEditingSummary(false);
+  };
+
+  const proceedWithPdfGeneration = async () => {
+    // This function will be called when user clicks "Generate PDF" after editing
+    await endConsultation();
   };
 
   const downloadTranscript = () => {
@@ -1352,6 +1687,22 @@ export default function EnhancedConsultationPage({
                         100
                     )}
                     % conf
+                  </div>
+                )}
+                {/* Auto-scroll indicator */}
+                {messages.length > 0 && (
+                  <div className="flex items-center space-x-1">
+                    <div
+                      className={cn(
+                        "w-2 h-2 rounded-full",
+                        autoScrollEnabled && isNearBottom
+                          ? "bg-green-500"
+                          : "bg-gray-400"
+                      )}
+                    />
+                    <span className="text-xs text-gray-500">
+                      {autoScrollEnabled && isNearBottom ? "Auto" : "Manual"}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1788,6 +2139,22 @@ export default function EnhancedConsultationPage({
                   %
                 </div>
               )}
+              {/* Auto-scroll indicator - Mobile */}
+              {messages.length > 0 && (
+                <div className="flex items-center space-x-1">
+                  <div
+                    className={cn(
+                      "w-2 h-2 rounded-full",
+                      autoScrollEnabled && isNearBottom
+                        ? "bg-green-500"
+                        : "bg-gray-400"
+                    )}
+                  />
+                  <span className="text-xs text-gray-500 hidden sm:inline">
+                    {autoScrollEnabled && isNearBottom ? "Auto" : "Manual"}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -2125,7 +2492,37 @@ export default function EnhancedConsultationPage({
               </CardTitle>
             </CardHeader>
             <CardContent className="px-3 sm:px-6">
-              <div>
+              <div className="relative">
+                {/* Scroll to Bottom Button */}
+                {showScrollToBottom && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 20 }}
+                    className="absolute bottom-4 right-4 z-10"
+                  >
+                     <Button
+                       onClick={() => {
+                         console.log('🔄 Scroll to bottom button clicked');
+                         scrollToBottom(true);
+                         setShowScrollToBottom(false);
+                         setAutoScrollEnabled(true);
+                         setIsUserScrolling(false);
+                         // Force a recheck after scrolling
+                         setTimeout(() => {
+                           const nearBottom = checkIfNearBottom();
+                           setIsNearBottom(nearBottom);
+                         }, 200);
+                       }}
+                       size="sm"
+                       className="h-8 w-8 rounded-full shadow-lg bg-blue-600 hover:bg-blue-700 text-white"
+                       aria-label="Scroll to bottom"
+                     >
+                       <ArrowLeft className="h-4 w-4 rotate-90" />
+                     </Button>
+                  </motion.div>
+                )}
+                
                 {/* Group consecutive messages by speaker */}
                 {(() => {
                   type Message = (typeof messages)[number];
@@ -2147,19 +2544,18 @@ export default function EnhancedConsultationPage({
                     <div
                       ref={messagesContainerRef}
                       className="space-y-3 sm:space-y-4 max-h-[40vh] sm:max-h-[50vh] lg:max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100"
-                      onScroll={() => {
-                        if (!isUserScrolling) {
-                          setIsUserScrolling(true);
-                          setAutoScrollEnabled(false);
-                        }
-                      }}
+                      onScroll={handleScroll}
                       onMouseEnter={() => {
-                        setIsUserScrolling(true);
-                        setAutoScrollEnabled(false);
+                        // Don't disable auto-scroll on mouse enter, let scroll events handle it
                       }}
                       onMouseLeave={() => {
-                        setIsUserScrolling(false);
+                        // Check if near bottom when mouse leaves
+                        setTimeout(() => {
+                          const nearBottom = checkIfNearBottom();
+                          if (nearBottom && !isUserScrolling) {
                         setAutoScrollEnabled(true);
+                          }
+                        }, 100);
                       }}
                     >
                       {groupedMessages.map((group: Group) => {
@@ -2361,7 +2757,7 @@ export default function EnhancedConsultationPage({
         {/* Enhanced Sidebar - Right column */}
         <div className="flex flex-col gap-4 lg:gap-6 min-w-0 lg:col-span-4">
           {/* Right rail: Suggestions only while live; Summary when ending or completed */}
-          {!isCancellationInProgress && !isConsultationCompleted() ? (
+          {!isCancellationInProgress && !isConsultationCompleted() && !summaryGenerated ? (
             <Card className="h-fit">
               <CardHeader className="pb-3 sm:pb-4">
                 <CardTitle className="flex items-center text-sm sm:text-base lg:text-lg">
@@ -2500,31 +2896,76 @@ export default function EnhancedConsultationPage({
                     </div>
                   )}
 
-                  <motion.div
-                    variants={buttonHoverVariants}
-                    whileHover="hover"
-                    whileTap="tap"
-                  >
-                    <Button
-                      onClick={downloadMedicalReport}
-                      disabled={!uploadedPdfUuid || isDownloadingPdf}
-                      className="w-full h-9 text-xs sm:text-sm"
-                    >
-                      {isDownloadingPdf ? (
-                        <>
-                          <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
-                          Downloading...
-                        </>
-                      ) : (
-                        <>
-                          <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
-                          Download Medical Report
-                        </>
-                      )}
-                    </Button>
-                  </motion.div>
-                  <div className="prose prose-sm max-w-none text-xs sm:text-sm">
-                    <MarkdownDisplay content={summary} />
+                  {/* Summary Edit/View Section */}
+                  {summaryGenerated && (
+                    <SummaryEditor
+                      summary={editableSummary}
+                      isEditing={isEditingSummary}
+                      isSaving={isSavingSummary}
+                      isCompleted={isConsultationCompleted()}
+                      onEdit={handleSummaryEdit}
+                      onSave={handleSummaryApiSave}
+                      onCancel={handleSummaryCancel}
+                      parseSummaryIntoFields={parseSummaryIntoFields}
+                      reconstructSummaryFromFields={reconstructSummaryFromFields}
+                    />
+                  )}
+
+                  {/* Action Buttons */}
+                  <div className="space-y-2">
+                    {/* Generate PDF Button - Only show after summary is generated and not completed */}
+                    {summaryGenerated && !isConsultationCompleted() && !isEditingSummary && (
+                      <motion.div
+                        variants={buttonHoverVariants}
+                        whileHover="hover"
+                        whileTap="tap"
+                      >
+                        <Button
+                          onClick={proceedWithPdfGeneration}
+                          disabled={isGeneratingPdf || isUploadingPdf}
+                          className="w-full h-9 text-xs sm:text-sm"
+                        >
+                          {isGeneratingPdf || isUploadingPdf ? (
+                            <>
+                              <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
+                              Generating PDF...
+                            </>
+                          ) : (
+                            <>
+                              <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
+                              Generate & Download PDF Report
+                            </>
+                          )}
+                        </Button>
+                      </motion.div>
+                    )}
+
+                    {/* Download Button - Only show after consultation is completed */}
+                    {isConsultationCompleted() && (
+                      <motion.div
+                        variants={buttonHoverVariants}
+                        whileHover="hover"
+                        whileTap="tap"
+                      >
+                        <Button
+                          onClick={downloadMedicalReport}
+                          disabled={!uploadedPdfUuid || isDownloadingPdf}
+                          className="w-full h-9 text-xs sm:text-sm"
+                        >
+                          {isDownloadingPdf ? (
+                            <>
+                              <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-2 animate-spin" />
+                              Downloading...
+                            </>
+                          ) : (
+                            <>
+                              <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
+                              Download Medical Report
+                            </>
+                          )}
+                        </Button>
+                      </motion.div>
+                    )}
                   </div>
                 </div>
               </CardContent>
