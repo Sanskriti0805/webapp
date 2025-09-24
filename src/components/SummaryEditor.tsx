@@ -17,16 +17,12 @@ import { Edit3, Save, X, Loader2 } from "lucide-react";
 // Types
 interface SummaryFields {
   chiefComplaint: string;
-  historyOfPresentIllness: string;
-  pastMedicalHistory: string;
-  medications: string;
-  allergies: string;
-  socialHistory: string;
-  reviewOfSystems: string;
-  physicalExamination: string;
+  presentIllness: string;
   assessment: string;
-  plan: string;
-  followUp: string;
+  symptomsReported: string;
+  medicalHistoryDiscussion: string;
+  planRecommendations: string;
+  additionalNotes: string;
 }
 
 interface SummaryEditorProps {
@@ -356,12 +352,12 @@ function SummaryEditForm({
             />
           </FormField>
 
-          <FormField label="History of Present Illness" required>
+          <FormField label="Present Illness" required>
             <AutoExpandingTextarea
-              value={summaryFields.historyOfPresentIllness}
+              value={summaryFields.presentIllness}
               onChange={(e) => setSummaryFields(prev => ({
                 ...prev,
-                historyOfPresentIllness: e.target.value
+                presentIllness: e.target.value
               }))}
               placeholder="Detailed timeline and characteristics of the current condition, including onset, duration, severity, quality, associated symptoms, and modifying factors"
               minRows={4}
@@ -384,12 +380,12 @@ function SummaryEditForm({
             />
           </FormField>
 
-          <FormField label="Treatment Plan" required>
+          <FormField label="Plan/Recommendations" required>
             <AutoExpandingTextarea
-              value={summaryFields.plan}
+              value={summaryFields.planRecommendations}
               onChange={(e) => setSummaryFields(prev => ({
                 ...prev,
-                plan: e.target.value
+                planRecommendations: e.target.value
               }))}
               placeholder="Medications, procedures, lifestyle modifications, referrals, and monitoring plan"
               minRows={4}
@@ -425,142 +421,49 @@ function SummaryEditForm({
           </div>
         </div>
         
-        <div className="p-6 space-y-8">
-          {/* Patient History Section */}
-          <div className="space-y-6">
-            <div className="flex items-center space-x-2 pb-2 border-b border-slate-200/50">
-              <div className="w-2 h-2 bg-slate-400 rounded-full"></div>
-              <h4 className="text-sm font-semibold text-slate-700 tracking-tight">Patient History</h4>
-            </div>
-            
-            <div className="grid lg:grid-cols-2 gap-6">
-              <FormField label="Past Medical History">
-                <AutoExpandingTextarea
-                  value={summaryFields.pastMedicalHistory}
-                  onChange={(e) => setSummaryFields(prev => ({
-                    ...prev,
-                    pastMedicalHistory: e.target.value
-                  }))}
-                  placeholder="Previous conditions, surgeries, hospitalizations, chronic diseases"
-                  minRows={3}
-                  maxRows={6}
-                  className={baseTextareaClassName}
-                />
-              </FormField>
+        <div className="p-6 space-y-6">
+          <FormField label="Symptoms Reported">
+            <AutoExpandingTextarea
+              value={summaryFields.symptomsReported}
+              onChange={(e) => setSummaryFields(prev => ({
+                ...prev,
+                symptomsReported: e.target.value
+              }))}
+              placeholder="List all symptoms mentioned by the patient, including severity, location, and characteristics"
+              minRows={3}
+              maxRows={6}
+              className={baseTextareaClassName}
+            />
+          </FormField>
 
-              <FormField label="Social History">
-                <AutoExpandingTextarea
-                  value={summaryFields.socialHistory}
-                  onChange={(e) => setSummaryFields(prev => ({
-                    ...prev,
-                    socialHistory: e.target.value
-                  }))}
-                  placeholder="Smoking, alcohol, occupation, living situation, support system"
-                  minRows={3}
-                  maxRows={6}
-                  className={baseTextareaClassName}
-                />
-              </FormField>
-            </div>
-          </div>
+          <FormField label="Medical History Discussion">
+            <AutoExpandingTextarea
+              value={summaryFields.medicalHistoryDiscussion}
+              onChange={(e) => setSummaryFields(prev => ({
+                ...prev,
+                medicalHistoryDiscussion: e.target.value
+              }))}
+              placeholder="Any previous medical history discussed, current medications mentioned, allergies or contraindications"
+              minRows={4}
+              maxRows={8}
+              className={baseTextareaClassName}
+            />
+          </FormField>
 
-          {/* Medications & Allergies Section */}
-          <div className="space-y-6">
-            <div className="flex items-center space-x-2 pb-2 border-b border-slate-200/50">
-              <div className="w-2 h-2 bg-slate-400 rounded-full"></div>
-              <h4 className="text-sm font-semibold text-slate-700 tracking-tight">Medications & Allergies</h4>
-            </div>
-            
-            <div className="grid lg:grid-cols-2 gap-6">
-              <FormField label="Current Medications">
-                <AutoExpandingTextarea
-                  value={summaryFields.medications}
-                  onChange={(e) => setSummaryFields(prev => ({
-                    ...prev,
-                    medications: e.target.value
-                  }))}
-                  placeholder="Current medications with dosages, frequency, and duration"
-                  minRows={3}
-                  maxRows={6}
-                  className={baseTextareaClassName}
-                />
-              </FormField>
+          <FormField label="Additional Notes">
+            <AutoExpandingTextarea
+              value={summaryFields.additionalNotes}
+              onChange={(e) => setSummaryFields(prev => ({
+                ...prev,
+                additionalNotes: e.target.value
+              }))}
+              placeholder="Any other relevant clinical information not covered in the above sections"
+              minRows={3}
+              maxRows={6}
+              className={baseTextareaClassName}
+            />
+          </FormField>
 
-              <FormField label="Allergies & Reactions">
-                <AutoExpandingTextarea
-                  value={summaryFields.allergies}
-                  onChange={(e) => setSummaryFields(prev => ({
-                    ...prev,
-                    allergies: e.target.value
-                  }))}
-                  placeholder="Known allergies, drug reactions, food allergies, environmental sensitivities"
-                  minRows={3}
-                  maxRows={6}
-                  className={baseTextareaClassName}
-                />
-              </FormField>
-            </div>
-          </div>
-
-          {/* Clinical Examination Section */}
-          <div className="space-y-6">
-            <div className="flex items-center space-x-2 pb-2 border-b border-slate-200/50">
-              <div className="w-2 h-2 bg-slate-400 rounded-full"></div>
-              <h4 className="text-sm font-semibold text-slate-700 tracking-tight">Clinical Examination</h4>
-            </div>
-            
-            <div className="grid lg:grid-cols-2 gap-6">
-              <FormField label="Physical Examination">
-                <AutoExpandingTextarea
-                  value={summaryFields.physicalExamination}
-                  onChange={(e) => setSummaryFields(prev => ({
-                    ...prev,
-                    physicalExamination: e.target.value
-                  }))}
-                  placeholder="Vital signs, general appearance, system-specific findings"
-                  minRows={3}
-                  maxRows={6}
-                  className={baseTextareaClassName}
-                />
-              </FormField>
-
-              <FormField label="Review of Systems">
-                <AutoExpandingTextarea
-                  value={summaryFields.reviewOfSystems}
-                  onChange={(e) => setSummaryFields(prev => ({
-                    ...prev,
-                    reviewOfSystems: e.target.value
-                  }))}
-                  placeholder="Systematic review of body systems for additional symptoms"
-                  minRows={3}
-                  maxRows={6}
-                  className={baseTextareaClassName}
-                />
-              </FormField>
-            </div>
-          </div>
-
-          {/* Follow-up Section */}
-          <div className="space-y-6">
-            <div className="flex items-center space-x-2 pb-2 border-b border-slate-200/50">
-              <div className="w-2 h-2 bg-slate-400 rounded-full"></div>
-              <h4 className="text-sm font-semibold text-slate-700 tracking-tight">Follow-up Care</h4>
-            </div>
-            
-            <FormField label="Follow-up Instructions">
-              <AutoExpandingTextarea
-                value={summaryFields.followUp}
-                onChange={(e) => setSummaryFields(prev => ({
-                  ...prev,
-                  followUp: e.target.value
-                }))}
-                placeholder="Next appointment, monitoring instructions, patient education, when to return"
-                minRows={3}
-                maxRows={6}
-                className={baseTextareaClassName}
-              />
-            </FormField>
-          </div>
         </div>
       </div>
       

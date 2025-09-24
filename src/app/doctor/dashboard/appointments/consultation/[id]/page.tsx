@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -121,6 +123,16 @@ export default function EnhancedConsultationPage({
       setSummary(newSummary);
       setEditableSummary(newSummary);
       setIsEditingSummary(false);
+      setSummaryGenerated(true); // Ensure summary generated state is set
+      
+      // Update appointment in context to persist the summary
+      if (appointment) {
+        setAppointment({
+          ...appointment,
+          notes: newSummary
+        });
+      }
+      
       setPdfGenerationMessage("✅ Summary saved successfully!");
       setTimeout(() => {
         setPdfGenerationMessage("");
@@ -185,6 +197,10 @@ export default function EnhancedConsultationPage({
     useState<boolean>(false);
   // Prevent unintended restarts after ending
   const hasAutoStartedRef = useRef<boolean>(false);
+  
+  // State for confirmation dialog
+  const [showStopConfirmDialog, setShowStopConfirmDialog] = useState(false);
+  const [summaryGenerationInProgress, setSummaryGenerationInProgress] = useState(false);
 
   const [recordingState, setRecordingState] = useState<
     "stopped" | "recording" | "paused"
@@ -793,13 +809,13 @@ export default function EnhancedConsultationPage({
   // Initialize summary from appointment notes if available
   useEffect(() => {
     const appointmentNotes = (appointment as any)?.notes;
-    if (appointmentNotes && !summaryGenerated && !summary) {
+    if (appointmentNotes && appointmentNotes.trim() !== "") {
       console.log("📋 Initializing summary from appointment notes:", appointmentNotes);
       setSummary(appointmentNotes);
       setEditableSummary(appointmentNotes);
       setSummaryGenerated(true);
     }
-  }, [(appointment as any)?.notes, summaryGenerated, summary]);
+  }, [(appointment as any)?.notes, appointment?.id]); // Simplified dependencies
 
   // moved below to avoid use-before-declare
 
@@ -981,6 +997,77 @@ export default function EnhancedConsultationPage({
     }
   };
 
+  const handleGenerateSummaryAndPdf = () => {
+    if (isRecording) {
+      setShowStopConfirmDialog(true);
+    } else {
+      proceedWithSummaryGeneration();
+    }
+  };
+
+  const proceedWithSummaryGeneration = async () => {
+    setShowStopConfirmDialog(false);
+    setSummaryGenerationInProgress(true);
+    
+    if (isRecording) {
+      console.log("⏹️ Stopping recording for summary generation...");
+      setRecordingState("stopped");
+      try {
+        stopStreaming();
+      } catch (e) {
+        console.warn("stop stopStreaming error:", e);
+      }
+    }
+
+    if (messages.length > 0 && !summaryGenerated) {
+      try {
+        setPdfGenerationMessage("Generating medical summary for review...");
+        
+        const resSummary = await generateSummary();
+        console.log("🔍 Summary generated:", resSummary);
+        
+        setSummary(resSummary);
+        setEditableSummary(resSummary);
+        setSummaryGenerated(true);
+        
+        if (appointment && resSummary) {
+          setAppointment({
+            ...appointment,
+            notes: resSummary
+          });
+        }
+        
+        try {
+          const response = await fetch("/api/appointments/summary", {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              appointmentId: appointment?.id,
+              summary: resSummary,
+            }),
+          });
+          
+          if (response.ok) {
+            console.log("✅ Summary automatically saved to database");
+          } else {
+            console.warn("⚠️ Failed to auto-save summary to database");
+          }
+        } catch (error) {
+          console.warn("⚠️ Error auto-saving summary to database:", error);
+        }
+        
+        setPdfGenerationMessage("Summary generated! Please review and edit if needed.");
+        setSummaryGenerationInProgress(false);
+      } catch (error) {
+        console.error("❌ Error generating summary:", error);
+        setPdfGenerationMessage("Error generating summary. Please try again.");
+        setSummaryGenerationInProgress(false);
+      }
+    }
+  };
+
   const endConsultation = async () => {
     // Block any auto-starts and stop streaming right away
     hasAutoStartedRef.current = true;
@@ -1011,6 +1098,38 @@ export default function EnhancedConsultationPage({
 
         const resSummary = await generateSummary();
         console.log("🔍 Summary generated:", resSummary);
+        
+        setSummary(resSummary);
+        setEditableSummary(resSummary);
+        setSummaryGenerated(true);
+        
+        if (appointment && resSummary) {
+          setAppointment({
+            ...appointment,
+            notes: resSummary
+          });
+        }
+        
+        try {
+          const response = await fetch("/api/appointments/summary", {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              appointmentId: appointment?.id,
+              summary: resSummary,
+            }),
+          });
+          
+          if (response.ok) {
+            console.log("✅ Summary automatically saved to database");
+          } else {
+            console.warn("⚠️ Failed to auto-save summary to database");
+          }
+        } catch (error) {
+          console.warn("⚠️ Error auto-saving summary to database:", error);
+        }
 
         setPdfGenerationMessage("Summary generated! Please review and edit if needed.");
         
@@ -1635,11 +1754,11 @@ export default function EnhancedConsultationPage({
             </div>
           </div>
 
-          <div className="flex items-center space-x-4 xl:space-x-6">
-            {/* Live Session Statistics */}
             <div className="flex items-center space-x-3 xl:space-x-4">
+            {/* Live Session Statistics */}
+            <div className="flex items-center space-x-2 xl:space-x-3">
               {/* Connection Status */}
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-1.5">
                 <div
                   className={cn(
                     "w-2 h-2 rounded-full flex-shrink-0",
@@ -1652,77 +1771,32 @@ export default function EnhancedConsultationPage({
                           : "bg-gray-400"
                   )}
                 />
-                <span className="text-sm font-medium">
+                <span className="text-xs font-medium">
                   {connectionStatus.charAt(0).toUpperCase() +
                     connectionStatus.slice(1)}
                 </span>
                 {speechDetected && (
                   <span className="text-blue-600 flex items-center text-xs">
-                    <Volume2 className="h-3 w-3 mr-1" />
-                    Speech
+                    <Volume2 className="h-3 w-3" />
                   </span>
                 )}
-              </div>
-
-              {/* Quick Stats */}
-              <div className="flex items-center space-x-3 text-sm">
-                <div className="flex items-center space-x-1">
-                  <MessageSquare className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                  <span className="font-medium">{messages.length}</span>
-                </div>
-                <div className="flex items-center space-x-1">
-                  <User className="h-4 w-4 text-green-600 flex-shrink-0" />
-                  <span className="font-medium">
-                    {[...new Set(messages.map((m) => m.speaker))].length}
-                  </span>
-                </div>
-                {messages.length > 0 && (
-                  <div className="text-xs text-gray-500 flex items-center">
-                    {Math.round(
-                      (messages.reduce(
-                        (acc, msg) => acc + (msg.confidence || 0),
-                        0
-                      ) /
-                        messages.length) *
-                        100
-                    )}
-                    % conf
-                  </div>
-                )}
-                {/* Auto-scroll indicator */}
-                {messages.length > 0 && (
-                  <div className="flex items-center space-x-1">
-                    <div
-                      className={cn(
-                        "w-2 h-2 rounded-full",
-                        autoScrollEnabled && isNearBottom
-                          ? "bg-green-500"
-                          : "bg-gray-400"
-                      )}
-                    />
-                    <span className="text-xs text-gray-500">
-                      {autoScrollEnabled && isNearBottom ? "Auto" : "Manual"}
-                    </span>
-                  </div>
-                )}
-              </div>
             </div>
 
             {/* Status Badges */}
-            <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-1">
               <Badge
                 variant={
                   appointment.status === "completed" ? "default" : "secondary"
                 }
                 className={cn(
-                  "flex items-center",
+                    "text-xs px-2 py-0.5",
                   appointment.status === "completed" &&
                     "bg-green-500 text-white"
                 )}
               >
                 {appointment.status === "completed" ? (
                   <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-white rounded-full" />
+                      <div className="w-1.5 h-1.5 bg-white rounded-full" />
                     <span>Completed</span>
                   </div>
                 ) : (
@@ -1733,14 +1807,42 @@ export default function EnhancedConsultationPage({
                 appointment.status !== "completed" && (
                   <Badge
                     variant="default"
-                    className="bg-green-500 flex items-center"
+                      className="bg-green-500 text-xs px-2 py-0.5"
                   >
                     <div className="flex items-center space-x-1">
-                      <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                        <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
                       <span>Live</span>
                     </div>
                   </Badge>
                 )}
+              </div>
+
+              {/* Quick Stats - Hidden on smaller screens */}
+              <div className="hidden xl:flex items-center space-x-2 text-xs text-gray-600">
+                <div className="flex items-center space-x-1">
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  <span>{messages.length}</span>
+                </div>
+                <div className="flex items-center space-x-1">
+                  <User className="h-3.5 w-3.5" />
+                  <span>
+                    {[...new Set(messages.map((m) => m.speaker))].length}
+                  </span>
+                </div>
+                {messages.length > 0 && (
+                  <span>
+                    {Math.round(
+                      (messages.reduce(
+                        (acc, msg) => acc + (msg.confidence || 0),
+                        0
+                      ) /
+                        messages.length) *
+                        100
+                    )}% conf
+                  </span>
+                )}
+              </div>
+            </div>
 
               {/* Info button to open Live Session Statistics */}
               <Dialog>
@@ -1756,7 +1858,7 @@ export default function EnhancedConsultationPage({
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-md">
                   <DialogHeader>
-                    <DialogTitle>Live Session Statistics</DialogTitle>
+                    <DialogTitle>Session Details</DialogTitle>
                   </DialogHeader>
                   <div className="space-y-3 sm:space-y-4">
                     <div className="bg-gray-50 rounded-lg p-2 sm:p-3">
@@ -1901,6 +2003,8 @@ export default function EnhancedConsultationPage({
               </motion.div>
             </Link>
 
+            <div className="flex items-center space-x-2">
+
             {/* Status Badges - Mobile */}
             <div className="flex items-center space-x-1 md:space-x-2">
               <Badge
@@ -1934,7 +2038,23 @@ export default function EnhancedConsultationPage({
                     </div>
                   </Badge>
                 )}
+              </div>
+            </div>
+          </div>
 
+          {/* Title Section - Mobile */}
+          <div className="space-y-1">
+            <h1 className="text-lg md:text-xl font-bold">
+              Consultation with {appointment.patientName}
+            </h1>
+            <p className="text-gray-600 text-sm">
+              {appointment.date} at {appointment.time}
+            </p>
+          </div>
+
+          {/* Info Section - Mobile */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
               {/* Info button (mobile) */}
               <Dialog>
                 <DialogTrigger asChild>
@@ -1949,7 +2069,7 @@ export default function EnhancedConsultationPage({
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-md">
                   <DialogHeader>
-                    <DialogTitle>Live Session Statistics</DialogTitle>
+                    <DialogTitle>Session Details</DialogTitle>
                   </DialogHeader>
                   <div className="space-y-3 sm:space-y-4">
                     <div className="bg-gray-50 rounded-lg p-2 sm:p-3">
@@ -2155,7 +2275,6 @@ export default function EnhancedConsultationPage({
                   </span>
                 </div>
               )}
-            </div>
           </div>
         </div>
       </div>
@@ -2211,14 +2330,16 @@ export default function EnhancedConsultationPage({
                       whileTap="tap"
                     >
                       <Button
-                        onClick={
-                          isRecording ? stopRecording : startConsultation
-                        }
+                        onClick={startConsultation}
                         disabled={
                           connectionStatus === "connecting" ||
                           isConsultationCompleted() ||
                           isGeneratingPdf ||
-                          isUploadingPdf
+                          isUploadingPdf ||
+                          uploadedPdfUuid !== null ||
+                          summaryGenerationInProgress ||
+                          summaryGenerated ||
+                          isRecording
                         }
                         variant="default"
                         size="sm"
@@ -2231,9 +2352,7 @@ export default function EnhancedConsultationPage({
                         )}
                         {connectionStatus === "connecting"
                           ? "Connecting..."
-                          : isRecording
-                            ? "Stop"
-                            : "Start"}
+                          : "Start"}
                       </Button>
                     </motion.div>
                     {/* Pause / Stop visible only for physical mode */}
@@ -2250,7 +2369,10 @@ export default function EnhancedConsultationPage({
                               !isRecording ||
                               isConsultationCompleted() ||
                               isGeneratingPdf ||
-                              isUploadingPdf
+                              isUploadingPdf ||
+                              uploadedPdfUuid !== null ||
+                              summaryGenerationInProgress ||
+                              summaryGenerated
                             }
                             variant="outline"
                             size="sm"
@@ -2259,32 +2381,46 @@ export default function EnhancedConsultationPage({
                             Pause
                           </Button>
                         </motion.div>
-                      </>
-                    )}
 
-                    {/* End Consultation Button */}
+                        {/* Generate Summary & PDF Button */}
                     <motion.div
                       variants={buttonHoverVariants}
                       whileHover="hover"
                       whileTap="tap"
                     >
                       <Button
-                        onClick={endConsultation}
-                        disabled={
-                          !consultationStartTime ||
-                          isConsultationCompleted() ||
-                          isGeneratingPdf ||
-                          isUploadingPdf
-                        }
-                        variant="destructive"
+                            onClick={handleGenerateSummaryAndPdf}
+                            disabled={
+                              !consultationStartTime ||
+                              messages.length === 0 ||
+                              isConsultationCompleted() ||
+                              isGeneratingPdf ||
+                              isUploadingPdf ||
+                              summaryGenerationInProgress ||
+                              summaryGenerated ||
+                              uploadedPdfUuid !== null
+                            }
+                            variant="secondary"
                         size="sm"
                         className="h-9 text-xs sm:text-sm"
                       >
+                            {summaryGenerationInProgress ? (
+                              <>
+                                <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 animate-spin" />
+                                Generating...
+                              </>
+                            ) : (
+                              <>
                         <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
-                        <span className="hidden sm:inline">End</span>
-                        <span className="sm:hidden">End</span>
+                                <span className="hidden md:inline">Generate Summary & PDF</span>
+                                <span className="md:hidden">Generate</span>
+                              </>
+                            )}
                       </Button>
                     </motion.div>
+                      </>
+                    )}
+
                   </div>
 
                   {/* Secondary Actions - Mobile */}
@@ -2425,7 +2561,12 @@ export default function EnhancedConsultationPage({
                               onClick={playAudio}
                               variant="outline"
                               size="sm"
-                              disabled={isGeneratingPdf || isUploadingPdf}
+                              disabled={
+                                isGeneratingPdf || 
+                                isUploadingPdf || 
+                                summaryGenerationInProgress ||
+                                summaryGenerated
+                              }
                               className="h-8 text-xs"
                             >
                               <Volume2 className="h-3 w-3 mr-1" />
@@ -2441,7 +2582,12 @@ export default function EnhancedConsultationPage({
                               onClick={pauseAudio}
                               variant="outline"
                               size="sm"
-                              disabled={isGeneratingPdf || isUploadingPdf}
+                              disabled={
+                                isGeneratingPdf || 
+                                isUploadingPdf || 
+                                summaryGenerationInProgress ||
+                                summaryGenerated
+                              }
                               className="h-8 text-xs"
                             >
                               <Square className="h-3 w-3 mr-1" />
@@ -2933,7 +3079,7 @@ export default function EnhancedConsultationPage({
                           ) : (
                             <>
                               <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
-                              Generate & Download PDF Report
+                              End Consultation and Generate Report
                             </>
                           )}
                         </Button>
@@ -2981,6 +3127,44 @@ export default function EnhancedConsultationPage({
         muscleName={selectedMuscleName}
         muscleData={selectedMuscleData}
       />
+
+      {/* Stop Recording Confirmation Dialog */}
+      <Dialog open={showStopConfirmDialog} onOpenChange={setShowStopConfirmDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>End Recording & Generate Summary</DialogTitle>
+            <DialogDescription>
+              This will stop the recording and generate the medical summary. You won't be able to record further audio after this point.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setShowStopConfirmDialog(false)}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={proceedWithSummaryGeneration}
+              disabled={summaryGenerationInProgress}
+              className="w-full sm:w-auto"
+            >
+              {summaryGenerationInProgress ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <FileText className="h-4 w-4 mr-2" />
+                  Continue
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </motion.div>
   );
 }

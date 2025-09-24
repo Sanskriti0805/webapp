@@ -3,16 +3,12 @@ import { useState, useCallback } from "react";
 // Types
 interface SummaryFields {
   chiefComplaint: string;
-  historyOfPresentIllness: string;
-  pastMedicalHistory: string;
-  medications: string;
-  allergies: string;
-  socialHistory: string;
-  reviewOfSystems: string;
-  physicalExamination: string;
+  presentIllness: string;
   assessment: string;
-  plan: string;
-  followUp: string;
+  symptomsReported: string;
+  medicalHistoryDiscussion: string;
+  planRecommendations: string;
+  additionalNotes: string;
 }
 
 interface UseSummaryEditorProps {
@@ -32,16 +28,12 @@ export function useSummaryEditor({
   const parseSummaryIntoFields = useCallback((summaryText: string): SummaryFields => {
     const fields: SummaryFields = {
       chiefComplaint: "",
-      historyOfPresentIllness: "",
-      pastMedicalHistory: "",
-      medications: "",
-      allergies: "",
-      socialHistory: "",
-      reviewOfSystems: "",
-      physicalExamination: "",
+      presentIllness: "",
       assessment: "",
-      plan: "",
-      followUp: ""
+      symptomsReported: "",
+      medicalHistoryDiscussion: "",
+      planRecommendations: "",
+      additionalNotes: ""
     };
 
     // Helper function to clean content by removing headers
@@ -61,28 +53,20 @@ export function useSummaryEditor({
     sections.forEach(section => {
       const lowerSection = section.toLowerCase();
       
-      if (lowerSection.includes('chief complaint') || lowerSection.includes('presenting complaint')) {
+      if (lowerSection.includes('chief complaint')) {
         fields.chiefComplaint = cleanContent(section, /^##\s*chief complaint.*$/gmi);
-      } else if (lowerSection.includes('history of present illness') || lowerSection.includes('hpi')) {
-        fields.historyOfPresentIllness = cleanContent(section, /^##\s*history of present illness.*$/gmi);
-      } else if (lowerSection.includes('past medical history') || lowerSection.includes('pmh')) {
-        fields.pastMedicalHistory = cleanContent(section, /^##\s*past medical history.*$/gmi);
-      } else if (lowerSection.includes('medication') || lowerSection.includes('drugs')) {
-        fields.medications = cleanContent(section, /^##\s*medications?.*$/gmi);
-      } else if (lowerSection.includes('allergies') || lowerSection.includes('allergy')) {
-        fields.allergies = cleanContent(section, /^##\s*allergies.*$/gmi);
-      } else if (lowerSection.includes('social history') || lowerSection.includes('social')) {
-        fields.socialHistory = cleanContent(section, /^##\s*social history.*$/gmi);
-      } else if (lowerSection.includes('review of systems') || lowerSection.includes('ros')) {
-        fields.reviewOfSystems = cleanContent(section, /^##\s*review of systems.*$/gmi);
-      } else if (lowerSection.includes('physical exam') || lowerSection.includes('examination')) {
-        fields.physicalExamination = cleanContent(section, /^##\s*physical exam.*$/gmi);
-      } else if (lowerSection.includes('assessment') || lowerSection.includes('diagnosis')) {
+      } else if (lowerSection.includes('present illness')) {
+        fields.presentIllness = cleanContent(section, /^##\s*present illness.*$/gmi);
+      } else if (lowerSection.includes('assessment') && !lowerSection.includes('plan')) {
         fields.assessment = cleanContent(section, /^##\s*assessment.*$/gmi);
-      } else if (lowerSection.includes('plan') || lowerSection.includes('treatment')) {
-        fields.plan = cleanContent(section, /^##\s*(?:plan|treatment).*$/gmi);
-      } else if (lowerSection.includes('follow') || lowerSection.includes('next steps')) {
-        fields.followUp = cleanContent(section, /^##\s*follow.*$/gmi);
+      } else if (lowerSection.includes('symptoms reported')) {
+        fields.symptomsReported = cleanContent(section, /^##\s*symptoms reported.*$/gmi);
+      } else if (lowerSection.includes('medical history discussion')) {
+        fields.medicalHistoryDiscussion = cleanContent(section, /^##\s*medical history discussion.*$/gmi);
+      } else if (lowerSection.includes('plan') || lowerSection.includes('recommendations')) {
+        fields.planRecommendations = cleanContent(section, /^##\s*(?:plan\/recommendations|plan|recommendations).*$/gmi);
+      } else if (lowerSection.includes('additional notes')) {
+        fields.additionalNotes = cleanContent(section, /^##\s*additional notes.*$/gmi);
       }
     });
 
@@ -101,35 +85,23 @@ export function useSummaryEditor({
     if (fields.chiefComplaint.trim()) {
       reconstructed += `## Chief Complaint\n${fields.chiefComplaint.trim()}\n\n`;
     }
-    if (fields.historyOfPresentIllness.trim()) {
-      reconstructed += `## History of Present Illness\n${fields.historyOfPresentIllness.trim()}\n\n`;
-    }
-    if (fields.pastMedicalHistory.trim()) {
-      reconstructed += `## Past Medical History\n${fields.pastMedicalHistory.trim()}\n\n`;
-    }
-    if (fields.medications.trim()) {
-      reconstructed += `## Medications\n${fields.medications.trim()}\n\n`;
-    }
-    if (fields.allergies.trim()) {
-      reconstructed += `## Allergies\n${fields.allergies.trim()}\n\n`;
-    }
-    if (fields.socialHistory.trim()) {
-      reconstructed += `## Social History\n${fields.socialHistory.trim()}\n\n`;
-    }
-    if (fields.reviewOfSystems.trim()) {
-      reconstructed += `## Review of Systems\n${fields.reviewOfSystems.trim()}\n\n`;
-    }
-    if (fields.physicalExamination.trim()) {
-      reconstructed += `## Physical Examination\n${fields.physicalExamination.trim()}\n\n`;
+    if (fields.presentIllness.trim()) {
+      reconstructed += `## Present Illness\n${fields.presentIllness.trim()}\n\n`;
     }
     if (fields.assessment.trim()) {
       reconstructed += `## Assessment\n${fields.assessment.trim()}\n\n`;
     }
-    if (fields.plan.trim()) {
-      reconstructed += `## Plan\n${fields.plan.trim()}\n\n`;
+    if (fields.symptomsReported.trim()) {
+      reconstructed += `## Symptoms Reported\n${fields.symptomsReported.trim()}\n\n`;
     }
-    if (fields.followUp.trim()) {
-      reconstructed += `## Follow-up\n${fields.followUp.trim()}\n\n`;
+    if (fields.medicalHistoryDiscussion.trim()) {
+      reconstructed += `## Medical History Discussion\n${fields.medicalHistoryDiscussion.trim()}\n\n`;
+    }
+    if (fields.planRecommendations.trim()) {
+      reconstructed += `## Plan/Recommendations\n${fields.planRecommendations.trim()}\n\n`;
+    }
+    if (fields.additionalNotes.trim()) {
+      reconstructed += `## Additional Notes\n${fields.additionalNotes.trim()}\n\n`;
     }
     
     return reconstructed.trim();

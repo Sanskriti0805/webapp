@@ -264,19 +264,28 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   const lineHeight = 5;
   let yPosition = margin;
 
-  // Helper function to add text with word wrapping
-  const addWrappedText = (text: string, x: number, y: number, maxWidth: number, fontSize = 10) => {
+  // Helper function to add text with word wrapping and page break handling
+  const addWrappedText = (text: string, x: number, y: number, maxWidth: number, fontSize = 10, isBold = false) => {
     pdf.setFontSize(fontSize);
+    pdf.setFont('helvetica', isBold ? 'bold' : 'normal');
     const lines = pdf.splitTextToSize(text, maxWidth);
-    pdf.text(lines, x, y);
-    return y + (lines.length * lineHeight);
+    
+    let currentY = y;
+    lines.forEach((line: string) => {
+      // Check if we need a new page before adding this line
+      currentY = checkNewPage(currentY, lineHeight + 2);
+      pdf.text(line, x, currentY);
+      currentY += lineHeight;
+    });
+    
+    return currentY;
   };
 
   // Helper function to check if we need a new page
   const checkNewPage = (currentY: number, requiredSpace: number = 20) => {
-    if (currentY + requiredSpace > pageHeight - margin - 20) {
+    if (currentY + requiredSpace > pageHeight - margin - 30) {
       pdf.addPage();
-      return margin;
+      return margin + 10; // Start a bit lower on new pages
     }
     return currentY;
   };
@@ -348,31 +357,83 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   yPosition += lineHeight * 2;
 
   // Consultation Summary Section
+  yPosition = checkNewPage(yPosition, 20);
   pdf.setFontSize(14);
   pdf.setFont('helvetica', 'bold');
   pdf.setTextColor(24, 132, 171);
   pdf.text('Consultation Summary', margin, yPosition);
   pdf.setTextColor(0, 0, 0);
-  yPosition += lineHeight;
+  yPosition += lineHeight * 2;
 
-  // Process markdown summary
+  // Process markdown summary with proper heading handling
   let summaryText = data.summary || 'Summary not generated yet';
   
-  // Remove markdown headers and format them
-  summaryText = summaryText
-    .replace(/### (.*?)$/gm, '\n$1:\n')
-    .replace(/## (.*?)$/gm, '\n$1:\n')
-    .replace(/# (.*?)$/gm, '\n$1:\n')
-    .replace(/\*\*(.*?)\*\*/g, '$1') // Remove bold markdown
-    .replace(/\*(.*?)\*/g, '$1') // Remove italic markdown
-    .replace(/- /g, '• ') // Convert bullet points
-    .replace(/^\s*$/gm, '') // Remove empty lines
-    .trim();
-
-  pdf.setFontSize(10);
-  pdf.setFont('helvetica', 'normal');
-  yPosition = addWrappedText(summaryText, margin, yPosition, pageWidth - 2 * margin);
-  yPosition += lineHeight * 2;
+  // Split summary into sections by markdown headers
+  const sections = summaryText.split(/(?=##\s)/);
+  
+  sections.forEach((section) => {
+    if (!section.trim()) return;
+    
+    // Check if this section starts with a header
+    const headerMatch = section.match(/^##\s+(.+?)$/m);
+    if (headerMatch) {
+      const headerText = headerMatch[1].trim();
+      const contentAfterHeader = section.replace(/^##\s+.+?$/m, '').trim();
+      
+      // Add some space before each section (except the first)
+      if (sections.indexOf(section) > 0) {
+        yPosition += lineHeight;
+      }
+      
+      // Check if we need a new page for the header
+      yPosition = checkNewPage(yPosition, lineHeight * 3);
+      
+      // Add the header with styling
+      pdf.setFontSize(12);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setTextColor(24, 132, 171); // Blue color for headers
+      pdf.text(headerText, margin, yPosition);
+      pdf.setTextColor(0, 0, 0); // Reset to black
+      yPosition += lineHeight * 1.5;
+      
+      // Add underline for headers
+      pdf.setLineWidth(0.3);
+      pdf.setDrawColor(24, 132, 171);
+      const headerWidth = pdf.getTextWidth(headerText);
+      pdf.line(margin, yPosition - 2, margin + headerWidth, yPosition - 2);
+      pdf.setDrawColor(0, 0, 0); // Reset line color
+      yPosition += lineHeight * 0.5;
+      
+      // Process the content after the header
+      if (contentAfterHeader) {
+        let processedContent = contentAfterHeader
+          .replace(/\*\*(.*?)\*\*/g, '$1') // Remove bold markdown
+          .replace(/\*(.*?)\*/g, '$1') // Remove italic markdown
+          .replace(/^- /gm, '• ') // Convert bullet points
+          .replace(/^\s*$/gm, '') // Remove empty lines
+          .trim();
+        
+        // Add content with proper formatting
+        yPosition = addWrappedText(processedContent, margin, yPosition, pageWidth - 2 * margin, 10, false);
+        yPosition += lineHeight;
+      }
+    } else {
+      // Handle content without headers (fallback)
+      let processedContent = section
+        .replace(/\*\*(.*?)\*\*/g, '$1') // Remove bold markdown
+        .replace(/\*(.*?)\*/g, '$1') // Remove italic markdown
+        .replace(/^- /gm, '• ') // Convert bullet points
+        .replace(/^\s*$/gm, '') // Remove empty lines
+        .trim();
+      
+      if (processedContent) {
+        yPosition = addWrappedText(processedContent, margin, yPosition, pageWidth - 2 * margin, 10, false);
+        yPosition += lineHeight;
+      }
+    }
+  });
+  
+  yPosition += lineHeight;
 
   // Footer note
   yPosition = checkNewPage(yPosition, 15);
