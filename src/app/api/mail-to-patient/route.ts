@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     // Use patient-provided details as the From address as requested
     //@123 Need to check later hardcoded for now
     // const fromAddress = `${patientName} <${patientEmail}>`;
-    const fromAddress = 'giriya@livconnect.ai';
+    const fromAddress = 'info@fibonacciservices.com';
     // Fetch the PDF bytes from the presigned S3 URL
     const pdfResponse = await fetch(presignedUrl);
     if (!pdfResponse.ok) {
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
 
     const info = await transporter.sendMail({
       from: fromAddress,
-      to: 'sales@livconnect.ai',
+      to: toEmail,
       subject,
       text,
       html,
