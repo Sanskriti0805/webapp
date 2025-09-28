@@ -372,6 +372,9 @@ export const useDeepgramStreaming = (
               body: event.data,
               headers: {
                 'Content-Type': 'audio/webm',
+                'Cache-Control': 'no-cache',
+                'Connection': 'keep-alive',
+                'X-Accel-Buffering': 'no'
               },
             });
 
