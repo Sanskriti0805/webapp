@@ -55,14 +55,8 @@ export class RRuleSlotManager {
       const rrule = RRule.fromString(cleanRruleString)
       
       const today = new Date();
-      today.setHours(0, 0, 0, 0); // Set to start of day
+      today.setHours(0, 0, 0, 0);
       
-      // Get occurrence dates from RRULE
-      console.log('RRULE object:', rrule.toString())
-      console.log('Search range:', {
-        start: today.toISOString(),
-        end: new Date(Date.now() + maxDays * 24 * 60 * 60 * 1000).toISOString()
-      })
       
       const occurrenceDates = rrule.between(
         today,
@@ -91,9 +85,6 @@ export class RRuleSlotManager {
         const now = new Date()
         const currentTimeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`
         
-        if (isToday) {
-          console.log(`Filtering past slots for today. Current time: ${currentTimeStr}`)
-        }
         
         // Generate time slots for this date
         const slots: Array<{ time: string; isAvailable: boolean }> = []
@@ -120,7 +111,6 @@ export class RRuleSlotManager {
             // Only create slot if we have enough time for a complete session
             if (endTotalMinutes - currentTotalMinutes >= sessionDuration) {
               if (isToday && currentTime <= currentTimeStr) {
-                console.log(`Skipping past slot: ${currentTime} (current time: ${currentTimeStr})`)
                 currentTime = newCurrentTime;
                 continue;
               }
