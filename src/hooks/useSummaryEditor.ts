@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { callAnalyticsService } from "@/lib/config/analytics-service";
 
 // Types
 interface SummaryFields {
@@ -163,6 +164,19 @@ export function useSummaryEditor({
       console.log("💾 Save result:", saved);
       
       if (saved) {
+        // Track PDF edit analytics - non-blocking
+        if (appointmentId) {
+          callAnalyticsService('/api/analytics/track-pdf', {
+            method: 'POST',
+            body: JSON.stringify({
+              appointmentId,
+              action: 'edited'
+            })
+          }).catch(error => {
+            console.error('Failed to track PDF edit analytics:', error);
+          });
+        }
+        
         onSaveSuccess?.(newSummary);
       } else {
         onSaveError?.("Error saving summary. Please try again.");
@@ -173,7 +187,7 @@ export function useSummaryEditor({
     } finally {
       setIsSaving(false);
     }
-  }, [saveSummaryToDatabase, onSaveSuccess, onSaveError]);
+  }, [saveSummaryToDatabase, onSaveSuccess, onSaveError, appointmentId]);
 
   return {
     isSaving,

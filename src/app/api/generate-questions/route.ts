@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { callAnalyticsService } from "@/lib/config/analytics-service";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || "sk-svcacct-4Hl4UfSr6q42Hn3LSbj6CXXQ-ncxdF4nzc4LgMqNY5dwKNeJH6veIrGxAM523T3BlbkFJD3nju1TkU6TjLnw67DZYx87iO1jwlPJUjKsYAvF3C-HkwQnMSUSdDCowyvObgA",
@@ -7,7 +8,7 @@ const openai = new OpenAI({
 
 export async function POST(request: NextRequest) {
   try {
-    const { transcript } = await request.json();
+    const { transcript, appointmentId } = await request.json();
     
     if (!transcript) {
       return NextResponse.json(
@@ -63,6 +64,24 @@ Provide 3-4 questions per category and 2-3 categories maximum.
     });
 
     const content = response.choices?.[0]?.message?.content?.trim();
+    
+    if (appointmentId && response.usage) {
+      try {
+        await callAnalyticsService('/api/analytics/track-tokens', {
+          method: 'POST',
+          body: JSON.stringify({
+            appointmentId,
+            questionsTokens: response.usage.total_tokens || 0,
+            questionsInputTokens: response.usage.prompt_tokens || 0,
+            questionsOutputTokens: response.usage.completion_tokens || 0
+          })
+        }).catch(error => {
+          console.error('Failed to track OpenAI questions tokens:', error);
+        });
+      } catch (error) {
+        console.error('Failed to track OpenAI questions tokens:', error);
+      }
+    }
     
     try {
       const parsed = JSON.parse(content || '{"questions": []}');

@@ -18,7 +18,7 @@ export default function DoctorDashboard() {
   const loading = useAppSelector((state) => state.doctor.doctor.loading);
   const error = useAppSelector((state) => state.doctor.doctor.error);
   const doctorSpecialty = useAppSelector((state) => state.doctor.doctor.data?.specialty);
-  const doctorAvailability = useAppSelector((state) => state.doctor.doctorAvailability.data?.availability);
+  const doctorAvailability = useAppSelector((state) => state.doctor.doctorAvailability.data?.slots);
   const doctorMetrics = useAppSelector((state) => state.doctor.doctorMetrics.data);
   const doctorMetricsLoading = useAppSelector((state) => state.doctor.doctorMetrics.loading);
   const isFetchDoctorDataCalled = useRef(false);

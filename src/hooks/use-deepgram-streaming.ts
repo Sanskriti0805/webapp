@@ -51,6 +51,7 @@ interface DeepgramMetadata {
 }
 
 interface UseDeepgramStreamingOptions {
+  appointmentId?: string; // For analytics tracking
   onSpeechStarted?: () => void;
   onUtteranceEnd?: (message: StreamingMessage) => void;
   onSpeakerChange?: (speaker: string, speakerId?: number) => void;
@@ -72,6 +73,7 @@ interface UseDeepgramStreamingReturn {
   connectionStatus: 'disconnected' | 'connecting' | 'connected' | 'error';
   speechDetected: boolean;
   recordedAudio: Blob | null;
+  deepgramRequestIds: string[]; // For analytics tracking
   startStreaming: () => Promise<void>;
   stopStreaming: () => void;
   clearMessages: () => void;
@@ -81,6 +83,7 @@ export const useDeepgramStreaming = (
   options: UseDeepgramStreamingOptions = {}
 ): UseDeepgramStreamingReturn => {
   const {
+    appointmentId,
     onSpeechStarted,
     onUtteranceEnd,
     onSpeakerChange,
@@ -101,6 +104,7 @@ export const useDeepgramStreaming = (
   const [metadata, setMetadata] = useState<DeepgramMetadata | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected' | 'error'>('disconnected');
   const [speechDetected, setSpeechDetected] = useState(false);
+  const [deepgramRequestIds, setDeepgramRequestIds] = useState<string[]>([]);
 
   // Refs
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -224,8 +228,12 @@ export const useDeepgramStreaming = (
 
       streamRef.current = stream;
 
-      // Generate session ID and setup EventSource for real-time transcription
-      const sessionId = `session-${Date.now()}`;
+      // Use appointment ID as session ID for proper tracking
+      if (!appointmentId) {
+        throw new Error('Appointment ID is required for streaming');
+      }
+      
+      const sessionId = appointmentId;
       sessionIdRef.current = sessionId;
       const eventSource = new EventSource(`/api/transcribe?sessionId=${sessionId}`);
       eventSourceRef.current = eventSource;
@@ -312,9 +320,18 @@ export const useDeepgramStreaming = (
               break;
 
             case 'metadata':
-              console.log('📊 Metadata received:', data.metadata);
               if (data.metadata) {
                 setMetadata(data.metadata);
+                        // Collect request IDs for analytics (optimal: no duplicates)
+                        if (data.metadata?.request_id) {
+                          setDeepgramRequestIds(prev => {
+                            const isDuplicate = prev.includes(data.metadata!.request_id);
+                            if (!isDuplicate) {
+                              return [...prev, data.metadata!.request_id];
+                            }
+                            return prev;
+                          });
+                }
                 onMetadata?.(data.metadata);
               }
               break;
@@ -492,6 +509,7 @@ export const useDeepgramStreaming = (
     connectionStatus,
     speechDetected,
     recordedAudio,
+    deepgramRequestIds,
     startStreaming,
     stopStreaming,
     clearMessages

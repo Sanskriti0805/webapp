@@ -27,6 +27,7 @@ import { useAppointment } from "@/context/AppointmentContext";
 import { useDeepgramStreaming } from "@/hooks/use-deepgram-streaming";
 import { generateMedicalReportPDF } from "@/lib/pdf-generator";
 import { cn } from "@/lib/utils";
+import { callAnalyticsService } from "@/lib/config/analytics-service";
 import DoctorVideoTile, {
   DoctorVideoTileRef,
 } from "@/components/video/DoctorVideoTile";
@@ -52,6 +53,9 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppSelector } from "@/store/hooks";
+import { toast } from "sonner";
+import { useNavigationWarning, setNavigatingProgrammatically } from "@/hooks/useNavigationWarning";
+import { NavigationWarningDialog, showNavigationWarning } from "@/components/ui/navigation-warning-dialog";
 
 // Animation variants
 const pageVariants = {
@@ -100,9 +104,15 @@ interface ConsultationPageProps {
 export default function EnhancedConsultationPage({
   params,
 }: ConsultationPageProps) {
-  const { appointment, setAppointment } = useAppointment();
+  const [resolvedAppointmentId, setResolvedAppointmentId] = useState<string | null>(null);
   
-  // Get doctor data from Redux store
+  useEffect(() => {
+    params.then((resolvedParams) => {
+      setResolvedAppointmentId(resolvedParams.id);
+    });
+  }, [params]);
+  
+  const { appointment, setAppointment } = useAppointment();
   const doctor = useAppSelector((state) => state.doctor.doctor.data);
   
   const [isValidating, setIsValidating] = useState(true);
@@ -216,10 +226,12 @@ export default function EnhancedConsultationPage({
     metadata,
     error: streamingError,
     recordedAudio,
+    deepgramRequestIds,
     startStreaming,
     stopStreaming,
     clearMessages,
   } = useDeepgramStreaming({
+    appointmentId: resolvedAppointmentId || undefined,
     onSpeechStarted: () => {
       console.log("🎤 Speech detection started");
     },
@@ -269,7 +281,10 @@ export default function EnhancedConsultationPage({
         const response = await fetch("/api/generate-questions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ transcript: conversationText }),
+          body: JSON.stringify({ 
+            transcript: conversationText,
+            appointmentId: resolvedAppointmentId 
+          }),
         });
 
         if (response.ok) {
@@ -797,6 +812,45 @@ export default function EnhancedConsultationPage({
     };
   }, []);
 
+  const hasActiveSession = useCallback(() => {
+    if (appointment?.status === "completed" || uploadedPdfUuid !== null) {
+      return false;
+    }
+    
+    return recordingState === "recording" || 
+           recordingState === "paused" || 
+           messages.length > 0;
+  }, [recordingState, messages.length, appointment?.status, summaryGenerated, uploadedPdfUuid]);
+
+  useNavigationWarning({
+    shouldWarn: hasActiveSession,
+    message: 'You have an active consultation session. Are you sure you want to leave? You may lose session data.',
+    enabled: true,
+    onConfirm: showNavigationWarning
+  });
+
+  const handleBackNavigation = async (targetUrl: string) => {
+    if (!hasActiveSession()) {
+      window.location.href = targetUrl;
+      return;
+    }
+
+    try {
+      const shouldLeave = await showNavigationWarning(
+        'You have an active consultation session. Are you sure you want to leave? You may lose session data.'
+      );
+      
+      if (shouldLeave) {
+        setNavigatingProgrammatically(true);
+        window.location.href = targetUrl;
+      }
+    } catch (error) {
+      console.error('Error in back navigation:', error);
+      setNavigatingProgrammatically(true);
+      window.location.href = targetUrl;
+    }
+  };
+
   useEffect(() => {
     const validateAppointment = async () => {
       setIsValidating(true);
@@ -929,6 +983,17 @@ export default function EnhancedConsultationPage({
       // Only set start time for completely new consultations
       if (!consultationStartTime) {
         setConsultationStartTime(Date.now());
+        if (resolvedAppointmentId) {
+          callAnalyticsService('/api/analytics/track-session', {
+            method: 'POST',
+            body: JSON.stringify({
+              appointmentId: resolvedAppointmentId,
+              action: 'start'
+            })
+          }).catch(error => {
+            console.error('Failed to track session start:', error);
+          });
+        }
       }
       setRecordingState("recording");
       await startStreaming();
@@ -1074,6 +1139,31 @@ export default function EnhancedConsultationPage({
     setIsCancellationInProgress(true);
     console.log("⏹️ Ending consultation...");
     setRecordingState("stopped");
+    if (resolvedAppointmentId) {
+      callAnalyticsService('/api/analytics/track-session', {
+        method: 'POST',
+        body: JSON.stringify({
+          appointmentId: resolvedAppointmentId,
+          action: 'end'
+        })
+      }).catch(error => {
+        console.error('Failed to track session end:', error);
+      });
+
+
+       if (deepgramRequestIds.length > 0) {
+         callAnalyticsService('/api/analytics/track-deepgram', {
+           method: 'POST',
+           body: JSON.stringify({
+             appointmentId: resolvedAppointmentId,
+             requestIds: deepgramRequestIds
+           })
+         }).catch(error => {
+           console.error('Failed to track Deepgram usage:', error);
+         });
+       }
+    }
+    
     try {
       stopStreaming();
     } catch (e) {
@@ -1156,7 +1246,7 @@ export default function EnhancedConsultationPage({
             date: appointment?.date || "",
             time: appointment?.time || "",
             duration: appointment?.duration || "N/A",
-            sessionId: `session-${Date.now()}`,
+            sessionId: resolvedAppointmentId || 'unknown',
             summary: editableSummary || (appointment as any)?.notes || "", // Use the edited summary or saved notes
             messages: messages.map((msg) => ({
               speaker: msg.speaker,
@@ -1231,6 +1321,31 @@ export default function EnhancedConsultationPage({
         setUploadedPdfUuid(uploadData.file.uuid);
         setPdfGenerationMessage("Report generated and uploaded successfully!");
 
+        toast.success("🎉 Consultation Completed Successfully!", {
+          description: "Your consultation summary has been generated and saved. Click the download button to get your PDF report.",
+          duration: 6000,
+          dismissible: true,
+          closeButton: true,
+          style: {
+            background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+            color: "white",
+            border: "1px solid #059669",
+            borderRadius: "12px",
+            boxShadow: "0 10px 25px -5px rgba(16, 185, 129, 0.25), 0 10px 10px -5px rgba(16, 185, 129, 0.04)",
+          },
+          className: "font-medium mb-20",
+        });
+        if (resolvedAppointmentId) {
+          callAnalyticsService('/api/analytics/track-pdf', {
+            method: 'POST',
+            body: JSON.stringify({
+              appointmentId: resolvedAppointmentId,
+              action: 'generated'
+            })
+          }).catch(error => {
+            console.error('Failed to track PDF generation:', error);
+          });
+        }
         // Update appointment with consultation summary file UUID and mark as completed
         const statusUpdated = await updateAppointmentStatus(
           "completed",
@@ -1456,6 +1571,7 @@ export default function EnhancedConsultationPage({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           transcript: conversationText,
+          appointmentId: resolvedAppointmentId,
         }),
       });
 
@@ -1704,15 +1820,15 @@ export default function EnhancedConsultationPage({
           <p className="text-gray-600 mb-4">
             The requested appointment could not be found.
           </p>
-          <Link href="/doctor/dashboard/appointments">
             <motion.div
               variants={buttonHoverVariants}
               whileHover="hover"
               whileTap="tap"
             >
-              <Button>Back to Appointments</Button>
+            <Button onClick={() => handleBackNavigation('/doctor/dashboard/appointments/consultation')}>
+              Back to Appointments
+            </Button>
             </motion.div>
-          </Link>
         </motion.div>
       </motion.div>
     );
@@ -1732,18 +1848,20 @@ export default function EnhancedConsultationPage({
         {/* Desktop Header Layout */}
         <div className="hidden lg:flex lg:items-center lg:justify-between">
           <div className="flex items-center space-x-4">
-            <Link href="/doctor/dashboard/appointments/consultation">
               <motion.div
                 variants={buttonHoverVariants}
                 whileHover="hover"
                 whileTap="tap"
               >
-                <Button variant="ghost" size="sm">
+              <Button 
+                variant="ghost" 
+                size="sm"
+                onClick={() => handleBackNavigation('/doctor/dashboard/appointments/consultation')}
+              >
                   <ArrowLeft className="h-4 w-4 mr-2" />
                   Back
                 </Button>
               </motion.div>
-            </Link>
             <div>
               <h1 className="text-2xl xl:text-3xl font-bold">
                 Consultation with {appointment.patientName}
@@ -1816,33 +1934,6 @@ export default function EnhancedConsultationPage({
                   </Badge>
                 )}
               </div>
-
-              {/* Quick Stats - Hidden on smaller screens */}
-              <div className="hidden xl:flex items-center space-x-2 text-xs text-gray-600">
-                <div className="flex items-center space-x-1">
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  <span>{messages.length}</span>
-                </div>
-                <div className="flex items-center space-x-1">
-                  <User className="h-3.5 w-3.5" />
-                  <span>
-                    {[...new Set(messages.map((m) => m.speaker))].length}
-                  </span>
-                </div>
-                {messages.length > 0 && (
-                  <span>
-                    {Math.round(
-                      (messages.reduce(
-                        (acc, msg) => acc + (msg.confidence || 0),
-                        0
-                      ) /
-                        messages.length) *
-                        100
-                    )}% conf
-                  </span>
-                )}
-              </div>
-            </div>
 
               {/* Info button to open Live Session Statistics */}
               <Dialog>
@@ -1990,18 +2081,21 @@ export default function EnhancedConsultationPage({
         <div className="lg:hidden space-y-3">
           {/* Navigation and Back Button */}
           <div className="flex items-center justify-between">
-            <Link href="/doctor/dashboard/appointments">
               <motion.div
                 variants={buttonHoverVariants}
                 whileHover="hover"
                 whileTap="tap"
               >
-                <Button variant="ghost" size="sm" className="h-9">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-9"
+                onClick={() => handleBackNavigation('/doctor/dashboard/appointments/consultation')}
+              >
                   <ArrowLeft className="h-4 w-4 mr-1" />
                   <span className="hidden md:inline">Back</span>
                 </Button>
               </motion.div>
-            </Link>
 
             <div className="flex items-center space-x-2">
 
@@ -2234,31 +2328,6 @@ export default function EnhancedConsultationPage({
               )}
             </div>
 
-            {/* Quick Stats - Mobile */}
-            <div className="flex items-center space-x-2 md:space-x-3 text-xs md:text-sm flex-shrink-0">
-              <div className="flex items-center space-x-1">
-                <MessageSquare className="h-3 w-3 md:h-4 md:w-4 text-blue-600" />
-                <span className="font-medium">{messages.length}</span>
-              </div>
-              <div className="flex items-center space-x-1">
-                <User className="h-3 w-3 md:h-4 md:w-4 text-green-600" />
-                <span className="font-medium">
-                  {[...new Set(messages.map((m) => m.speaker))].length}
-                </span>
-              </div>
-              {messages.length > 0 && (
-                <div className="text-xs text-gray-500 hidden lg:flex items-center">
-                  {Math.round(
-                    (messages.reduce(
-                      (acc, msg) => acc + (msg.confidence || 0),
-                      0
-                    ) /
-                      messages.length) *
-                      100
-                  )}
-                  %
-                </div>
-              )}
               {/* Auto-scroll indicator - Mobile */}
               {messages.length > 0 && (
                 <div className="flex items-center space-x-1">
@@ -2352,7 +2421,7 @@ export default function EnhancedConsultationPage({
                         )}
                         {connectionStatus === "connecting"
                           ? "Connecting..."
-                          : "Start"}
+                            : "Start"}
                       </Button>
                     </motion.div>
                     {/* Pause / Stop visible only for physical mode */}
@@ -2390,16 +2459,16 @@ export default function EnhancedConsultationPage({
                     >
                       <Button
                             onClick={handleGenerateSummaryAndPdf}
-                            disabled={
-                              !consultationStartTime ||
+                        disabled={
+                          !consultationStartTime ||
                               messages.length === 0 ||
-                              isConsultationCompleted() ||
-                              isGeneratingPdf ||
+                          isConsultationCompleted() ||
+                          isGeneratingPdf ||
                               isUploadingPdf ||
                               summaryGenerationInProgress ||
                               summaryGenerated ||
                               uploadedPdfUuid !== null
-                            }
+                        }
                             variant="secondary"
                         size="sm"
                         className="h-9 text-xs sm:text-sm"
@@ -3165,6 +3234,9 @@ export default function EnhancedConsultationPage({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Navigation Warning Dialog */}
+      <NavigationWarningDialog />
     </motion.div>
   );
 }

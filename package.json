@@ -9,6 +9,7 @@
     "lint": "next lint",
     "seed": "tsx scripts/seed-db.ts",
     "seed:mysql": "tsx scripts/seed-mysql.ts",
+    "seed:admin": "tsx src/lib/db/seed-admin.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push"

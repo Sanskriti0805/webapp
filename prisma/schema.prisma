@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,33 +7,31 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-
 model Doctor {
-  id                     String   @id @default(cuid())
-  clerkUserId            String?  @unique
+  id                     String             @id @default(cuid())
+  clerkUserId            String?            @unique
   name                   String
-  email                  String   @unique
-  phone                  String   @default("Not provided")
+  email                  String             @unique
+  phone                  String             @default("Not provided")
   specialty              String
   experience             Int
   rating                 Float
   consultationFee        Float
   location               String
-  bio                    String   @db.Text
-  education              Json // Array of strings
-  languages              Json // Array of strings
+  bio                    String             @db.Text
+  education              Json
+  languages              Json
   image                  String?
-  isActive               Boolean  @default(true)
-  defaultSessionDuration Int      @default(30)
-  maxPatientsPerDay      Int      @default(20)
-  advanceBookingDays     Int      @default(30)
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
-
-  // Relationships
-  appointments Appointment[]
-  doctorSlots  DoctorSlot[]
-  fileMetadata FileMetadata[]
+  isActive               Boolean            @default(true)
+  defaultSessionDuration Int                @default(30)
+  maxPatientsPerDay      Int                @default(20)
+  advanceBookingDays     Int                @default(30)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  appointments           Appointment[]
+  doctorSlots            DoctorSlot[]
+  fileMetadata           FileMetadata[]
+  sessionAnalytics       SessionAnalytics[]
 
   @@map("doctors")
 }
@@ -44,23 +39,22 @@ model Doctor {
 model DoctorSlot {
   id         String @id @default(cuid())
   doctorId   String
-  timeRanges String @default("[]") // JSON string of time ranges
-  rrule      String @default("") @db.Text // RRULE string for recurrence
+  timeRanges String @default("[]")
+  rrule      String @db.Text
+  doctor     Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
 
-  // Relationships
-  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-
+  @@index([doctorId], map: "doctor_slots_doctorId_fkey")
   @@map("doctor_slots")
 }
 
 model Patient {
-  id                           String   @id @default(cuid())
-  clerkUserId                  String   @unique
+  id                           String             @id @default(cuid())
+  clerkUserId                  String             @unique
   name                         String
   email                        String
   phone                        String
   dateOfBirth                  DateTime
-  gender                       String // 'male', 'female', 'other'
+  gender                       String
   street                       String
   city                         String
   state                        String
@@ -68,95 +62,150 @@ model Patient {
   emergencyContactName         String
   emergencyContactPhone        String
   emergencyContactRelationship String
-  medicalHistory               Json // Array of strings
-  allergies                    Json // Array of strings
-  currentMedications           Json // Array of strings
+  medicalHistory               Json
+  allergies                    Json
+  currentMedications           Json
   insuranceProvider            String?
   insurancePolicyNumber        String?
   insuranceGroupNumber         String?
-  isActive                     Boolean  @default(true)
-  createdAt                    DateTime @default(now())
-  updatedAt                    DateTime @updatedAt
-  type                         String   @default("verified")
-
-  // Relationships
-  appointments Appointment[]
-  fileMetadata FileMetadata[]
+  isActive                     Boolean            @default(true)
+  createdAt                    DateTime           @default(now())
+  updatedAt                    DateTime           @updatedAt
+  type                         String             @default("verified")
+  appointments                 Appointment[]
+  fileMetadata                 FileMetadata[]
+  sessionAnalytics             SessionAnalytics[]
 
   @@unique([name, email, phone], name: "name_email_phone")
   @@map("patients")
 }
 
 model Appointment {
-  id                    String    @id @default(cuid())
-  patientId             String?
-  doctorId              String
-  date                  DateTime
-  startTime             String
-  endTime               String
-  status                String    @default("scheduled") // 'scheduled', 'confirmed', 'in-progress', 'completed', 'cancelled', 'no-show'
-  type                  String    @default("consultation") // 'consultation', 'follow-up', 'check-up', 'emergency', 'specialist'
-  reason                String    @db.Text
-  notes                 String?   @db.Text
-  symptoms              Json // Array of strings
-  diagnosis             String?   @db.Text
-  prescription          String?   @db.Text
-  followUpRequired      Boolean   @default(false)
-  followUpDate          DateTime?
-  paymentStatus         String    @default("pending") // 'pending', 'paid', 'refunded'
-  paymentAmount         Float
-  stripePaymentIntentId String?
-  stripeSessionId       String?
-  reminderSent          Boolean   @default(false)
-  guestName             String?
-  guestEmail            String?
-  guestPhone            String?
-  consultationSummaryFileUuid String? // UUID of the consultation summary PDF file
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
-  mode                  String    @default("physical") // 'physical', 'video'
+  id                          String            @id @default(cuid())
+  patientId                   String?
+  doctorId                    String
+  date                        DateTime
+  startTime                   String
+  endTime                     String
+  status                      String            @default("scheduled")
+  type                        String            @default("consultation")
+  reason                      String            @db.Text
+  notes                       String?           @db.Text
+  symptoms                    Json
+  diagnosis                   String?           @db.Text
+  prescription                String?           @db.Text
+  followUpRequired            Boolean           @default(false)
+  followUpDate                DateTime?
+  paymentStatus               String            @default("pending")
+  paymentAmount               Float
+  stripePaymentIntentId       String?
+  stripeSessionId             String?
+  reminderSent                Boolean           @default(false)
+  guestName                   String?
+  guestEmail                  String?
+  guestPhone                  String?
+  createdAt                   DateTime          @default(now())
+  updatedAt                   DateTime          @updatedAt
+  consultationSummaryFileUuid String?
+  mode                        String            @default("physical")
+  doctor                      Doctor            @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patient                     Patient?          @relation(fields: [patientId], references: [id])
+  sessionAnalytics            SessionAnalytics?
 
-  // Relationships
-  patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  doctor  Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-
+  @@index([doctorId], map: "appointments_doctorId_fkey")
+  @@index([patientId], map: "appointments_patientId_fkey")
   @@map("appointments")
 }
 
 model FileMetadata {
-  id                String   @id @default(cuid())
-  uuid              String   @unique @default(cuid()) // UUID for S3 file identification
-  fileName          String                              // Original file name
-  fileExtension     String?                             // File extension (e.g., 'pdf', 'jpg')
-  fileSize          Int?                                // File size in bytes
-  mimeType          String?                             // MIME type (e.g., 'application/pdf')
-  s3Key             String                              // S3 object key/path
-  s3Bucket          String                              // S3 bucket name
-  s3Url             String?                             // Full S3 URL (optional)
-  tenantId          String?                             // Multi-tenant support
-  patientId         String?                             // Associated patient (optional)
-  doctorId          String?                             // Associated doctor (optional)
-  category          String   @default("other")          // File category ('medical_record', 'lab_result', etc.)
-  description       String?  @db.Text                   // File description
-  isUpdated         Boolean  @default(false)            // Flag for updated status
-  isActive          Boolean  @default(true)             // Soft delete flag
-  uploadedBy        String?                             // User who uploaded the file
-  uploadedAt        DateTime @default(now())            // Upload timestamp
-  lastAccessedAt    DateTime?                           // Last access timestamp
-  accessCount       Int      @default(0)                // Number of times accessed
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id             String    @id @default(cuid())
+  uuid           String    @unique @default(cuid())
+  fileName       String
+  fileExtension  String?
+  fileSize       Int?
+  mimeType       String?
+  s3Key          String
+  s3Bucket       String
+  s3Url          String?
+  tenantId       String?
+  patientId      String?
+  doctorId       String?
+  category       String    @default("other")
+  description    String?   @db.Text
+  isUpdated      Boolean   @default(false)
+  isActive       Boolean   @default(true)
+  uploadedBy     String?
+  uploadedAt     DateTime  @default(now())
+  lastAccessedAt DateTime?
+  accessCount    Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  doctor         Doctor?   @relation(fields: [doctorId], references: [id])
+  patient        Patient?  @relation(fields: [patientId], references: [id])
 
-  // Relationships (optional foreign keys)
-  patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  doctor  Doctor?  @relation(fields: [doctorId], references: [id], onDelete: SetNull)
-
-  // Indexes for performance
   @@index([uuid])
   @@index([tenantId, patientId])
   @@index([tenantId, doctorId])
   @@index([isActive, uploadedAt])
   @@index([s3Key, s3Bucket])
-  
+  @@index([doctorId], map: "file_metadata_doctorId_fkey")
+  @@index([patientId], map: "file_metadata_patientId_fkey")
   @@map("file_metadata")
+}
+
+model Admin {
+  id          String    @id @default(cuid())
+  clerkUserId String?   @unique
+  email       String    @unique
+  name        String
+  role        String    @default("admin")
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("admins")
+}
+
+model SessionAnalytics {
+  id                      String      @id @default(cuid())
+  appointmentId           String      @unique
+  doctorId                String
+  patientId               String?
+  sessionStartTime        DateTime?
+  sessionEndTime          DateTime?
+  sessionDurationMinutes  Int?
+  deepgramDurationSeconds Int         @default(0)
+  deepgramStartTime       DateTime?
+  deepgramEndTime         DateTime?
+  deepgramUsageMinutes    Float?
+  openaiSummaryTokens     Int         @default(0)
+  openaiQuestionsTokens   Int         @default(0)
+  openaiEmbeddingTokens   Int         @default(0)
+  openaiTotalTokens       Int         @default(0)
+  
+  // Detailed input/output token tracking for accurate cost calculation
+  openaiSummaryInputTokens    Int     @default(0)
+  openaiSummaryOutputTokens   Int     @default(0)
+  openaiQuestionsInputTokens  Int     @default(0)
+  openaiQuestionsOutputTokens Int     @default(0)
+  openaiEmbeddingInputTokens  Int     @default(0)
+  
+  pdfGenerated            Boolean     @default(false)
+  pdfGenerationTime       DateTime?
+  pdfEditCount            Int         @default(0)
+  pdfLastEdited           DateTime?
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
+  deepgramBilledHours     Float?
+  deepgramRequestIds      Json?
+  appointment             Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  doctor                  Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patient                 Patient?    @relation(fields: [patientId], references: [id])
+
+  @@index([doctorId])
+  @@index([patientId])
+  @@index([createdAt])
+  @@index([sessionStartTime])
+  @@map("session_analytics")
 }

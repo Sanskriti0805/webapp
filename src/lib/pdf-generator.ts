@@ -394,15 +394,13 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
       pdf.setTextColor(24, 132, 171); // Blue color for headers
       pdf.text(headerText, margin, yPosition);
       pdf.setTextColor(0, 0, 0); // Reset to black
-      yPosition += lineHeight * 1.5;
       
-      // Add underline for headers
       pdf.setLineWidth(0.3);
       pdf.setDrawColor(24, 132, 171);
       const headerWidth = pdf.getTextWidth(headerText);
-      pdf.line(margin, yPosition - 2, margin + headerWidth, yPosition - 2);
+      pdf.line(margin, yPosition + 2, margin + headerWidth, yPosition + 2);
       pdf.setDrawColor(0, 0, 0); // Reset line color
-      yPosition += lineHeight * 0.5;
+      yPosition += lineHeight * 2;
       
       // Process the content after the header
       if (contentAfterHeader) {

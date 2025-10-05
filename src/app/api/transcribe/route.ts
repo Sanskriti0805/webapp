@@ -1,40 +1,36 @@
 import { NextRequest } from 'next/server';
 import { createClient, ListenLiveClient } from '@deepgram/sdk';
+import { DEEPGRAM_CONFIG, validateDeepgramConfig } from '@/lib/config/deepgram';
 
-const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
-if (!DEEPGRAM_API_KEY) {
-  throw new Error('Deepgram API key is required');
-}
+// Validate configuration
+validateDeepgramConfig();
+
+const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY!;
 const deepgram = createClient(DEEPGRAM_API_KEY);
-
-const model = "nova-3-medical";
 
 const activeConnections = new Map<string, ListenLiveClient>();
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const sessionId = searchParams.get('sessionId') || `session-${Date.now()}`;
+  const sessionId = searchParams.get('sessionId');
 
-  console.log(`🔗 Creating Deepgram connection for session: ${sessionId}`);
-  console.log(`🔑 Using API key: ${DEEPGRAM_API_KEY ? DEEPGRAM_API_KEY.substring(0, 8) + '...' : 'None'}`);
+  if (!sessionId) {
+    return Response.json({ error: 'Session ID is required' }, { status: 400 });
+  }
 
   try {
     const connection = deepgram.listen.live({
-      model: model,
-      language: "en",
-      // language: "en-US",
-      // encoding: "linear16",
-      // channels: 1,
-      // sample_rate: 16000,
-      smart_format: true,
-      diarize: true,
-      interim_results: true,
-      utterance_end_ms: 1000,
-      vad_events: true,
-      endpointing: 300,
-      multichannel: false,
-      punctuate: true,
-      numerals: true
+      model: DEEPGRAM_CONFIG.model,
+      language: DEEPGRAM_CONFIG.language,
+      smart_format: DEEPGRAM_CONFIG.smartFormat,
+      diarize: DEEPGRAM_CONFIG.diarize,
+      interim_results: DEEPGRAM_CONFIG.interimResults,
+      utterance_end_ms: DEEPGRAM_CONFIG.utteranceEndMs,
+      vad_events: DEEPGRAM_CONFIG.vadEvents,
+      endpointing: DEEPGRAM_CONFIG.endpointing,
+      multichannel: DEEPGRAM_CONFIG.multichannel,
+      punctuate: DEEPGRAM_CONFIG.punctuate,
+      numerals: DEEPGRAM_CONFIG.numerals
     });
 
     activeConnections.set(sessionId, connection);
@@ -42,15 +38,27 @@ export async function GET(request: NextRequest) {
     const stream = new ReadableStream({
       start(controller) {
         const encoder = new TextEncoder();
+        let isControllerClosed = false;
+        
+        // Helper function to safely enqueue data
+        const safeEnqueue = (data: string) => {
+          if (!isControllerClosed) {
+            try {
+              controller.enqueue(encoder.encode(data));
+            } catch (error) {
+              console.warn('Controller already closed, ignoring message');
+              isControllerClosed = true;
+            }
+          }
+        };
 
         connection.on('open', () => {
-          console.log(`✅ Deepgram connection opened for session: ${sessionId}`);
           const data = {
             type: 'connection_opened',
             sessionId,
             timestamp: Date.now()
           };
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+          safeEnqueue(`data: ${JSON.stringify(data)}\n\n`);
         });
 
         connection.on('Results', (data: { 
@@ -68,9 +76,10 @@ export async function GET(request: NextRequest) {
             }>; 
             speaker?: number; 
           }; 
-          is_final: boolean; 
+          is_final: boolean;
+          metadata?: any;
+          request_id?: string;
         }) => {
-          console.log('📝 Got Transcription');
           
           const results = data.channel?.alternatives?.[0];
           if (!results?.transcript) return;
@@ -112,7 +121,7 @@ export async function GET(request: NextRequest) {
           };
           
           console.log(`🎯 Speaker detection: "${transcript}" -> ${speakerLabel} (ID: ${speakerId})`);
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(message)}\n\n`));
+          safeEnqueue(`data: ${JSON.stringify(message)}\n\n`);
         });
 
         connection.on('SpeechStarted', () => {
@@ -121,7 +130,7 @@ export async function GET(request: NextRequest) {
             type: 'speech_started',
             timestamp: Date.now()
           };
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(message)}\n\n`));
+          safeEnqueue(`data: ${JSON.stringify(message)}\n\n`);
         });
 
         connection.on('UtteranceEnd', () => {
@@ -130,9 +139,29 @@ export async function GET(request: NextRequest) {
             type: 'utterance_end',
             timestamp: Date.now()
           };
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(message)}\n\n`));
+          safeEnqueue(`data: ${JSON.stringify(message)}\n\n`);
         });
 
+        connection.on('Metadata', (metadata) => {
+          // Only send metadata if we have a real request_id from Deepgram
+          const realRequestId = metadata.request_id || metadata.requestId;
+          if (realRequestId) {
+            const message = {
+              type: 'metadata',
+              timestamp: Date.now(),
+              metadata: {
+                request_id: realRequestId,
+                model_info: {
+                  name: DEEPGRAM_CONFIG.model,
+                  version: connection.version || 'unknown',
+                  arch: "streaming"
+                },
+                raw_metadata: metadata
+              }
+            };
+            safeEnqueue(`data: ${JSON.stringify(message)}\n\n`);
+          }
+        });
         connection.on('error', (error) => {
           console.error('❌ Deepgram error details:', {
             message: error.message,
@@ -146,12 +175,13 @@ export async function GET(request: NextRequest) {
             error: error.message || error.type || 'Deepgram connection error',
             timestamp: Date.now()
           };
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(message)}\n\n`));
+          safeEnqueue(`data: ${JSON.stringify(message)}\n\n`);
         });
 
         connection.on('close', () => {
           console.log(`🔌 Deepgram connection closed for session: ${sessionId}`);
           activeConnections.delete(sessionId);
+          isControllerClosed = true;
           
           try {
             const message = {
@@ -166,21 +196,6 @@ export async function GET(request: NextRequest) {
           }
         });
 
-        // Send initial metadata
-        const initData = {
-          type: 'metadata',
-          sessionId,
-          timestamp: Date.now(),
-          metadata: {
-            request_id: sessionId,
-            model_info: {
-              name: model,
-              version: connection.version,
-              arch: "streaming"
-            }
-          }
-        };
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(initData)}\n\n`));
       },
 
       cancel() {

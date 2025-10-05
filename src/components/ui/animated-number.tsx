@@ -14,6 +14,7 @@ interface AnimatedNumberProps {
   animateToNumber?: number;
   duration?: number;
   delay?: number;
+  decimals?: number;
 }
 
 interface RollingDigitProps {
@@ -113,22 +114,23 @@ const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   animateToNumber,
   duration = 0.3,
   delay = 0,
+  decimals = 0,
 }) => {
   const targetValue = animateToNumber || value;
 
   const formatNumber = (num: number): string => {
     if (useThousandsSeparator) {
       // Handle decimal places properly
-      const parts = num.toFixed(2).split(".");
+      const parts = num.toFixed(decimals).split(".");
       parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
       // Remove trailing zeros and decimal point if not needed
-      if (parts[1] === "00") {
+      if (decimals === 0 || parts[1] === "0".repeat(decimals)) {
         return parts[0];
       }
       return parts.join(".");
     }
-    return num.toString();
+    return decimals > 0 ? num.toFixed(decimals) : num.toString();
   };
 
   const formattedNumber = formatNumber(targetValue);

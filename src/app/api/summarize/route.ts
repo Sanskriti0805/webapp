@@ -3,6 +3,7 @@ import OpenAI from 'openai';
 import axios from 'axios';
 import https from 'https';
 import { generateMedicalReportPDF } from "@/lib/pdf-generator";
+import { callAnalyticsService } from "@/lib/config/analytics-service";
 
 
 const openai = new OpenAI({
@@ -11,7 +12,7 @@ const openai = new OpenAI({
 
 export async function POST(request: NextRequest) {
   try {
-    const { transcript } = await request.json();
+    const { transcript, appointmentId } = await request.json();
 
     if (!transcript) {
       return NextResponse.json(
@@ -74,6 +75,25 @@ Keep the summary comprehensive but concise. Focus on clinically relevant informa
     });
 
     const summary = response.choices?.[0]?.message?.content?.trim();
+    
+    if (appointmentId && response.usage) {
+      try {
+        await callAnalyticsService('/api/analytics/track-tokens', {
+          method: 'POST',
+          body: JSON.stringify({
+            appointmentId,
+            summaryTokens: response.usage.total_tokens,
+            summaryInputTokens: response.usage.prompt_tokens || 0,
+            summaryOutputTokens: response.usage.completion_tokens || 0
+          })
+        }).catch(error => {
+          console.error('Failed to track OpenAI tokens:', error);
+        });
+      } catch (error) {
+        console.error('Failed to track OpenAI tokens:', error);
+      }
+    }
+    
     console.log('OpenAI Summary:');
     //@123 Ayush remove 
     const httpsAgent = new https.Agent({
@@ -118,7 +138,7 @@ Keep the summary comprehensive but concise. Focus on clinically relevant informa
       date: Date.now().toLocaleString(),
       time: Date.now().toLocaleString(),
       duration: "N/A",
-      sessionId: `session-${Date.now()}`,
+      sessionId: appointmentId || 'unknown',
       summary: summary!,
       messages: []
     })
