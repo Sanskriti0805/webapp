@@ -49,7 +49,6 @@ interface AppointmentDisplay {
   hasAI?: boolean;
   features?: string[];
   mode?: 'physical' | 'video';
-  // notes field removed for HIPAA compliance - summaries stored in S3 only;
 }
 
 interface TimeSlot {
@@ -78,7 +77,6 @@ interface CreateAppointmentRequest {
 
 interface UpdateAppointmentRequest {
   status?: string;
-  // notes field removed for HIPAA compliance - summaries stored in S3 only;
   diagnosis?: string;
   prescription?: string;
   followUpRequired?: boolean;
