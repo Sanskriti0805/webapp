@@ -12,14 +12,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { Textarea } from "@/components/ui/textarea";
-import { MarkdownDisplay } from "@/components/ui/markdown-display";
 import { MuscleInfoModal } from "@/components/ui/muscle-info-modal";
 import { SummaryEditor } from "@/components/SummaryEditor";
 import { useSummaryEditor } from "@/hooks/useSummaryEditor";
@@ -50,7 +42,6 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppSelector } from "@/store/hooks";
 import { toast } from "sonner";
@@ -133,15 +124,8 @@ export default function EnhancedConsultationPage({
       setSummary(newSummary);
       setEditableSummary(newSummary);
       setIsEditingSummary(false);
-      setSummaryGenerated(true); // Ensure summary generated state is set
+      setSummaryGenerated(true);
       
-      // Update appointment in context to persist the summary
-      if (appointment) {
-        setAppointment({
-          ...appointment,
-          notes: newSummary
-        });
-      }
       
       setPdfGenerationMessage("✅ Summary saved successfully!");
       setTimeout(() => {
@@ -860,18 +844,6 @@ export default function EnhancedConsultationPage({
     validateAppointment();
   }, [params, appointment]);
 
-  // Initialize summary from appointment notes if available
-  useEffect(() => {
-    const appointmentNotes = (appointment as any)?.notes;
-    if (appointmentNotes && appointmentNotes.trim() !== "") {
-      console.log("📋 Initializing summary from appointment notes:", appointmentNotes);
-      setSummary(appointmentNotes);
-      setEditableSummary(appointmentNotes);
-      setSummaryGenerated(true);
-    }
-  }, [(appointment as any)?.notes, appointment?.id]); // Simplified dependencies
-
-  // moved below to avoid use-before-declare
 
   // Fetch awsEntities and muscleTerms from API when messages change
   useEffect(() => {
@@ -1095,33 +1067,6 @@ export default function EnhancedConsultationPage({
         setEditableSummary(resSummary);
         setSummaryGenerated(true);
         
-        if (appointment && resSummary) {
-          setAppointment({
-            ...appointment,
-            notes: resSummary
-          });
-        }
-        
-        try {
-          const response = await fetch("/api/appointments/summary", {
-            method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              appointmentId: appointment?.id,
-              summary: resSummary,
-            }),
-          });
-          
-          if (response.ok) {
-            console.log("✅ Summary automatically saved to database");
-          } else {
-            console.warn("⚠️ Failed to auto-save summary to database");
-          }
-        } catch (error) {
-          console.warn("⚠️ Error auto-saving summary to database:", error);
-        }
         
         setPdfGenerationMessage("Summary generated! Please review and edit if needed.");
         setSummaryGenerationInProgress(false);
@@ -1193,33 +1138,6 @@ export default function EnhancedConsultationPage({
         setEditableSummary(resSummary);
         setSummaryGenerated(true);
         
-        if (appointment && resSummary) {
-          setAppointment({
-            ...appointment,
-            notes: resSummary
-          });
-        }
-        
-        try {
-          const response = await fetch("/api/appointments/summary", {
-            method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              appointmentId: appointment?.id,
-              summary: resSummary,
-            }),
-          });
-          
-          if (response.ok) {
-            console.log("✅ Summary automatically saved to database");
-          } else {
-            console.warn("⚠️ Failed to auto-save summary to database");
-          }
-        } catch (error) {
-          console.warn("⚠️ Error auto-saving summary to database:", error);
-        }
 
         setPdfGenerationMessage("Summary generated! Please review and edit if needed.");
         
@@ -1247,7 +1165,7 @@ export default function EnhancedConsultationPage({
             time: appointment?.time || "",
             duration: appointment?.duration || "N/A",
             sessionId: resolvedAppointmentId || 'unknown',
-            summary: editableSummary || (appointment as any)?.notes || "", // Use the edited summary or saved notes
+            summary: editableSummary || "",
             messages: messages.map((msg) => ({
               speaker: msg.speaker,
               text: msg.text,

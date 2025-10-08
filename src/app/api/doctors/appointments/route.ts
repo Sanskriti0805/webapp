@@ -68,7 +68,6 @@ export async function GET() {
           "Medical summary",
         ],
         mode: apt.mode || "physical",
-        notes: apt.notes || undefined
       })
     )
     console.log('mapped', mapped)

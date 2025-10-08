@@ -108,16 +108,14 @@ export function useSummaryEditor({
     return reconstructed.trim();
   }, []);
 
-  // Save summary to database
-  const saveSummaryToDatabase = useCallback(async (summaryText: string): Promise<boolean> => {
+  const processSummary = useCallback(async (summaryText: string): Promise<boolean> => {
     if (!appointmentId) {
-      console.error("❌ No appointment ID available for saving summary");
+      console.error("❌ No appointment ID available for processing summary");
       return false;
     }
     
     try {
-      console.log("🌐 Making API call to save summary...");
-      console.log("📋 Appointment ID:", appointmentId);
+      console.log("🌐 Processing summary for appointment:", appointmentId);
       console.log("📄 Summary length:", summaryText.length);
       
       const response = await fetch("/api/appointments/summary", {
@@ -143,7 +141,7 @@ export function useSummaryEditor({
       
       return data.success === true;
     } catch (error) {
-      console.error("❌ Error saving summary to database:", error);
+      console.error("❌ Error processing summary:", error);
       return false;
     }
   }, [appointmentId]);
@@ -160,10 +158,10 @@ export function useSummaryEditor({
         return;
       }
       
-      const saved = await saveSummaryToDatabase(newSummary);
-      console.log("💾 Save result:", saved);
+      const processed = await processSummary(newSummary);
+      console.log("💾 Process result:", processed);
       
-      if (saved) {
+      if (processed) {
         // Track PDF edit analytics - non-blocking
         if (appointmentId) {
           callAnalyticsService('/api/analytics/track-pdf', {
@@ -179,7 +177,7 @@ export function useSummaryEditor({
         
         onSaveSuccess?.(newSummary);
       } else {
-        onSaveError?.("Error saving summary. Please try again.");
+        onSaveError?.("Error processing summary. Please try again.");
       }
     } catch (error) {
       console.error("❌ Error in handleSave:", error);
@@ -187,7 +185,7 @@ export function useSummaryEditor({
     } finally {
       setIsSaving(false);
     }
-  }, [saveSummaryToDatabase, onSaveSuccess, onSaveError, appointmentId]);
+  }, [processSummary, onSaveSuccess, onSaveError, appointmentId]);
 
   return {
     isSaving,

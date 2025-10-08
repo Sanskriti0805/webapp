@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { DatabaseService } from '@/lib/db/services/databaseService'
 
 export async function PUT(request: NextRequest) {
   try {
@@ -20,22 +19,10 @@ export async function PUT(request: NextRequest) {
       )
     }
 
-    // Update the appointment with the new summary (using notes field)
-    const updatedAppointment = await DatabaseService.updateAppointment(appointmentId, {
-      notes: summary,
-      updatedAt: new Date()
-    })
-
-    if (!updatedAppointment) {
-      return NextResponse.json(
-        { error: 'Appointment not found' },
-        { status: 404 }
-      )
-    }
 
     return NextResponse.json({
       success: true,
-      message: 'Summary saved successfully',
+      message: 'Summary processed successfully',
       data: {
         appointmentId,
         summary

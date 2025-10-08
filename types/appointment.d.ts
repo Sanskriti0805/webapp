@@ -10,7 +10,6 @@ interface IAppointment {
   status: 'scheduled' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'no-show'
   type: 'consultation' | 'follow-up' | 'check-up' | 'emergency' | 'specialist'
   reason: string
-  notes?: string
   symptoms?: string[]
   diagnosis?: string
   prescription?: string
@@ -50,7 +49,7 @@ interface AppointmentDisplay {
   hasAI?: boolean;
   features?: string[];
   mode?: 'physical' | 'video';
-  notes?: string;
+  // notes field removed for HIPAA compliance - summaries stored in S3 only;
 }
 
 interface TimeSlot {
@@ -79,7 +78,7 @@ interface CreateAppointmentRequest {
 
 interface UpdateAppointmentRequest {
   status?: string;
-  notes?: string;
+  // notes field removed for HIPAA compliance - summaries stored in S3 only;
   diagnosis?: string;
   prescription?: string;
   followUpRequired?: boolean;
