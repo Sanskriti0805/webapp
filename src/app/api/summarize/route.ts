@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
-import axios from 'axios';
-import https from 'https';
-import { generateMedicalReportPDF } from "@/lib/pdf-generator";
 import { callAnalyticsService } from "@/lib/config/analytics-service";
 
-
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || "sk-svcacct-4Hl4UfSr6q42Hn3LSbj6CXXQ-ncxdF4nzc4LgMqNY5dwKNeJH6veIrGxAM523T3BlbkFJD3nju1TkU6TjLnw67DZYx87iO1jwlPJUjKsYAvF3C-HkwQnMSUSdDCowyvObgA",
+  apiKey: process.env.OPENAI_API_KEY,
 });
 
 export async function POST(request: NextRequest) {
@@ -93,82 +89,6 @@ Keep the summary comprehensive but concise. Focus on clinically relevant informa
         console.error('Failed to track OpenAI tokens:', error);
       }
     }
-    
-    console.log('OpenAI Summary:');
-    //@123 Ayush remove 
-    const httpsAgent = new https.Agent({
-      rejectUnauthorized: false, // ⬅️ accept expired / self‑signed certs
-    });
-
-    const api = axios.create({ httpsAgent });
-    console.log('OpenAI Summary:2');
-    //@here add summary
-
-    // Example: Axios POST to https://api.livconnect.ai/media/upload-aws-2
-    // Install axios if not already: npm install axios
-   // var url
-    try {
-      console.log('OpenAI Summary:3');
-      const axiosResponse = await api.post(
-        'https://api.livconnect.ai/media/upload-aws-2',
-        {
-          patientId: "32",
-          files: [
-            {
-              fileName: "test2",
-              fileType: "application/pdf"
-            }
-          ]
-        },
-        {
-          headers: {
-            'Content-Type': 'application/json'
-            // Add authorization headers if required
-          }
-        }
-      );
-      console.log('Axios POST response:', axiosResponse.data);
-     // url = axiosResponse.data.files[0].url;
-    } catch (axiosError) {
-      console.error('Axios POST error:', axiosError);
-    }
-
-    const pdf = await generateMedicalReportPDF({
-      patientName: "Neeraj",
-      date: Date.now().toLocaleString(),
-      time: Date.now().toLocaleString(),
-      duration: "N/A",
-      sessionId: appointmentId || 'unknown',
-      summary: summary!,
-      messages: []
-    })
-
-
-    // const pdfData = pdf.output('arraybuffer')
-
-    pdf.close();
-
-// convert to Buffer
-    // const pdfBuffer = Buffer.from(new Uint8Array(pdfData));
-
-    // const buffer = Buffer.from(pdf, 'base64');
-    try {
-      // await axios.put(url, pdfBuffer, {
-      //   headers: {
-      //     'Content-Type': 'application/pdf',
-      //     'Content-Length': pdfBuffer.length,
-      //   },
-      //   timeout: 15000,
-      // });
-    } catch (error) {
-      console.error('Error uploading PDF:', error);
-    }
-    // axios.put(url, pdf, {
-    //   headers: {
-    //     'Content-Type': 'application/pdf',
-    //     'Content-Disposition': `attachment; filename="medical-report-${Date.now()}.pdf"`
-    //   }
-    // })
 
     return NextResponse.json({ summary });
   } catch (error) {

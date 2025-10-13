@@ -954,13 +954,15 @@ export default function EnhancedConsultationPage({
       }
       // Only set start time for completely new consultations
       if (!consultationStartTime) {
-        setConsultationStartTime(Date.now());
+        const startTime = Date.now();
+        setConsultationStartTime(startTime);
         if (resolvedAppointmentId) {
           callAnalyticsService('/api/analytics/track-session', {
             method: 'POST',
             body: JSON.stringify({
               appointmentId: resolvedAppointmentId,
-              action: 'start'
+              action: 'start',
+              timestamp: startTime
             })
           }).catch(error => {
             console.error('Failed to track session start:', error);
@@ -1085,11 +1087,13 @@ export default function EnhancedConsultationPage({
     console.log("⏹️ Ending consultation...");
     setRecordingState("stopped");
     if (resolvedAppointmentId) {
+      const endTime = Date.now();
       callAnalyticsService('/api/analytics/track-session', {
         method: 'POST',
         body: JSON.stringify({
           appointmentId: resolvedAppointmentId,
-          action: 'end'
+          action: 'end',
+          timestamp: endTime
         })
       }).catch(error => {
         console.error('Failed to track session end:', error);
