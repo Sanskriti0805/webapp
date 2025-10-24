@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Card,
   CardContent,
@@ -12,22 +12,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import {
-  Calendar,
-  Clock,
+  CheckCircle,
   User,
   Mail,
   Phone,
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle,
-  Star,
   MapPin,
-  DollarSign,
+  Loader2,
 } from "lucide-react";
-// Global types are now available without imports
 import { Logo } from "@/components/ui/logo";
+import { toast } from "sonner";
 
 // Email and phone validation helpers
 const validateEmail = (email: string) => {
@@ -40,713 +34,339 @@ const validatePhone = (phone: string) => {
 };
 
 export default function BookAppointment() {
-  const [currentStep, setCurrentStep] = useState(1);
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
-  const [availability, setAvailability] = useState<DaySchedule[]>([]);
-  const [selectedDate, setSelectedDate] = useState<string>("");
-  const [selectedTime, setSelectedTime] = useState<string>("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [submissionData, setSubmissionData] = useState<any>(null);
 
-  // Guest information
-  const [guestName, setGuestName] = useState("");
-  const [guestEmail, setGuestEmail] = useState("");
-  const [guestPhone, setGuestPhone] = useState("");
+  // Form data
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    dateOfBirth: "",
+    gender: "",
+    street: "",
+    city: "",
+    state: "",
+    zipCode: "",
+    emergencyContactName: "",
+    emergencyContactPhone: "",
+    emergencyContactRelationship: "",
+  });
+
   const [fieldErrors, setFieldErrors] = useState<{
     email?: string;
     phone?: string;
   }>({});
 
-  const [mode, setMode] = useState<'physical' | 'video'>('video');
-
-  const [bookedAppointments, setBookedAppointments] = useState<IAppointment[]>(
-    []
-  );
-
-  // Fetch doctors on component mount
-  useEffect(() => {
-    fetchDoctors();
-  }, []);
-
-  // Fetch booked appointments for selected doctor and date
-  useEffect(() => {
-    const fetchBookedAppointments = async () => {
-      if (selectedDoctor && selectedDate) {
-        try {
-          const response = await fetch(
-            `/api/appointments?doctorId=${selectedDoctor.id}&date=${selectedDate}`
-          );
-          const data = await response.json();
-          if (data.success) {
-            setBookedAppointments(data.data);
-          } else {
-            setBookedAppointments([]);
-          }
-        } catch {
-          setBookedAppointments([]);
-        }
-      } else {
-        setBookedAppointments([]);
-      }
-    };
-    fetchBookedAppointments();
-  }, [selectedDoctor, selectedDate]);
-
-  // Helper to check if a slot is booked
-  const isSlotBooked = (date: string, time: string) => {
-    return bookedAppointments.some((apt: IAppointment) => {
-      if (apt.date && apt.startTime && apt.endTime) {
-        // Format appointment date consistently to avoid timezone issues
-        const aptDate = new Date(apt.date);
-        const aptYear = aptDate.getFullYear();
-        const aptMonth = (aptDate.getMonth() + 1).toString().padStart(2, "0");
-        const aptDay = aptDate.getDate().toString().padStart(2, "0");
-        const aptDateStr = `${aptYear}-${aptMonth}-${aptDay}`;
-
-        if (aptDateStr !== date) return false;
-        // Compare times as strings (HH:mm)
-        return time >= apt.startTime && time < apt.endTime;
-      }
-      return false;
-    });
-  };
-
-  const fetchDoctors = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch("/api/doctors");
-      const data = await response.json();
-
-      if (data.success) {
-        setDoctors(data.data);
-      } else {
-        setError("Failed to load doctors");
-      }
-    } catch {
-      setError("Failed to load doctors");
-    } finally {
-      setLoading(false);
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    // Clear field-specific errors when user types
+    if (field === 'email' || field === 'phone') {
+      setFieldErrors(prev => ({ ...prev, [field]: undefined }));
     }
   };
 
-  const fetchDoctorAvailability = async (doctorId: string) => {
-    setLoading(true);
-    try {
-      const response = await fetch(`/api/doctors/${doctorId}/availability`);
-      const data = await response.json();
-
-      if (data.success) {
-        setAvailability(data.data.availability);
-      } else {
-        setError("Failed to load availability");
-      }
-    } catch {
-      setError("Failed to load availability");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDoctorSelect = async (doctor: Doctor) => {
-    setSelectedDoctor(doctor);
-    setSelectedDate("");
-    setSelectedTime("");
-    setCurrentStep(2);
-    await fetchDoctorAvailability(doctor.id);
-  };
-
-  const handleTimeSlotSelect = async (date: string, time: string) => {
-    // Refresh availability to ensure slot is still available
-    if (selectedDoctor) {
-      setLoading(true);
-      await fetchDoctorAvailability(selectedDoctor.id);
-      setLoading(false);
-
-      // Find the specific slot to check if it's still available
-      const dayAvailability = availability.find(
-        (day: DaySchedule) => day.date === date
-      );
-      const slot = dayAvailability?.slots.find(
-        (s: TimeSlot) => s.time === time
-      );
-
-      if (!slot?.isAvailable) {
-        setError(
-          "This time slot is no longer available. Please select another time."
-        );
-        return;
-      }
-    }
-
-    setSelectedDate(date);
-    setSelectedTime(time);
-    setCurrentStep(3);
-    setError(null);
-  };
-
-  const handleDetailsSubmit = () => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Validate required fields
     const errors: { email?: string; phone?: string } = {};
-    if (!guestName || !guestEmail || !guestPhone) {
-      setError("Please fill in all required fields.");
+    
+    if (!formData.name || !formData.email || !formData.phone || !formData.dateOfBirth || !formData.gender) {
+      toast.error("Please fill in all required fields (marked with *)");
       return;
     }
-    if (!validateEmail(guestEmail)) {
+
+    if (!validateEmail(formData.email)) {
       errors.email = "Please enter a valid email address.";
     }
-    if (!validatePhone(guestPhone)) {
-      errors.phone =
-        "Please enter a valid phone number (10-15 digits, numbers only).";
+    if (!validatePhone(formData.phone)) {
+      errors.phone = "Please enter a valid phone number (10-15 digits, numbers only).";
     }
+
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
-      setError("Please correct the highlighted errors.");
-      return;
-    }
-    setCurrentStep(4);
-    setError(null);
-  };
-
-  const handlePayment = async () => {
-    if (!selectedDoctor || !selectedDate || !selectedTime) return;
-
-    const errors: { email?: string; phone?: string } = {};
-    if (!guestName || !guestEmail || !guestPhone) {
-      setError("Please fill in all guest information fields.");
-      return;
-    }
-    if (!validateEmail(guestEmail)) {
-      errors.email = "Please enter a valid email address.";
-    }
-    if (!validatePhone(guestPhone)) {
-      errors.phone =
-        "Please enter a valid phone number (10-15 digits, numbers only).";
-    }
-    setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) {
-      setError("Please correct the highlighted errors.");
+      toast.error("Please correct the highlighted errors.");
       return;
     }
 
     setLoading(true);
+    
     try {
-      // Refresh availability one more time before payment
-      await fetchDoctorAvailability(selectedDoctor.id);
-      const dayAvailability = availability.find(
-        (day: DaySchedule) => day.date === selectedDate
-      );
-      const slot = dayAvailability?.slots.find(
-        (s: TimeSlot) => s.time === selectedTime
-      );
-      if (!slot?.isAvailable || isSlotBooked(selectedDate, selectedTime)) {
-        setError(
-          "This time slot is no longer available. Please select another time."
-        );
-        setCurrentStep(2);
-        setLoading(false);
-        return;
-      }
-
-      const response = await fetch("/api/create-checkout-session", {
+      const response = await fetch("/api/patient-forms", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          amount: selectedDoctor.consultationFee * 100,
-          doctorId: selectedDoctor.id,
-          doctorName: selectedDoctor.name,
-          date: selectedDate,
-          time: selectedTime,
-          patientEmail: guestEmail,
-          guestName,
-          guestEmail,
-          guestPhone,
-          isGuest: true,
-          reason: "General consultation",
-          mode,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
       });
-      if (!response.ok) {
-        throw new Error(`Server error: ${response.status}`);
-      }
+
       const data = await response.json();
-      if (data.error) {
-        throw new Error(data.error);
-      }
-      if (data.url) {
-        window.location.href = data.url;
+
+      if (data.success) {
+        toast.success("Form submitted successfully! Our staff will contact you soon.");
+        setSubmitted(true);
+        setSubmissionData(data.data);
       } else {
-        throw new Error("No checkout URL received");
+        toast.error(data.error || "Failed to submit form");
       }
     } catch (error) {
-      console.error("Payment error:", error);
-      setError(error instanceof Error ? error.message : "Payment failed");
+      console.error("Error submitting form:", error);
+      toast.error("Failed to submit form. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const calculateEndTime = (startTime: string) => {
-    const [hours, minutes] = startTime.split(":").map(Number);
-    const endMinutes = minutes + 30;
-    const endHours = hours + Math.floor(endMinutes / 60);
-    const finalMinutes = endMinutes % 60;
-    return `${endHours.toString().padStart(2, "0")}:${finalMinutes
-      .toString()
-      .padStart(2, "0")}`;
-  };
-
-  const renderDoctorSelection = () => (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Select a Doctor</h2>
-        <p className="text-gray-600">
-          Choose from our qualified healthcare professionals
-        </p>
+  if (submitted && submissionData) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 p-6">
+        <div className="max-w-4xl mx-auto pt-20">
+          <Card className="shadow-xl">
+            <CardHeader className="text-center space-y-4">
+              <div className="flex justify-center">
+                <CheckCircle className="h-16 w-16 text-green-500" />
       </div>
-
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading doctors...</div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {doctors.map((doctor) => (
-            <Card
-              key={doctor.id}
-              className="cursor-pointer hover:shadow-lg transition-shadow"
-              onClick={() => handleDoctorSelect(doctor)}
-            >
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-lg">{doctor.name}</CardTitle>
-                  <div className="flex items-center gap-1">
-                    <Star className="h-4 w-4 text-yellow-400 fill-current" />
-                    <span className="text-sm">{doctor.rating}</span>
-                  </div>
-                </div>
-                <CardDescription className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4" />
-                  {doctor.location}
+              <CardTitle className="text-3xl">Form Submitted Successfully!</CardTitle>
+              <CardDescription className="text-lg">
+                Thank you for submitting your information. Our staff will review your form and contact you soon to schedule your appointment.
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div>
-                    <Badge variant="secondary">{doctor.specialty}</Badge>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">
-                      {doctor.experience} years experience
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <DollarSign className="h-4 w-4 text-green-600" />
-                      <span className="font-semibold">
-                        ${doctor.consultationFee}
-                      </span>
-                    </div>
-                  </div>
-                  <Button className="w-full" variant="outline">
-                    Select Doctor
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
+            <CardContent className="space-y-6">
+              <div className="bg-blue-50 p-6 rounded-lg space-y-3">
+                <h3 className="font-semibold text-lg flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  Submission Details
+                </h3>
+                <div className="space-y-2 text-sm">
+                  <p><span className="font-medium">Status:</span> <span className="capitalize text-blue-600">{submissionData.status}</span></p>
+                  <p><span className="font-medium">Submitted:</span> {new Date(submissionData.createdAt).toLocaleDateString()}</p>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
     </div>
-  );
 
-  const renderTimeSelection = () => (
-    <div className="space-y-6">
-      <div className="flex items-center space-x-4">
-        <Button variant="outline" size="sm" onClick={() => setCurrentStep(1)}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Doctors
-        </Button>
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Select Time</h2>
-          <p className="text-gray-600">
-            Choose your preferred appointment time
-          </p>
-        </div>
+              <div className="text-center text-sm text-gray-600">
+                <p>We typically respond within 24-48 hours. You will receive an email or phone call from our staff.</p>
       </div>
 
-      {selectedDoctor && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5" />
-              {selectedDoctor.name}
-            </CardTitle>
-            <CardDescription>
-              {selectedDoctor.specialty} • {selectedDoctor.location}
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      )}
-
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading availability...</div>
-        </div>
-      ) : availability.length === 0 ? (
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg">No availability found</div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {availability.map((day) => (
-            <Card key={day.date} className="overflow-hidden">
-              <CardHeader className="bg-gray-50">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Calendar className="h-5 w-5" />
-                  {new Date(day.date).toLocaleDateString("en-US", {
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-4">
-                <div className="space-y-2">
-                  {day.slots.map((slot: TimeSlot) => (
+              <div className="text-center">
                     <Button
-                      key={slot.time}
-                      variant={
-                        slot.isAvailable && !isSlotBooked(day.date, slot.time)
-                          ? "default"
-                          : "outline"
-                      }
-                      disabled={
-                        !slot.isAvailable || isSlotBooked(day.date, slot.time)
-                      }
-                      className="w-full justify-start"
-                      onClick={() => handleTimeSlotSelect(day.date, slot.time)}
-                    >
-                      <Clock className="h-4 w-4 mr-2" />
-                      {slot.time}
-                      {!slot.isAvailable && (
-                        <span className="ml-2 text-xs">(Unavailable)</span>
-                      )}
-                      {isSlotBooked(day.date, slot.time) && (
-                        <span className="ml-2 text-xs">(Booked)</span>
-                      )}
+                  variant="outline"
+                  onClick={() => {
+                    setSubmitted(false);
+                    setSubmissionData(null);
+                    setFormData({
+                      name: "",
+                      email: "",
+                      phone: "",
+                      dateOfBirth: "",
+                      gender: "",
+                      street: "",
+                      city: "",
+                      state: "",
+                      zipCode: "",
+                      emergencyContactName: "",
+                      emergencyContactPhone: "",
+                      emergencyContactRelationship: "",
+                    });
+                  }}
+                >
+                  Submit Another Form
                     </Button>
-                  ))}
                 </div>
               </CardContent>
             </Card>
-          ))}
         </div>
-      )}
     </div>
   );
-
-  const renderDetailsForm = () => (
-    <div className="space-y-6">
-      <div className="flex items-center space-x-4">
-        <Button variant="outline" size="sm" onClick={() => setCurrentStep(2)}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Time Selection
-        </Button>
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Your Information</h2>
-          <p className="text-gray-600">
-            Please provide your details for the appointment
-          </p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-          {error}
-        </div>
-      )}
-
-      <Card>
-        <CardContent className="space-y-4 pt-6">
-          <div className="space-y-2">
-            <Label htmlFor="name">Full Name *</Label>
-            <div className="relative">
-              <User className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-              <Input
-                id="name"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-                placeholder="Enter your full name"
-                className="pl-10"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="email">Email Address *</Label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-              <Input
-                id="email"
-                type="email"
-                value={guestEmail}
-                onChange={(e) => setGuestEmail(e.target.value)}
-                placeholder="Enter your email address"
-                className={`pl-10 ${fieldErrors.email ? "border-red-500" : ""}`}
-                required
-              />
-            </div>
-            {fieldErrors.email && (
-              <p className="text-red-500 text-xs mt-1">{fieldErrors.email}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="phone">Phone Number *</Label>
-            <div className="relative">
-              <Phone className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-              <Input
-                id="phone"
-                type="tel"
-                value={guestPhone}
-                onChange={(e) => setGuestPhone(e.target.value)}
-                placeholder="Enter your phone number"
-                className={`pl-10 ${fieldErrors.phone ? "border-red-500" : ""}`}
-                required
-              />
-            </div>
-            {fieldErrors.phone && (
-              <p className="text-red-500 text-xs mt-1">{fieldErrors.phone}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Consultation Type *</Label>
-            <Select value={mode} onValueChange={(v) => setMode(v as 'physical' | 'video')}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select consultation type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="video">Video consultation</SelectItem>
-                <SelectItem value="physical">In-person visit</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <Button
-            className="w-full bg-blue-600 hover:bg-blue-700"
-            size="lg"
-            onClick={handleDetailsSubmit}
-          >
-            Continue to Payment
-            <ArrowLeft className="ml-2 h-4 w-4 rotate-180" />
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
-  );
-
-  const renderPaymentConfirmation = () => (
-    <div className="space-y-6">
-      <div className="flex items-center space-x-4">
-        <Button variant="outline" size="sm" onClick={() => setCurrentStep(3)}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Details
-        </Button>
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">
-            Payment Confirmation
-          </h2>
-          <p className="text-gray-600">
-            Review your appointment details and proceed to payment
-          </p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-          {error}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Appointment Details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-2">
-              <User className="h-5 w-5 text-blue-600" />
-              <div>
-                <p className="font-semibold">{selectedDoctor?.name}</p>
-                <p className="text-sm text-gray-600">
-                  {selectedDoctor?.specialty}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-green-600" />
-              <div>
-                <p className="font-semibold">
-                  {new Date(selectedDate).toLocaleDateString("en-US", {
-                    weekday: "long",
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
-                </p>
-                <p className="text-sm text-gray-600">
-                  {selectedTime} - {calculateEndTime(selectedTime)}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <User className="h-5 w-5 text-teal-600" />
-              <div>
-                <p className="font-semibold">{mode === 'video' ? 'Video consultation' : 'In-person visit'}</p>
-                <p className="text-sm text-gray-600">Consultation Type</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <User className="h-5 w-5 text-purple-600" />
-              <div>
-                <p className="font-semibold">{guestName}</p>
-                <p className="text-sm text-gray-600">{guestEmail}</p>
-                <p className="text-sm text-gray-600">{guestPhone}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Payment Summary</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex justify-between items-center">
-              <span>Consultation Fee</span>
-              <span className="font-semibold">
-                ${selectedDoctor?.consultationFee}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>Tax</span>
-              <span>$0.00</span>
-            </div>
-            <div className="border-t pt-4">
-              <div className="flex justify-between items-center text-lg font-bold">
-                <span>Total</span>
-                <span>${selectedDoctor?.consultationFee}</span>
-              </div>
-            </div>
-            <Button
-              className="w-full bg-green-600 hover:bg-green-700"
-              size="lg"
-              onClick={handlePayment}
-              disabled={loading}
-            >
-              {loading ? "Processing..." : "Proceed to Payment"}
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-6xl mx-auto px-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 py-8">
+      <div className="max-w-4xl mx-auto px-4">
         {/* Header with Logo */}
         <div className="text-center mb-8">
           <Logo size="lg" className="mx-auto mb-4" />
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Book Your Appointment
+            Patient Information Form
           </h1>
           <p className="text-gray-600">
-            Schedule your consultation with our expert healthcare professionals
+            Please fill in your details. Our staff will contact you to schedule your appointment.
           </p>
-        </div>
+      </div>
 
-        {/* Progress Indicator */}
-        <div className="mb-8">
-          <div className="flex items-center justify-center space-x-4">
-            {[1, 2, 3, 4].map((step) => (
-              <div key={step} className="flex items-center">
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                    currentStep >= step
-                      ? "bg-blue-600 text-white"
-                      : "bg-gray-200 text-gray-600"
-                  }`}
-                >
-                  {currentStep > step ? (
-                    <CheckCircle className="h-5 w-5" />
-                  ) : (
-                    step
-                  )}
-                </div>
-                {step < 4 && (
-                  <div
-                    className={`w-16 h-1 mx-2 ${
-                      currentStep > step ? "bg-blue-600" : "bg-gray-200"
-                    }`}
-                  />
-                )}
+        <Card className="shadow-xl">
+          <CardHeader className="space-y-2">
+            <div className="flex items-center gap-3">
+              <User className="h-8 w-8 text-blue-600" />
+              <div>
+                <CardTitle className="text-2xl">Your Information</CardTitle>
+                <CardDescription>Fields marked with * are required</CardDescription>
               </div>
-            ))}
+        </div>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-8">
+              {/* Personal Information */}
+              <div className="space-y-4">
+                <h3 className="text-xl font-semibold border-b pb-2 flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  Personal Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+            <Label htmlFor="name">Full Name *</Label>
+              <Input
+                id="name"
+                      value={formData.name}
+                      onChange={(e) => handleInputChange("name", e.target.value)}
+                required
+              />
+            </div>
+                  <div>
+                    <Label htmlFor="email">Email *</Label>
+              <Input
+                id="email"
+                type="email"
+                      value={formData.email}
+                      onChange={(e) => handleInputChange("email", e.target.value)}
+                      className={fieldErrors.email ? "border-red-500" : ""}
+                required
+              />
+            {fieldErrors.email && (
+              <p className="text-red-500 text-xs mt-1">{fieldErrors.email}</p>
+            )}
           </div>
-          <div className="flex justify-center mt-4 space-x-8 text-sm">
-            <span
-              className={
-                currentStep >= 1 ? "text-blue-600 font-medium" : "text-gray-500"
-              }
-            >
-              Select Doctor
-            </span>
-            <span
-              className={
-                currentStep >= 2 ? "text-blue-600 font-medium" : "text-gray-500"
-              }
-            >
-              Choose Time
-            </span>
-            <span
-              className={
-                currentStep >= 3 ? "text-blue-600 font-medium" : "text-gray-500"
-              }
-            >
-              Your Details
-            </span>
-            <span
-              className={
-                currentStep >= 4 ? "text-blue-600 font-medium" : "text-gray-500"
-              }
-            >
-              Payment
-            </span>
+                  <div>
+            <Label htmlFor="phone">Phone Number *</Label>
+              <Input
+                id="phone"
+                type="tel"
+                      value={formData.phone}
+                      onChange={(e) => handleInputChange("phone", e.target.value)}
+                      className={fieldErrors.phone ? "border-red-500" : ""}
+                required
+              />
+            {fieldErrors.phone && (
+              <p className="text-red-500 text-xs mt-1">{fieldErrors.phone}</p>
+            )}
+          </div>
+                  <div>
+                    <Label htmlFor="dateOfBirth">Date of Birth *</Label>
+                    <Input
+                      id="dateOfBirth"
+                      type="date"
+                      value={formData.dateOfBirth}
+                      onChange={(e) => handleInputChange("dateOfBirth", e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="gender">Gender *</Label>
+                    <Select value={formData.gender} onValueChange={(value) => handleInputChange("gender", value)} required>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select gender" />
+              </SelectTrigger>
+              <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
+      </div>
 
-        {/* Step Content */}
-        {currentStep === 1 && renderDoctorSelection()}
-        {currentStep === 2 && renderTimeSelection()}
-        {currentStep === 3 && renderDetailsForm()}
-        {currentStep === 4 && renderPaymentConfirmation()}
+              {/* Address */}
+              <div className="space-y-4">
+                <h3 className="text-xl font-semibold border-b pb-2 flex items-center gap-2">
+                  <MapPin className="h-5 w-5" />
+                  Address (Optional)
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="md:col-span-2">
+                    <Label htmlFor="street">Street Address</Label>
+                    <Input
+                      id="street"
+                      value={formData.street}
+                      onChange={(e) => handleInputChange("street", e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="city">City</Label>
+                    <Input
+                      id="city"
+                      value={formData.city}
+                      onChange={(e) => handleInputChange("city", e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="state">State</Label>
+                    <Input
+                      id="state"
+                      value={formData.state}
+                      onChange={(e) => handleInputChange("state", e.target.value)}
+                    />
+        </div>
+              <div>
+                    <Label htmlFor="zipCode">Zip Code</Label>
+                    <Input
+                      id="zipCode"
+                      value={formData.zipCode}
+                      onChange={(e) => handleInputChange("zipCode", e.target.value)}
+                    />
+              </div>
+            </div>
+              </div>
+
+              {/* Emergency Contact */}
+              <div className="space-y-4">
+                <h3 className="text-xl font-semibold border-b pb-2 flex items-center gap-2">
+                  <Phone className="h-5 w-5" />
+                  Emergency Contact (Optional)
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="emergencyContactName">Name</Label>
+                    <Input
+                      id="emergencyContactName"
+                      value={formData.emergencyContactName}
+                      onChange={(e) => handleInputChange("emergencyContactName", e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="emergencyContactPhone">Phone</Label>
+                    <Input
+                      id="emergencyContactPhone"
+                      type="tel"
+                      value={formData.emergencyContactPhone}
+                      onChange={(e) => handleInputChange("emergencyContactPhone", e.target.value)}
+                    />
+            </div>
+              <div>
+                    <Label htmlFor="emergencyContactRelationship">Relationship</Label>
+                    <Input
+                      id="emergencyContactRelationship"
+                      value={formData.emergencyContactRelationship}
+                      onChange={(e) => handleInputChange("emergencyContactRelationship", e.target.value)}
+                    />
+              </div>
+            </div>
+              </div>
+
+              <div className="flex justify-end gap-4 pt-6 border-t">
+                <Button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 px-8" size="lg">
+                  {loading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    "Submit Form"
+                  )}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

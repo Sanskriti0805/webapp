@@ -7,9 +7,10 @@ export interface AuthenticatedUser {
   email: string
   firstName?: string
   lastName?: string
-  role: 'doctor' | 'patient' | null
+  role: 'doctor' | 'patient' | 'staff' | null
   doctorRecord?: IDoctor
   patientRecord?: Patient
+  staffRecord?: Staff
 }
 
 export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
@@ -17,10 +18,11 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     const user = await currentUser()
     if (!user) return null
 
-    const role = user.unsafeMetadata?.role as 'doctor' | 'patient' | null
+    const role = user.unsafeMetadata?.role as 'doctor' | 'patient' | 'staff' | null
     
     let doctorRecord: IDoctor | undefined = undefined
     let patientRecord: Patient | undefined = undefined
+    let staffRecord: Staff | undefined = undefined
 
     if (role === 'doctor') {
       const doctor = await DatabaseService.getDoctorByClerkUserId(user.id)
@@ -28,6 +30,9 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     } else if (role === 'patient') {
       const patient = await DatabaseService.getPatientByClerkUserId(user.id)
       patientRecord = patient || undefined
+    } else if (role === 'staff') {
+      // Staff record will be created on first access via create-staff API
+      staffRecord = undefined
     }
 
     return {
@@ -37,7 +42,8 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
       lastName: user.lastName || undefined,
       role,
       doctorRecord,
-      patientRecord
+      patientRecord,
+      staffRecord
     }
   } catch (error) {
     console.error('Error getting authenticated user:', error)
@@ -53,7 +59,7 @@ export async function requireAuth(): Promise<AuthenticatedUser> {
   return user
 }
 
-export async function requireRole(requiredRole: 'doctor' | 'patient'): Promise<AuthenticatedUser> {
+export async function requireRole(requiredRole: 'doctor' | 'patient' | 'staff'): Promise<AuthenticatedUser> {
   const user = await requireAuth()
   if (user.role !== requiredRole) {
     throw new Error(`Access denied. Required role: ${requiredRole}`)
@@ -67,4 +73,8 @@ export async function requireDoctor(): Promise<AuthenticatedUser> {
 
 export async function requirePatient(): Promise<AuthenticatedUser> {
   return requireRole('patient')
+}
+
+export async function requireStaff(): Promise<AuthenticatedUser> {
+  return requireRole('staff')
 } 
