@@ -1,8 +1,6 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,15 +22,7 @@ import { motion } from "framer-motion";
 import { Logo } from "@/components/ui/logo";
 
 export default function Home() {
-  const { isLoaded, isSignedIn, user } = useUser();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isLoaded && isSignedIn && user) {
-      // Redirect all users to doctor dashboard
-      router.push("/doctor/dashboard");
-    }
-  }, [isLoaded, isSignedIn, user, router]);
+  const { isLoaded } = useUser();
 
   if (!isLoaded) {
     return (
@@ -40,10 +30,6 @@ export default function Home() {
         <div className="text-lg">Loading...</div>
       </div>
     );
-  }
-
-  if (isSignedIn) {
-    return null; // Will be redirected by useEffect
   }
 
   return (
@@ -133,13 +119,13 @@ export default function Home() {
                   <div className="flex flex-col items-center space-y-2">
                     <Users className="h-6 w-6 text-blue-600" />
                     <span className="text-sm font-medium text-gray-700">
-                      No Account Required
+                      Secure & Private
                     </span>
                   </div>
                   <div className="flex flex-col items-center space-y-2">
                     <Clock className="h-6 w-6 text-blue-600" />
                     <span className="text-sm font-medium text-gray-700">
-                      Instant Booking
+                      Easy Booking
                     </span>
                   </div>
                   <div className="flex flex-col items-center space-y-2">

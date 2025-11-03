@@ -9,11 +9,60 @@ export async function POST(request: NextRequest) {
     const from = formData.get('From') as string;
     const body = formData.get('Body') as string;
     const messageSid = formData.get('MessageSid') as string;
+    const messageStatus = formData.get('MessageStatus') as string;
+    const smsStatus = formData.get('SmsStatus') as string;
+    const to = formData.get('To') as string;
+    const direction = formData.get('Direction') as string; // Key field: inbound vs outbound
 
-    console.log('Twilio webhook received:', { from, body, messageSid });
+    console.log('Twilio webhook received:', { 
+      from, 
+      to, 
+      body, 
+      direction, 
+      messageStatus, 
+      smsStatus, 
+      messageSid 
+    });
+
+    // ⚠️ CRITICAL: Only process INBOUND messages from users
+    // Filter out all outbound messages and status callbacks
+    
+    // Check 1: If direction field exists, only allow 'inbound' or 'inbound-*'
+    if (direction && !direction.startsWith('inbound')) {
+      console.log('Ignoring outbound message or status callback (by direction):', { direction, messageStatus, smsStatus });
+      return new NextResponse('OK', { status: 200 });
+    }
+
+    // Check 2: If direction is null but smsStatus/messageStatus exists, it's likely a status callback
+    // CRITICAL: 'received' is a status value that Twilio sends for delivery confirmations!
+    const statusValues = ['sent', 'delivered', 'undelivered', 'failed', 'queued', 'received', 'sending', 'accepted'];
+    
+    if (messageStatus && statusValues.includes(messageStatus.toLowerCase())) {
+      console.log('Ignoring status callback by messageStatus:', { messageStatus, direction });
+      return new NextResponse('OK', { status: 200 });
+    }
+    
+    if (smsStatus && statusValues.includes(smsStatus.toLowerCase())) {
+      console.log('Ignoring status callback by smsStatus:', { smsStatus, direction });
+      return new NextResponse('OK', { status: 200 });
+    }
+
+    // Check 3: If direction is null AND we have both smsStatus/messageStatus, definitely a callback
+    if (!direction && (smsStatus || messageStatus)) {
+      console.log('Ignoring webhook with null direction and status fields (likely callback):', { smsStatus, messageStatus });
+      return new NextResponse('OK', { status: 200 });
+    }
+
+    // Ensure From is NOT our Twilio number (echo prevention)
+    const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
+    if (twilioPhoneNumber && from === twilioPhoneNumber) {
+      console.log('Ignoring message from our own Twilio number');
+      return new NextResponse('OK', { status: 200 });
+    }
 
     if (!from || !body) {
-      return new NextResponse('Invalid webhook data', { status: 400 });
+      console.log('Missing From or Body - ignoring webhook');
+      return new NextResponse('OK', { status: 200 });
     }
 
     // Normalize phone number (remove spaces, dashes, etc.)
@@ -50,15 +99,16 @@ export async function POST(request: NextRequest) {
     }
 
     const slotOffer = patientForm.slotOffers[0];
-    const slots = slotOffer.slots as SlotOption[];
+    const slots = slotOffer.slots as unknown as SlotOption[];
 
     // Parse the user's reply (expecting a number)
     const userChoice = parseInt(body.trim(), 10);
 
     if (isNaN(userChoice) || userChoice < 1 || userChoice > slots.length) {
-      console.log('Invalid slot selection:', body);
-      // Could send an error message back to user here
-      return new NextResponse('Invalid selection', { status: 200 });
+      console.log('Invalid slot selection:', body, '- Silently ignoring');
+      // Don't send error message - this could be callback echo or test message
+      // Silently acknowledge to avoid spam
+      return new NextResponse('OK', { status: 200 });
     }
 
     // Get the confirmed slot (array is 0-indexed)

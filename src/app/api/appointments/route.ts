@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { DateTime } from 'luxon'
 import { DatabaseService } from '@/lib/db/services/databaseService'
 import { appointmentQuerySchema, appointmentBookingSchema, guestAppointmentSchema } from '@/lib/validation/schemas'
 import { APPOINTMENT_STATUS, APPOINTMENT_TYPE, PAYMENT_STATUS } from '../../../../types'
 import { sendAppointmentConfirmationEmail } from '@/lib/email'
+import { randomUUID } from 'crypto'
+import { prisma } from '@/lib/db/prisma'
+import { CLINIC_TIMEZONE } from '@/lib/config/timezone'
 // Global types are now available without imports
 
 export async function GET(request: NextRequest) {
@@ -114,50 +118,55 @@ export async function POST(request: NextRequest) {
       guestPhone = guestData.guestPhone
     }
 
-    // If guest appointment, create a guest patient record first
+    // If guest appointment, resolve or create guest patient record
     let resolvedPatientId = patientId as string | undefined
+    
     if (isGuestAppointment && !resolvedPatientId) {
-      try {
-        const now = new Date()
-        // First try to find existing patient by composite key
-        try {
-          const existing = await DatabaseService.getPatientByNameEmailPhone(guestName!, guestEmail!, guestPhone!)
-          if (existing) {
-            resolvedPatientId = (existing as { id: string }).id
-          }
-        } catch (lookupErr) {
-          console.warn('Patient lookup by composite key failed:', lookupErr)
+      console.log(`[APPOINTMENT] Resolving guest patient: ${guestEmail}`)
+      
+      // STEP 1: Try to find existing patient by email (most reliable for returning guests)
+      const existingByEmail = await prisma.patient.findFirst({
+        where: { 
+          email: guestEmail!.trim().toLowerCase(),
+          isActive: true 
+        },
+        orderBy: {
+          createdAt: 'desc' // Get most recent if duplicates exist
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          clerkUserId: true
         }
-
-        if (!resolvedPatientId) {
-          const guestPatientPayload: {
-            clerkUserId: string
-            name: string
-            email: string
-            phone: string
-            dateOfBirth: Date
-            gender: string
-            street: string
-            city: string
-            state: string
-            zipCode: string
-            emergencyContactName: string
-            emergencyContactPhone: string
-            emergencyContactRelationship: string
-            medicalHistory: string[]
-            allergies: string[]
-            currentMedications: string[]
-            insuranceProvider: string | null
-            insurancePolicyNumber: string | null
-            insuranceGroupNumber: string | null
-            isActive: boolean
-          } = {
-            clerkUserId: `guest_${now.getTime()}_${Math.random().toString(36).slice(2)}`,
-            name: guestName!,
-            email: guestEmail!,
-            phone: guestPhone!,
+      })
+      
+      if (existingByEmail) {
+        console.log(`[APPOINTMENT] Found existing patient by email: ${existingByEmail.id}`)
+        resolvedPatientId = existingByEmail.id
+      } else {
+        // STEP 2: Try composite unique key (name + email + phone)
+        console.log(`[APPOINTMENT] Attempting composite key lookup`)
+        const existingByComposite = await DatabaseService.getPatientByNameEmailPhone(
+          guestName!.trim(), 
+          guestEmail!.trim().toLowerCase(), 
+          guestPhone!.trim()
+        )
+        
+        if (existingByComposite) {
+          console.log(`[APPOINTMENT] Found existing patient by composite key: ${(existingByComposite as any).id}`)
+          resolvedPatientId = (existingByComposite as { id: string }).id
+        } else {
+          // STEP 3: Create new guest patient record
+          console.log(`[APPOINTMENT] Creating new guest patient record`)
+          
+          const guestPatientPayload = {
+            clerkUserId: `guest_${Date.now()}_${randomUUID()}`,
+            name: guestName!.trim(),
+            email: guestEmail!.trim().toLowerCase(),
+            phone: guestPhone!.trim(),
             dateOfBirth: new Date('1990-01-01'),
-            gender: 'other',
+            gender: 'other' as const,
             street: 'N/A',
             city: 'N/A',
             state: 'N/A',
@@ -165,29 +174,52 @@ export async function POST(request: NextRequest) {
             emergencyContactName: 'N/A',
             emergencyContactPhone: '+10000000000',
             emergencyContactRelationship: 'N/A',
-            medicalHistory: [],
-            allergies: [],
-            currentMedications: [],
+            medicalHistory: [] as string[],
+            allergies: [] as string[],
+            currentMedications: [] as string[],
             insuranceProvider: null,
             insurancePolicyNumber: null,
             insuranceGroupNumber: null,
             isActive: true,
           }
-          const createdGuestPatient = await DatabaseService.createPatient(guestPatientPayload)
-          const createdGuestPatientId = (createdGuestPatient as { id: string }).id
-          resolvedPatientId = createdGuestPatientId
+          
+          try {
+            const createdGuestPatient = await DatabaseService.createPatient(guestPatientPayload)
+            resolvedPatientId = (createdGuestPatient as { id: string }).id
+            console.log(`[APPOINTMENT] Guest patient created: ${resolvedPatientId}`)
+          } catch (createError: any) {
+            // Handle race condition - another request may have created patient
+            if (createError.code === 'P2002') {
+              console.warn('[APPOINTMENT] Race condition detected - patient created by concurrent request')
+              // Retry email lookup
+              const retryPatient = await prisma.patient.findFirst({
+                where: { email: guestEmail!.trim().toLowerCase() },
+                select: { id: true }
+              })
+              if (retryPatient) {
+                resolvedPatientId = retryPatient.id
+                console.log(`[APPOINTMENT] Found patient on retry: ${resolvedPatientId}`)
+              } else {
+                throw createError // Re-throw if still can't find
+              }
+            } else {
+              throw createError
+            }
+          }
         }
-      } catch (guestErr) {
-        console.error('Failed to create or resolve guest patient record:', guestErr)
-        // Continue without patientId if creation fails; appointment will still be created as guest
+      }
+      
+      if (!resolvedPatientId) {
+        console.error('[APPOINTMENT] Failed to resolve or create patient for guest')
+        return NextResponse.json(
+          { error: 'Failed to create patient record. Please try again.' },
+          { status: 500 }
+        )
       }
     }
 
-    // Check for time slot conflicts using MongoDB
-    // Create date in local timezone to avoid timezone issues
-    const [year, month, day] = date.split('-').map(Number)
-    const appointmentDate = new Date(year, month - 1, day)
-    console.log(`Checking conflict for doctor ${doctorId} on ${date} (${appointmentDate.toDateString()}) at ${startTime}-${endTime}`)
+    const appointmentDateTime = DateTime.fromISO(`${date}T${startTime}`, { zone: CLINIC_TIMEZONE });
+    const appointmentDate = appointmentDateTime.toJSDate();
     
     // For now, we'll skip conflict checking as it's not implemented in the new service
     // TODO: Implement conflict checking in PrismaService

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { DateTime } from 'luxon'
 import { DatabaseService } from '@/lib/db/services/databaseService'
 import { RRuleSlotManager } from '@/lib/utils/rruleSlots'
+import { CLINIC_TIMEZONE } from '@/lib/config/timezone'
 
 export async function GET(
   request: NextRequest,
@@ -45,17 +47,11 @@ export async function GET(
       // We need to reconstruct the RRULE from the slot data
       if (slot.timeRanges && slot.timeRanges.length > 0 ) {
         // Reconstruct RRULE from slot data
-        // Create dates in local timezone to avoid timezone conversion issues
-        // Parse the date components and create in UTC to avoid timezone issues
-        const [startYear, startMonth, startDay] = slot.startDate.split('-').map(Number)
-        // Create date in UTC but account for timezone offset (Asia/Calcutta is UTC+5:30)
-        // Use 5:30 AM UTC to represent midnight in local time
-        const startDate = new Date(Date.UTC(startYear, startMonth - 1, startDay, 5, 30, 0))
+        const startDate = DateTime.fromISO(slot.startDate, { zone: CLINIC_TIMEZONE }).toJSDate();
         
         let endDate = undefined
         if (slot.repeatUntil) {
-          const [endYear, endMonth, endDay] = slot.repeatUntil.split('-').map(Number)
-          endDate = new Date(Date.UTC(endYear, endMonth - 1, endDay, 5, 30, 0))
+          endDate = DateTime.fromISO(slot.repeatUntil, { zone: CLINIC_TIMEZONE }).toJSDate();
         }
         
         const rruleString = RRuleSlotManager.createRRuleString({
@@ -104,7 +100,9 @@ export async function GET(
       data: {
         doctorId,
         doctorName: doctor.name,
-        availability
+        availability,
+        timezone: CLINIC_TIMEZONE,
+        timezoneLabel: process.env.NEXT_PUBLIC_CLINIC_TIMEZONE_LABEL || 'ET'
       }
     })
   } catch (error) {

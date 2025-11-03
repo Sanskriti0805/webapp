@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useAuth, SignInButton } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 import {
   Card,
   CardContent,
@@ -19,9 +21,11 @@ import {
   Phone,
   MapPin,
   Loader2,
+  Lock,
 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { toast } from "sonner";
+import BasicProfileForm from "@/components/BasicProfileForm";
 
 // Email and phone validation helpers
 const validateEmail = (email: string) => {
@@ -33,10 +37,16 @@ const validatePhone = (phone: string) => {
   return /^\+?\d{10,15}$/.test(phone.replace(/\s|-/g, ""));
 };
 
+type PageStep = 'loading' | 'auth-required' | 'basic-profile' | 'detailed-form' | 'submitted';
+
 export default function BookAppointment() {
+  const { isSignedIn, isLoaded } = useAuth();
+  const router = useRouter();
+  
+  const [step, setStep] = useState<PageStep>('loading');
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const [submissionData, setSubmissionData] = useState<any>(null);
+  const [patientData, setPatientData] = useState<any>(null);
 
   // Form data
   const [formData, setFormData] = useState({
@@ -59,12 +69,83 @@ export default function BookAppointment() {
     phone?: string;
   }>({});
 
+  // Check authentication and profile status
+  useEffect(() => {
+    const checkProfileStatus = async () => {
+      if (!isLoaded) return;
+
+      // ENFORCE AUTHENTICATION - No guest users allowed
+      if (!isSignedIn) {
+        console.log('[BOOK] User not authenticated - showing sign in required');
+        setStep('auth-required');
+        return;
+      }
+
+      // Authenticated users - check if profile exists
+      try {
+        console.log('[BOOK] Checking patient profile for authenticated user');
+        const response = await fetch('/api/patient/profile-check');
+        const data = await response.json();
+
+        if (data.success && data.exists) {
+          // Profile exists - autofill form with patient data
+          console.log('[BOOK] Patient profile found - autofilling form');
+          setPatientData(data.patient);
+          setFormData({
+            name: data.patient.name || "",
+            email: data.patient.email || "",
+            phone: data.patient.phone || "",
+            dateOfBirth: data.patient.dateOfBirth ? new Date(data.patient.dateOfBirth).toISOString().split('T')[0] : "",
+            gender: data.patient.gender || "",
+            street: data.patient.street || "",
+            city: data.patient.city || "",
+            state: data.patient.state || "",
+            zipCode: data.patient.zipCode || "",
+            emergencyContactName: data.patient.emergencyContactName || "",
+            emergencyContactPhone: data.patient.emergencyContactPhone || "",
+            emergencyContactRelationship: data.patient.emergencyContactRelationship || "",
+          });
+          setStep('detailed-form');
+        } else if (data.success && !data.exists) {
+          // No profile - show basic profile form first
+          console.log('[BOOK] No patient profile - showing basic profile form');
+          setPatientData(data.clerkData);
+          setStep('basic-profile');
+        } else {
+          toast.error(data.error || 'Failed to check profile');
+          setStep('detailed-form'); // Fallback to form
+        }
+      } catch (error) {
+        console.error('[BOOK] Error checking profile:', error);
+        toast.error('Failed to load your profile. You can still submit the form.');
+        setStep('detailed-form'); // Fallback to form
+      }
+    };
+
+    checkProfileStatus();
+  }, [isSignedIn, isLoaded]);
+
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     // Clear field-specific errors when user types
     if (field === 'email' || field === 'phone') {
       setFieldErrors(prev => ({ ...prev, [field]: undefined }));
     }
+  };
+
+  const handleBasicProfileComplete = (profileData: any) => {
+    console.log('[BOOK] Basic profile created, showing detailed form');
+    setPatientData(profileData);
+    // Autofill with basic profile data
+    setFormData(prev => ({
+      ...prev,
+      name: profileData.name || prev.name,
+      email: profileData.email || prev.email,
+      phone: profileData.phone || prev.phone,
+      dateOfBirth: profileData.dateOfBirth ? new Date(profileData.dateOfBirth).toISOString().split('T')[0] : prev.dateOfBirth,
+      gender: profileData.gender || prev.gender,
+    }));
+    setStep('detailed-form');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -103,11 +184,17 @@ export default function BookAppointment() {
       const data = await response.json();
 
       if (data.success) {
-        toast.success("Form submitted successfully! Our staff will contact you soon.");
-        setSubmitted(true);
+        toast.success(data.message || "Form submitted successfully! Our staff will contact you soon.");
+        setStep('submitted');
         setSubmissionData(data.data);
       } else {
-        toast.error(data.error || "Failed to submit form");
+        // Handle case where profile is required
+        if (data.requiresProfileCreation) {
+          toast.error("Please complete your profile first");
+          setStep('basic-profile');
+        } else {
+          toast.error(data.error || "Failed to submit form");
+        }
       }
     } catch (error) {
       console.error("Error submitting form:", error);
@@ -117,7 +204,73 @@ export default function BookAppointment() {
     }
   };
 
-  if (submitted && submissionData) {
+  // Show loading state
+  if (step === 'loading') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 flex items-center justify-center">
+        <Card className="shadow-xl max-w-md">
+          <CardContent className="pt-6 text-center">
+            <Loader2 className="h-12 w-12 animate-spin mx-auto mb-4 text-blue-600" />
+            <p className="text-gray-600">Loading...</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Show authentication required screen
+  if (step === 'auth-required') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 flex items-center justify-center p-4">
+        <Card className="shadow-xl max-w-md w-full">
+          <CardHeader className="text-center space-y-4">
+            <div className="flex justify-center">
+              <div className="bg-blue-100 p-4 rounded-full">
+                <Lock className="h-12 w-12 text-blue-600" />
+              </div>
+            </div>
+            <CardTitle className="text-2xl">Authentication Required</CardTitle>
+            <CardDescription className="text-base">
+              Please sign in to submit a patient form. This helps us keep your medical information secure and linked to your account.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="bg-blue-50 p-4 rounded-lg space-y-2 text-sm">
+              <p className="font-medium text-blue-900">Benefits of signing in:</p>
+              <ul className="list-disc list-inside space-y-1 text-blue-700">
+                <li>Autofill your information on future visits</li>
+                <li>Track your medical history</li>
+                <li>Secure access to your data</li>
+                <li>Easy appointment management</li>
+              </ul>
+            </div>
+            
+            <div className="flex flex-col gap-3 pt-2">
+              <SignInButton mode="modal" forceRedirectUrl="/book">
+                <Button className="w-full bg-blue-600 hover:bg-blue-700" size="lg">
+                  Sign In
+                </Button>
+              </SignInButton>
+              
+              <SignInButton mode="modal" forceRedirectUrl="/book">
+                <Button variant="outline" className="w-full" size="lg">
+                  Create Account
+                </Button>
+              </SignInButton>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Show basic profile form for new patients
+  if (step === 'basic-profile') {
+    return <BasicProfileForm clerkData={patientData} onComplete={handleBasicProfileComplete} />;
+  }
+
+  // Show success message
+  if (step === 'submitted' && submissionData) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 p-6">
         <div className="max-w-4xl mx-auto pt-20">
@@ -128,7 +281,7 @@ export default function BookAppointment() {
       </div>
               <CardTitle className="text-3xl">Form Submitted Successfully!</CardTitle>
               <CardDescription className="text-lg">
-                Thank you for submitting your information. Our staff will review your form and contact you soon to schedule your appointment.
+                Your information has been updated. Our staff will review your form and contact you soon.
                 </CardDescription>
               </CardHeader>
             <CardContent className="space-y-6">
@@ -151,22 +304,9 @@ export default function BookAppointment() {
                     <Button
                   variant="outline"
                   onClick={() => {
-                    setSubmitted(false);
+                    setStep('detailed-form');
                     setSubmissionData(null);
-                    setFormData({
-                      name: "",
-                      email: "",
-                      phone: "",
-                      dateOfBirth: "",
-                      gender: "",
-                      street: "",
-                      city: "",
-                      state: "",
-                      zipCode: "",
-                      emergencyContactName: "",
-                      emergencyContactPhone: "",
-                      emergencyContactRelationship: "",
-                    });
+                    // Keep patient data for autofill (user is always authenticated)
                   }}
                 >
                   Submit Another Form
@@ -179,6 +319,7 @@ export default function BookAppointment() {
   );
   }
 
+  // Show detailed form (Step 2 or guest form)
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 py-8">
       <div className="max-w-4xl mx-auto px-4">
@@ -186,11 +327,22 @@ export default function BookAppointment() {
         <div className="text-center mb-8">
           <Logo size="lg" className="mx-auto mb-4" />
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Patient Information Form
+            Update Your Information
           </h1>
           <p className="text-gray-600">
-            Please fill in your details. Our staff will contact you to schedule your appointment.
+            {patientData 
+              ? "Review and update your details below. Any changes will be saved to your profile."
+              : "Please fill in your details. Our staff will contact you to schedule your appointment."
+            }
           </p>
+          {patientData && (
+            <div className="mt-3">
+              <span className="inline-flex items-center gap-2 px-4 py-2 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
+                <User className="h-4 w-4" />
+                Logged in as {patientData.name || patientData.email}
+              </span>
+            </div>
+          )}
       </div>
 
         <Card className="shadow-xl">
