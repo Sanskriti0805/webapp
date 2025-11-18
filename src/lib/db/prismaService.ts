@@ -212,18 +212,23 @@ export class PrismaService {
   }
 
   static async getDoctorByClerkUserId(clerkUserId: string) {
-    const doctor = await prisma.doctor.findUnique({
-      where: { clerkUserId },
-      include: {
-        doctorSlots: true
+    try {
+      const doctor = await prisma.doctor.findUnique({
+        where: { clerkUserId },
+        include: {
+          doctorSlots: true
+        }
+      })
+      
+      if (!doctor) return null
+      
+      return {
+        ...doctor,
+        slots: doctor.doctorSlots.map(slot => this.parseSlotFromRRule(slot))
       }
-    })
-    
-    if (!doctor) return null
-    
-    return {
-      ...doctor,
-      slots: doctor.doctorSlots.map(slot => this.parseSlotFromRRule(slot))
+    } catch (error) {
+      console.error('Error fetching doctor by clerkUserId:', error)
+      throw error
     }
   }
 

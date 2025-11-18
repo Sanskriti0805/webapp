@@ -34,11 +34,19 @@ export default function DoctorRegistrationModal({
 
   useEffect(() => {
     const fetchDoctor = async () => {
-      const doctor = await fetchDoctorInfo();
-      console.log("Doctor data:", doctor);
+      try {
+        const doctor = await fetchDoctorInfo();
+        console.log("Doctor data:", doctor);
+      } catch (error) {
+        // Silently handle error - it's okay if doctor doesn't exist yet
+        // The error is already handled by Redux store and displayed in the UI
+        console.log("Doctor not found or error fetching:", error);
+      }
     };
-    fetchDoctor();
-  }, []);
+    if (isOpen) {
+      fetchDoctor();
+    }
+  }, [isOpen]);
 
   const form = useForm<DoctorRegistrationData>({
     resolver: zodResolver(doctorRegistrationSchema),

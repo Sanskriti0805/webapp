@@ -33,6 +33,7 @@ model Doctor {
   fileMetadata           FileMetadata[]
   sessionAnalytics       SessionAnalytics[]
   slotOffers             SlotOffer[]
+  prescriptions          Prescription[]
 
   @@map("doctors")
 }
@@ -75,8 +76,9 @@ model Patient {
   type                         String                  @default("verified")
   appointments                 Appointment[]
   fileMetadata                 FileMetadata[]
-  sessionAnalytics             SessionAnalytics[]
   formSubmissions              PatientFormSubmission[]
+  sessionAnalytics             SessionAnalytics[]
+  prescriptions                Prescription[]
 
   @@unique([name, email, phone], name: "name_email_phone")
   @@map("patients")
@@ -113,6 +115,7 @@ model Appointment {
   doctor                      Doctor            @relation(fields: [doctorId], references: [id], onDelete: Cascade)
   patient                     Patient?          @relation(fields: [patientId], references: [id])
   sessionAnalytics            SessionAnalytics?
+  prescriptions               Prescription[]
 
   @@index([doctorId], map: "appointments_doctorId_fkey")
   @@index([patientId], map: "appointments_patientId_fkey")
@@ -193,21 +196,21 @@ model PatientFormSubmission {
   email                        String
   phone                        String
   dateOfBirth                  DateTime
-  gender                       String      // Required field
-  street                       String?     // Optional
-  city                         String?     // Optional
-  state                        String?     // Optional
-  zipCode                      String?     // Optional
-  emergencyContactName         String?     // Optional
-  emergencyContactPhone        String?     // Optional
-  emergencyContactRelationship String?     // Optional
+  gender                       String
+  street                       String?
+  city                         String?
+  state                        String?
+  zipCode                      String?
+  emergencyContactName         String?
+  emergencyContactPhone        String?
+  emergencyContactRelationship String?
   medicalHistory               Json
   allergies                    Json
   currentMedications           Json
   insuranceProvider            String?
   insurancePolicyNumber        String?
   insuranceGroupNumber         String?
-  status                       String      @default("pending") // pending, reviewed, slots_sent, slots_confirmed, appointment_booked
+  status                       String      @default("pending")
   notes                        String?     @db.Text
   appointmentId                String?
   createdAt                    DateTime    @default(now())
@@ -223,40 +226,37 @@ model PatientFormSubmission {
 }
 
 model SessionAnalytics {
-  id                      String    @id @default(cuid())
-  appointmentId           String    @unique
-  doctorId                String
-  patientId               String?
-  sessionStartTime        DateTime?
-  sessionEndTime          DateTime?
-  sessionDurationMinutes  Int?
-  deepgramDurationSeconds Int       @default(0)
-  deepgramStartTime       DateTime?
-  deepgramEndTime         DateTime?
-  deepgramUsageMinutes    Float?
-  openaiSummaryTokens     Int       @default(0)
-  openaiQuestionsTokens   Int       @default(0)
-  openaiEmbeddingTokens   Int       @default(0)
-  openaiTotalTokens       Int       @default(0)
-
-  // Detailed input/output token tracking for accurate cost calculation
-  openaiSummaryInputTokens    Int @default(0)
-  openaiSummaryOutputTokens   Int @default(0)
-  openaiQuestionsInputTokens  Int @default(0)
-  openaiQuestionsOutputTokens Int @default(0)
-  openaiEmbeddingInputTokens  Int @default(0)
-
-  pdfGenerated        Boolean     @default(false)
-  pdfGenerationTime   DateTime?
-  pdfEditCount        Int         @default(0)
-  pdfLastEdited       DateTime?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
-  deepgramBilledHours Float?
-  deepgramRequestIds  Json?
-  appointment         Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
-  doctor              Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  patient             Patient?    @relation(fields: [patientId], references: [id])
+  id                          String      @id @default(cuid())
+  appointmentId               String      @unique
+  doctorId                    String
+  patientId                   String?
+  sessionStartTime            DateTime?
+  sessionEndTime              DateTime?
+  sessionDurationMinutes      Int?
+  deepgramDurationSeconds     Int         @default(0)
+  deepgramStartTime           DateTime?
+  deepgramEndTime             DateTime?
+  deepgramUsageMinutes        Float?
+  openaiSummaryTokens         Int         @default(0)
+  openaiQuestionsTokens       Int         @default(0)
+  openaiEmbeddingTokens       Int         @default(0)
+  openaiTotalTokens           Int         @default(0)
+  openaiSummaryInputTokens    Int         @default(0)
+  openaiSummaryOutputTokens   Int         @default(0)
+  openaiQuestionsInputTokens  Int         @default(0)
+  openaiQuestionsOutputTokens Int         @default(0)
+  openaiEmbeddingInputTokens  Int         @default(0)
+  pdfGenerated                Boolean     @default(false)
+  pdfGenerationTime           DateTime?
+  pdfEditCount                Int         @default(0)
+  pdfLastEdited               DateTime?
+  createdAt                   DateTime    @default(now())
+  updatedAt                   DateTime    @updatedAt
+  deepgramBilledHours         Float?
+  deepgramRequestIds          Json?
+  appointment                 Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  doctor                      Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patient                     Patient?    @relation(fields: [patientId], references: [id])
 
   @@index([doctorId])
   @@index([patientId])
@@ -270,19 +270,58 @@ model SlotOffer {
   patientFormId        String
   doctorId             String
   doctorName           String
-  slots                Json                  // Array of {date, startTime, endTime}
-  status               String                @default("pending") // pending, confirmed, expired, booked
-  patientConfirmedSlot Json?                 // {date, startTime, endTime} when patient confirms
-  twilioMessageSid     String?               // Track SMS message
+  slots                Json
+  status               String                @default("pending")
+  patientConfirmedSlot Json?
+  twilioMessageSid     String?
   sentAt               DateTime              @default(now())
   confirmedAt          DateTime?
   expiresAt            DateTime
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
-  patientForm          PatientFormSubmission @relation(fields: [patientFormId], references: [id], onDelete: Cascade)
   doctor               Doctor                @relation(fields: [doctorId], references: [id])
+  patientForm          PatientFormSubmission @relation(fields: [patientFormId], references: [id], onDelete: Cascade)
 
   @@index([patientFormId])
   @@index([status])
+  @@index([doctorId], map: "slot_offers_doctorId_fkey")
   @@map("slot_offers")
+}
+
+model Prescription {
+  id                String       @id @default(cuid())
+  rxNumber          String       @unique @default(cuid())
+  appointmentId     String?
+  patientId         String
+  doctorId          String
+  medicationName    String
+  dosage            String
+  frequency         String
+  route             String       @default("Oral")
+  duration          String
+  quantity          String?
+  refills           Int          @default(0)
+  instructions      String       @db.Text
+  startDate         DateTime
+  endDate           DateTime?
+  status            String       @default("active")
+  prescribedDate    DateTime     @default(now())
+  discontinuedDate  DateTime?
+  discontinuedBy    String?
+  discontinuedReason String?     @db.Text
+  notes             String?      @db.Text
+  isControlled      Boolean      @default(false)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  patient           Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor            Doctor       @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  appointment       Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([appointmentId])
+  @@index([status])
+  @@index([prescribedDate])
+  @@index([rxNumber])
+  @@map("prescriptions")
 }

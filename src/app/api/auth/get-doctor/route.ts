@@ -18,10 +18,12 @@ export async function GET() {
     const doctor = await DatabaseService.getDoctorByClerkUserId(user.id)
     
     if (!doctor) {
-      return NextResponse.json(
-        { error: 'Doctor record not found' },
-        { status: 404 }
-      )
+      // Return 200 with null data instead of 404, so the UI can handle it gracefully
+      return NextResponse.json({
+        success: true,
+        data: null,
+        message: 'Doctor record not found. Please complete your profile.'
+      })
     }
 
     return NextResponse.json({
@@ -31,8 +33,22 @@ export async function GET() {
 
   } catch (error) {
     console.error('Error fetching doctor record:', error)
+    
+    // Provide more detailed error information
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    const isDatabaseError = errorMessage.includes('database') || 
+                           errorMessage.includes('connection') ||
+                           errorMessage.includes('timeout') ||
+                           errorMessage.includes('P1001')
+    
     return NextResponse.json(
-      { error: 'Failed to fetch doctor record' },
+      { 
+        error: 'Failed to fetch doctor record',
+        message: isDatabaseError 
+          ? 'Database connection error. Please check your database configuration.' 
+          : errorMessage,
+        details: process.env.NODE_ENV === 'development' ? errorMessage : undefined
+      },
       { status: 500 }
     )
   }
