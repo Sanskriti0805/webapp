@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAppSelector } from "@/store/hooks";
 import { fetchDoctorInfo } from "@/store/api/doctorApi";
+import { getTimezoneAbbreviation } from "@/lib/config/timezone";
 
 interface CreateAppointmentFormProps {
   onSuccess: () => void;
@@ -23,11 +24,20 @@ interface DaySchedule {
   }>;
 }
 
+interface AvailabilityResponse {
+  doctorId: string;
+  doctorName: string;
+  availability: DaySchedule[];
+  timezone?: string;
+  timezoneLabel?: string;
+}
+
 export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateAppointmentFormProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const doctor = useAppSelector((state) => state.doctor.doctor.data);
   const doctorLoading = useAppSelector((state) => state.doctor.doctor.loading);
   const [availability, setAvailability] = useState<DaySchedule[]>([]);
+  const [timezoneLabel, setTimezoneLabel] = useState<string>('ET');
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedTime, setSelectedTime] = useState<string>("");
   const [loading, setLoading] = useState(false);
@@ -67,7 +77,9 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
         const response = await fetch(`/api/doctors/${doctor.id}/availability`);
         if (response.ok) {
           const data = await response.json();
-          setAvailability(data.data.availability || []);
+          const availabilityData: AvailabilityResponse = data.data;
+          setAvailability(availabilityData.availability || []);
+          setTimezoneLabel(availabilityData.timezoneLabel || getTimezoneAbbreviation());
         }
       } catch (error) {
         console.error("Error fetching availability:", error);
@@ -301,6 +313,9 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
                   </div>
                 ) : (
                   <div className="max-h-48 overflow-y-auto border rounded-lg p-2">
+                    <div className="text-xs text-gray-500 mb-2 text-center">
+                      All times shown in {timezoneLabel}
+                    </div>
                     <div className="grid grid-cols-3 gap-2">
                       {getAvailableSlots(selectedDate).map((slot) => (
                         <button
@@ -312,7 +327,8 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
                               : 'bg-white border-gray-200 hover:border-emerald-300'
                           }`}
                         >
-                          {slot.time}
+                          <div>{slot.time}</div>
+                          <div className="text-xs opacity-75">{timezoneLabel}</div>
                         </button>
                       ))}
                     </div>

@@ -11,8 +11,7 @@ export default function DoctorSignInPage() {
         <p className="text-gray-600">Access your practice management dashboard</p>
       </div>
       
-      < SignIn
-        forceRedirectUrl="/doctor/dashboard"
+      <SignIn
         fallbackRedirectUrl="/doctor/dashboard"
         appearance={{
           elements: {

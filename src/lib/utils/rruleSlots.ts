@@ -1,5 +1,7 @@
 import { RRule } from 'rrule'
+import { DateTime } from 'luxon'
 import { DatabaseService } from '../db/services/databaseService'
+import { CLINIC_TIMEZONE } from '../config/timezone'
 
 export interface TimeRange {
   startTime: string
@@ -54,20 +56,20 @@ export class RRuleSlotManager {
       // Parse RRULE
       const rrule = RRule.fromString(cleanRruleString)
       
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      
+      const todayInClinic = DateTime.now().setZone(CLINIC_TIMEZONE).startOf('day');
+      const endDateInClinic = todayInClinic.plus({ days: maxDays });
       
       const occurrenceDates = rrule.between(
-        today,
-        new Date(Date.now() + maxDays * 24 * 60 * 60 * 1000), // End after maxDays
+        todayInClinic.toJSDate(),
+        endDateInClinic.toJSDate(),
         true // Include start date
       )
 
       const appointments = await DatabaseService.getAppointments({ doctorId });
       const appointmentsMap = new Map();
       appointments.forEach(appointment => {
-        const dateStr = appointment.date.toLocaleDateString('en-CA');
+        const appointmentInClinic = DateTime.fromJSDate(appointment.date).setZone(CLINIC_TIMEZONE);
+        const dateStr = appointmentInClinic.toFormat('yyyy-MM-dd');
         const appointmentKey = `${dateStr}-${appointment.startTime}-${appointment.endTime}`;
         appointmentsMap.set(appointmentKey, appointment);
       });
@@ -75,15 +77,13 @@ export class RRuleSlotManager {
       const availability: AvailabilitySlot[] = []
 
       occurrenceDates.forEach(date => {
-        // Use local date string to avoid timezone conversion issues
-        const dateStr = date.toLocaleDateString('en-CA') // YYYY-MM-DD format
-        console.log('RRule occurrence date:', date)
-        console.log('RRule occurrence date.toISOString():', date.toISOString())
-        console.log('RRule occurrence dateStr:', dateStr)
+        const dateInClinic = DateTime.fromJSDate(date).setZone(CLINIC_TIMEZONE);
+        const dateStr = dateInClinic.toFormat('yyyy-MM-dd');
         
-        const isToday = dateStr === today.toLocaleDateString('en-CA')
-        const now = new Date()
-        const currentTimeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`
+        const isToday = dateStr === todayInClinic.toFormat('yyyy-MM-dd');
+        
+        const nowInClinic = DateTime.now().setZone(CLINIC_TIMEZONE);
+        const currentTimeStr = nowInClinic.toFormat('HH:mm');
         
         
         // Generate time slots for this date
@@ -110,7 +110,9 @@ export class RRuleSlotManager {
             
             // Only create slot if we have enough time for a complete session
             if (endTotalMinutes - currentTotalMinutes >= sessionDuration) {
-              if (isToday && currentTime <= currentTimeStr) {
+              const currentClinicMinutes = nowInClinic.hour * 60 + nowInClinic.minute;
+              
+              if (isToday && currentTotalMinutes <= currentClinicMinutes) {
                 currentTime = newCurrentTime;
                 continue;
               }

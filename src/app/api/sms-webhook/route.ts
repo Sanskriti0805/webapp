@@ -34,18 +34,83 @@ export async function POST(request: NextRequest) {
   try {
     // Parse the form data from Twilio webhook
     const formData = await request.formData();
-    const Body = formData.get('Body') as string; // SMS message content
-    const From = formData.get('From') as string; // Sender phone number
+    const Body = formData.get('Body') as string; 
+    const From = formData.get('From') as string; 
+    const To = formData.get('To') as string; 
+    const MessageStatus = formData.get('MessageStatus') as string; 
+    const SmsStatus = formData.get('SmsStatus') as string;
+    const Direction = formData.get('Direction') as string; // Key field: inbound vs outbound
+    const MessageSid = formData.get('MessageSid') as string;
     
-    console.log('Received SMS webhook:', { From, Body });
+    console.log('Received SMS webhook:', { 
+      From, 
+      To, 
+      Body, 
+      Direction, 
+      MessageStatus, 
+      SmsStatus,
+      MessageSid 
+    });
 
     // Create TwiML response
     const twiml = new twilio.twiml.MessagingResponse();
 
-    if (!From || !Body) {
-      twiml.message('Invalid request format.');
+    // ⚠️ CRITICAL: Only process INBOUND messages from users
+    // Filter out all outbound messages and status callbacks
+    
+    // Check 1: If Direction field exists, only allow 'inbound' or 'inbound-*'
+    if (Direction && !Direction.startsWith('inbound')) {
+      console.log('Ignoring outbound message or status callback (by Direction):', { Direction, MessageStatus, SmsStatus });
       return new NextResponse(twiml.toString(), {
-        status: 400,
+        status: 200,
+        headers: { 'Content-Type': 'text/xml' },
+      });
+    }
+
+    // Check 2: If Direction is null but SmsStatus/MessageStatus exists, it's likely a status callback
+    // CRITICAL: 'received' is a status value that Twilio sends for delivery confirmations!
+    const statusValues = ['sent', 'delivered', 'undelivered', 'failed', 'queued', 'received', 'sending', 'accepted'];
+    
+    if (MessageStatus && statusValues.includes(MessageStatus.toLowerCase())) {
+      console.log('Ignoring status callback by MessageStatus:', { MessageStatus, Direction });
+      return new NextResponse(twiml.toString(), {
+        status: 200,
+        headers: { 'Content-Type': 'text/xml' },
+      });
+    }
+    
+    if (SmsStatus && statusValues.includes(SmsStatus.toLowerCase())) {
+      console.log('Ignoring status callback by SmsStatus:', { SmsStatus, Direction });
+      return new NextResponse(twiml.toString(), {
+        status: 200,
+        headers: { 'Content-Type': 'text/xml' },
+      });
+    }
+
+    // Check 3: If Direction is null AND we have both SmsStatus/MessageStatus, definitely a callback
+    if (!Direction && (SmsStatus || MessageStatus)) {
+      console.log('Ignoring webhook with null Direction and status fields (likely callback):', { SmsStatus, MessageStatus });
+      return new NextResponse(twiml.toString(), {
+        status: 200,
+        headers: { 'Content-Type': 'text/xml' },
+      });
+    }
+
+    // Ensure From is NOT our Twilio number (echo prevention)
+    const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
+    if (twilioPhoneNumber && From === twilioPhoneNumber) {
+      console.log('Ignoring message from our own Twilio number');
+      return new NextResponse(twiml.toString(), {
+        status: 200,
+        headers: { 'Content-Type': 'text/xml' },
+      });
+    }
+
+    if (!From || !Body) {
+      console.log('Missing From or Body - ignoring webhook');
+      // Don't send error message, just acknowledge
+      return new NextResponse(twiml.toString(), {
+        status: 200,
         headers: { 'Content-Type': 'text/xml' },
       });
     }
@@ -57,8 +122,9 @@ export async function POST(request: NextRequest) {
     });
 
     if (!patientForm) {
-      console.log('No patient form found for phone:', From);
-      twiml.message('We could not find your information. Please contact our office directly.');
+      console.log('No patient form found for phone:', From, '- Silently ignoring (not a registered patient)');
+      // Don't send any message - silently acknowledge to avoid spam
+      // This could be a wrong number or someone testing
       return new NextResponse(twiml.toString(), {
         status: 200,
         headers: { 'Content-Type': 'text/xml' },
@@ -79,8 +145,9 @@ export async function POST(request: NextRequest) {
     });
 
     if (!offer) {
-      console.log('No pending slot offer found for patient form:', patientForm.id);
-      twiml.message('No pending slot options found. Please contact our office if you need assistance.');
+      console.log('No pending slot offer found for patient form:', patientForm.id, '- Silently ignoring (likely already processed)');
+      // Don't send any message to user - just acknowledge the webhook silently
+      // This prevents spam when slot is already confirmed or no active offers
       return new NextResponse(twiml.toString(), {
         status: 200,
         headers: { 'Content-Type': 'text/xml' },
@@ -89,7 +156,9 @@ export async function POST(request: NextRequest) {
 
     // Check if offer is expired
     if (offer.expiresAt && new Date(offer.expiresAt) < new Date()) {
-      twiml.message('Sorry, these slot options have expired. Please contact our office to reschedule.');
+      console.log('Slot offer expired for patient form:', patientForm.id, '- Silently ignoring');
+      // Don't send message - offer is expired, likely old message from patient
+      // Silently acknowledge to avoid spam
       return new NextResponse(twiml.toString(), {
         status: 200,
         headers: { 'Content-Type': 'text/xml' },
@@ -100,10 +169,13 @@ export async function POST(request: NextRequest) {
     const selectedSlot = parseSlotFromMessage(Body, offer.slots as any[]);
 
     if (!selectedSlot) {
-      console.log('Could not parse slot selection from message:', Body);
-      twiml.message(
-        `Sorry, I couldn't understand your selection. Please reply with a number from 1 to ${(offer.slots as any[]).length}.`
-      );
+      console.log('Could not parse slot selection from message:', Body, '- Silently ignoring');
+      // Don't send error message - this could be a wrong number, test message, or callback echo
+      // Sending a message here causes infinite loops because:
+      // 1. We send "couldn't understand" message
+      // 2. Twilio sends status callbacks for that message
+      // 3. If callbacks have echo of message body, we process again
+      // Better to stay silent and let patient retry or call office
       return new NextResponse(twiml.toString(), {
         status: 200,
         headers: { 'Content-Type': 'text/xml' },
@@ -160,8 +232,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error handling Twilio SMS webhook:', error);
     
+    // CRITICAL: Never send error messages in catch block!
+    // If error happens while processing a callback, sending a message creates more callbacks
+    // This causes infinite error loops. Always return empty TwiML.
     const twiml = new twilio.twiml.MessagingResponse();
-    twiml.message('Sorry, something went wrong while processing your request. Please contact our office directly.');
     
     return new NextResponse(twiml.toString(), {
       status: 200,

@@ -12,7 +12,6 @@ export default function StaffSignInPage() {
       </div>
       
       <SignIn
-        forceRedirectUrl="/staff/dashboard"
         fallbackRedirectUrl="/staff/dashboard"
         appearance={{
           elements: {

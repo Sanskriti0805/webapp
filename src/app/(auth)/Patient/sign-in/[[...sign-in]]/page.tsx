@@ -12,7 +12,6 @@ export default function PatientSignInPage() {
       </div>
       
       <SignIn
-        forceRedirectUrl="/patient/dashboard"
         fallbackRedirectUrl="/patient/dashboard"
         appearance={{
           elements: {
