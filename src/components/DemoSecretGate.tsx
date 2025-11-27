@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -10,16 +11,23 @@ import { Logo } from "@/components/ui/logo";
 
 const DEMO_SECRET_KEY = "clinix_demo_authenticated";
 
+// Routes that bypass the demo secret gate
+const PUBLIC_ROUTES = ["/why-clinix", "/privacy-policy"];
+
 interface DemoSecretGateProps {
   children: React.ReactNode;
 }
 
 export default function DemoSecretGate({ children }: DemoSecretGateProps) {
+  const pathname = usePathname();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [secretInput, setSecretInput] = useState("");
   const [showSecret, setShowSecret] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+
+  // Check if current route is public
+  const isPublicRoute = PUBLIC_ROUTES.includes(pathname || "");
 
   useEffect(() => {
     // Check if user is already authenticated in this session
@@ -65,6 +73,11 @@ export default function DemoSecretGate({ children }: DemoSecretGateProps) {
   const toggleSecretVisibility = () => {
     setShowSecret(!showSecret);
   };
+
+  // Skip authentication for public routes
+  if (isPublicRoute) {
+    return <>{children}</>;
+  }
 
   if (isLoading) {
     return (
