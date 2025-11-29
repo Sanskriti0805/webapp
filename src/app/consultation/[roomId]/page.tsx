@@ -7,8 +7,9 @@ import PatientPreJoin from "@/components/video/PatientPreJoin";
 import PatientMeetingRoom from "@/components/video/PatientMeetingRoom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertCircle, Home } from "lucide-react";
+import { AlertCircle, Home, Scan } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import Link from "next/link";
 
 interface ConsultationPageProps {
   params: Promise<{ roomId: string }>;
@@ -220,6 +221,12 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
                 You should receive a summary of your consultation via email
                 shortly.
               </p>
+              <Link href="/doctor/dashboard/medical-imaging" passHref>
+                <Button variant="outline" className="w-full mb-2">
+                  <Scan className="h-4 w-4 mr-2" />
+                  View Medical Imaging
+                </Button>
+              </Link>
               <Button onClick={handleReturnHome} className="w-full">
                 <Home className="h-4 w-4 mr-2" />
                 Return Home

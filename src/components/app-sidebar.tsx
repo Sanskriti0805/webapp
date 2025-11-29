@@ -12,6 +12,7 @@ import {
   BookOpen,
   UserCog,
   Search,
+  Scan,
 } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -119,6 +120,13 @@ const data = {
       //     url: "/doctor/dashboard/records/prescriptions",
       //   },
       // ],
+    },
+    {
+      title: "Medical Imaging",
+      url: "/doctor/dashboard/medical-imaging",
+      icon: Scan,
+      iconClass: "sidebar-icon-imaging",
+      badge: "Beta",
     },
   ],
   clinicModules: [
