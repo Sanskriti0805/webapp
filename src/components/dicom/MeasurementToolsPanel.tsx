@@ -16,8 +16,7 @@ import {
   Move, 
   ZoomIn, 
   Contrast,
-  Trash2,
-  Info
+  Trash2
 } from 'lucide-react';
 import { ToolType } from '@/types/dicom';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -137,22 +136,6 @@ export function MeasurementToolsPanel({
           </>
         )}
 
-        <Separator className="bg-slate-700" />
-
-        <div className="space-y-2 text-xs text-slate-400">
-          <div className="flex items-start space-x-2">
-            <Info className="w-4 h-4 mt-0.5 flex-shrink-0" />
-            <div className="space-y-1">
-              <p>Mouse controls:</p>
-              <ul className="space-y-0.5 ml-2">
-                <li>• Left Click + Drag = Active tool</li>
-                <li>• Right Click + Drag = Zoom</li>
-                <li>• Middle Click + Drag = Pan</li>
-                <li>• Mouse Wheel = Scroll</li>
-              </ul>
-            </div>
-          </div>
-        </div>
       </div>
     </Card>
   );

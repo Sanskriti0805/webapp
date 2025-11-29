@@ -6,7 +6,7 @@
  */
 
 import './dicom-viewer.css';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DicomUploadZone } from '@/components/dicom/DicomUploadZone';
@@ -23,7 +23,9 @@ import {
   ChevronLeft, 
   ChevronRight, 
   Info,
-  FileText
+  FileText,
+  Grid3x3,
+  List
 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
@@ -36,6 +38,9 @@ export default function MedicalImagingPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [showLeftPanel, setShowLeftPanel] = useState(true);
   const [showRightPanel, setShowRightPanel] = useState(true);
+  const [measurementCount, setMeasurementCount] = useState(0);
+  const [clearMeasurementsTrigger, setClearMeasurementsTrigger] = useState(0);
+  const [showImageGallery, setShowImageGallery] = useState(false);
 
   const handleFilesSelected = useCallback(async (files: File[]) => {
     setIsLoading(true);
@@ -102,9 +107,39 @@ export default function MedicalImagingPage() {
   }, []);
 
   const handleClearMeasurements = useCallback(() => {
-    toast.info('Clear measurements functionality coming soon');
-    // TODO: Implement measurement clearing
+    setClearMeasurementsTrigger(prev => prev + 1);
+    toast.success('Measurements cleared');
   }, []);
+
+  // Keyboard shortcuts for navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only handle if not typing in an input
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      switch (e.key) {
+        case 'ArrowLeft':
+          e.preventDefault();
+          handlePreviousFile();
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          handleNextFile();
+          break;
+        case 'g':
+        case 'G':
+          if (dicomFiles.length > 1) {
+            setShowImageGallery(prev => !prev);
+          }
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [dicomFiles.length, handlePreviousFile, handleNextFile]);
 
   return (
     <div className="min-h-screen bg-slate-950">
@@ -241,7 +276,7 @@ export default function MedicalImagingPage() {
                   activeTool={activeTool}
                   onToolChange={handleToolChange}
                   onClearMeasurements={handleClearMeasurements}
-                  measurementCount={0}
+                  measurementCount={measurementCount}
                 />
 
                 <Card className="bg-slate-800/50 border-slate-700 p-4">
@@ -292,39 +327,117 @@ export default function MedicalImagingPage() {
                 onFileChange={setCurrentFileIndex}
                 activeTool={activeTool}
                 onMetadataExtracted={setCurrentMetadata}
+                onMeasurementsChange={setMeasurementCount}
+                clearMeasurementsTrigger={clearMeasurementsTrigger}
               />
 
               {/* Navigation Controls */}
               {dicomFiles.length > 1 && (
-                <Card className="bg-slate-800/50 border-slate-700 p-3 mt-4">
-                  <div className="flex items-center justify-between">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handlePreviousFile}
-                      disabled={currentFileIndex === 0}
-                      className="bg-slate-700 border-slate-600"
-                    >
-                      <ChevronLeft className="w-4 h-4 mr-1" />
-                      Previous
-                    </Button>
+                <>
+                  <Card className="bg-slate-800/50 border-slate-700 p-3 mt-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handlePreviousFile}
+                        disabled={currentFileIndex === 0}
+                        className="bg-slate-700 border-slate-600 hover:bg-slate-600"
+                      >
+                        <ChevronLeft className="w-4 h-4 mr-1" />
+                        Previous
+                      </Button>
 
-                    <span className="text-sm text-slate-300">
-                      {currentFileIndex + 1} / {dicomFiles.length}
-                    </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-slate-300 font-medium">
+                          {currentFileIndex + 1} / {dicomFiles.length}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowImageGallery(!showImageGallery)}
+                          className="bg-slate-700 border-slate-600 hover:bg-slate-600"
+                          title={showImageGallery ? "Hide Gallery" : "Show Gallery"}
+                        >
+                          {showImageGallery ? <List className="w-4 h-4" /> : <Grid3x3 className="w-4 h-4" />}
+                        </Button>
+                      </div>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleNextFile}
-                      disabled={currentFileIndex === dicomFiles.length - 1}
-                      className="bg-slate-700 border-slate-600"
-                    >
-                      Next
-                      <ChevronRight className="w-4 h-4 ml-1" />
-                    </Button>
-                  </div>
-                </Card>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleNextFile}
+                        disabled={currentFileIndex === dicomFiles.length - 1}
+                        className="bg-slate-700 border-slate-600 hover:bg-slate-600"
+                      >
+                        Next
+                        <ChevronRight className="w-4 h-4 ml-1" />
+                      </Button>
+                    </div>
+                  </Card>
+
+                  {/* Image Gallery */}
+                  {showImageGallery && (
+                    <Card className="bg-slate-800/50 border-slate-700 p-4 mt-4">
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-sm font-semibold text-slate-200">
+                            All Images ({dicomFiles.length})
+                          </h3>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setShowImageGallery(false)}
+                            className="text-slate-400 hover:text-slate-200"
+                          >
+                            Close
+                          </Button>
+                        </div>
+                        
+                        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 max-h-96 overflow-y-auto">
+                          {dicomFiles.map((file, index) => (
+                            <button
+                              key={file.id}
+                              onClick={() => {
+                                setCurrentFileIndex(index);
+                                setCurrentMetadata(file.metadata || null);
+                                setShowImageGallery(false);
+                              }}
+                              className={`
+                                relative aspect-square rounded-lg border-2 transition-all
+                                ${index === currentFileIndex
+                                  ? 'border-blue-500 bg-blue-900/20 ring-2 ring-blue-500/50'
+                                  : 'border-slate-600 bg-slate-700 hover:border-slate-500 hover:bg-slate-600'
+                                }
+                              `}
+                            >
+                              <div className="absolute inset-0 flex flex-col items-center justify-center p-2">
+                                <FileText className={`w-8 h-8 mb-1 ${index === currentFileIndex ? 'text-blue-400' : 'text-slate-400'}`} />
+                                <span className={`text-xs font-medium truncate w-full text-center ${index === currentFileIndex ? 'text-blue-300' : 'text-slate-300'}`}>
+                                  #{index + 1}
+                                </span>
+                                <span className="text-xs text-slate-500 truncate w-full text-center">
+                                  {file.file.name.substring(0, 10)}...
+                                </span>
+                              </div>
+                              {index === currentFileIndex && (
+                                <div className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full"></div>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="text-xs text-slate-400 text-center pt-2 border-t border-slate-700 space-y-1">
+                          <div>Click any image to view</div>
+                          <div className="flex items-center justify-center gap-4 flex-wrap">
+                            <span><kbd className="px-2 py-0.5 bg-slate-700 rounded text-slate-300">←</kbd> Previous</span>
+                            <span><kbd className="px-2 py-0.5 bg-slate-700 rounded text-slate-300">→</kbd> Next</span>
+                            <span><kbd className="px-2 py-0.5 bg-slate-700 rounded text-slate-300">G</kbd> Toggle Gallery</span>
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  )}
+                </>
               )}
             </div>
 
