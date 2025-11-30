@@ -57,8 +57,8 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
       <SidebarInset className="bg-sidebar">
         <div className="flex flex-col min-h-full w-full">
           <div className="bg-white rounded-sm shadow-md overflow-hidden flex-1 flex flex-col min-h-0">
-            <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 bg-white border-b border-gray-100">
-              <div className="flex items-center gap-2 px-4">
+            <header className="flex h-14 sm:h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 bg-white border-b border-gray-100">
+              <div className="flex items-center gap-2 px-2 sm:px-4">
                 <SidebarTrigger className="-ml-1" />
                 <Separator
                   orientation="vertical"
@@ -89,7 +89,7 @@ const DashboardLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
                 </Breadcrumb>
               </div>
             </header>
-            <div className="flex-1 p-6 bg-gradient-to-br from-slate-50/50 to-blue-50/30">
+            <div className="flex-1 p-3 sm:p-4 md:p-6 bg-gradient-to-br from-slate-50/50 to-blue-50/30 overflow-auto">
               {children}
             </div>
           </div>

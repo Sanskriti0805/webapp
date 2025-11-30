@@ -62,9 +62,9 @@ const OverviewPage: React.FC = () => {
   };
 
   return (
-    <div className="grid gap-6 dashboard-content min-h-full">
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
+    <div className="grid gap-4 sm:gap-6 dashboard-content min-h-full p-3 sm:p-4 md:p-6">
+      <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="hover:scale-[1.01] transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
             <DollarSign className="h-5 w-5 dashboard-icon-revenue" />
@@ -100,7 +100,7 @@ const OverviewPage: React.FC = () => {
             </p>
           </CardContent>
         </Card>
-        <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
+        <Card className="hover:scale-[1.01] transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
             <Users className="h-5 w-5 dashboard-icon-patients" />
@@ -135,7 +135,7 @@ const OverviewPage: React.FC = () => {
             </p>
           </CardContent>
         </Card>
-        <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
+        <Card className="hover:scale-[1.01] transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium">Total Appointments</CardTitle>
             <CreditCard className="h-5 w-5 dashboard-icon-appointments" />
@@ -169,7 +169,7 @@ const OverviewPage: React.FC = () => {
             </p>
           </CardContent>
         </Card>
-        <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
+        <Card className="hover:scale-[1.01] transition-all duration-300 hover:shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium">
               Active Patients
@@ -198,8 +198,8 @@ const OverviewPage: React.FC = () => {
         </Card>
       </div>
 
-      <div className="grid gap-6 grid-cols-1 lg:grid-cols-7">
-        <Card className="lg:col-span-4 hover:scale-101 transition-all duration-300 hover:shadow-xl">
+      <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-7">
+        <Card className="lg:col-span-4 hover:scale-[1.01] transition-all duration-300 hover:shadow-xl">
           <CardHeader>
             <CardTitle>Patient Visits Overview</CardTitle>
           </CardHeader>
@@ -211,7 +211,7 @@ const OverviewPage: React.FC = () => {
             </div>
           </CardContent>
         </Card>
-        <Card className="lg:col-span-3 hover:scale-101 transition-all duration-300 hover:shadow-xl">
+        <Card className="lg:col-span-3 hover:scale-[1.01] transition-all duration-300 hover:shadow-xl">
           <CardHeader>
             <CardTitle>Recent Appointments</CardTitle>
             <CardDescription className="flex items-center">
@@ -284,7 +284,7 @@ const OverviewPage: React.FC = () => {
       </div>
 
       {/* Data Table */}
-      <Card className="hover:scale-101 transition-all duration-300 hover:shadow-xl">
+      <Card className="hover:scale-[1.01] transition-all duration-300 hover:shadow-xl">
         <CardHeader>
           <CardTitle>Recent Patients</CardTitle>
           <CardDescription>

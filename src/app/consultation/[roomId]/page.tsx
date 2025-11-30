@@ -50,8 +50,32 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
     const initializeConsultation = async () => {
       try {
         // Get appointment data from URL params or fetch from API
-        const patientName = searchParams?.get("patientName") || "Patient";
-        const doctorName = searchParams?.get("doctorName") || "Doctor";
+        // Try to get patient name from URL params, otherwise fetch from appointment
+        let patientName = searchParams?.get("patientName");
+        let doctorName = searchParams?.get("doctorName");
+        
+        // If not in URL params, try to fetch from appointment API
+        if (!patientName || patientName === "Patient" || !doctorName || doctorName === "Doctor") {
+          try {
+            const appointmentId = searchParams?.get("appointmentId") || roomId;
+            const appointmentResponse = await fetch(`/api/appointments/${appointmentId}`);
+            if (appointmentResponse.ok) {
+              const appointmentData = await appointmentResponse.json();
+              if (!patientName || patientName === "Patient") {
+                patientName = appointmentData.patient?.name || appointmentData.patientName || "Patient";
+              }
+              if (!doctorName || doctorName === "Doctor") {
+                doctorName = appointmentData.doctor?.name || appointmentData.doctorName || "Doctor";
+              }
+            }
+          } catch (error) {
+            console.error("Failed to fetch appointment data:", error);
+          }
+        }
+        
+        // Fallback to defaults if still not set
+        patientName = patientName || "Patient";
+        doctorName = doctorName || "Doctor";
         const appointmentDate =
           searchParams?.get("date") || new Date().toLocaleDateString();
         const appointmentTime =

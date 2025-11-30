@@ -43,13 +43,19 @@ export default function RecordsSearchPage() {
           <CardTitle>Search Patients</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Input
               placeholder="Search by name, email, or phone"
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              className="flex-1"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !loading && q.trim()) {
+                  handleSearch();
+                }
+              }}
             />
-            <Button onClick={handleSearch} disabled={loading || !q.trim()}>
+            <Button onClick={handleSearch} disabled={loading || !q.trim()} className="min-h-[44px]">
               {loading ? "Searching..." : "Search"}
             </Button>
           </div>
@@ -64,13 +70,13 @@ export default function RecordsSearchPage() {
           <CardContent>
             <div className="divide-y border rounded">
               {results.map((p) => (
-                <div key={p.id} className="px-4 py-3 flex items-center justify-between">
-                  <div>
-                    <div className="font-medium">{p.name}</div>
-                    <div className="text-sm text-muted-foreground">{p.email} • {p.phone}</div>
+                <div key={p.id} className="px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium truncate">{p.name}</div>
+                    <div className="text-sm text-muted-foreground truncate">{p.email} • {p.phone}</div>
                   </div>
-                  <Link href={`/doctor/dashboard/records/${p.id}`}>
-                    <Button variant="secondary">View documents</Button>
+                  <Link href={`/doctor/dashboard/records/${p.id}`} className="flex-shrink-0">
+                    <Button variant="secondary" className="min-h-[44px] w-full sm:w-auto">View documents</Button>
                   </Link>
                 </div>
               ))}

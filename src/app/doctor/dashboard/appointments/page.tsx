@@ -303,7 +303,7 @@ export default function DoctorAppointments() {
   // Create Appointment Modal
   const CreateAppointmentModal = (
     <Dialog open={createAppointmentModalOpen} onOpenChange={setCreateAppointmentModalOpen}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden">
+      <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-hidden">
         <DialogHeader className="flex-shrink-0">
           <DialogTitle>Create New Appointment</DialogTitle>
         </DialogHeader>

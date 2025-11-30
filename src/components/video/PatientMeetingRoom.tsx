@@ -300,6 +300,24 @@ export default function PatientMeetingRoom({
     );
 
     return () => {
+      // Stop all media tracks on unmount
+      if (localStream) {
+        localStream.getTracks().forEach((track) => {
+          track.stop();
+          console.log("🛑 Cleanup: Stopped local track:", track.kind);
+        });
+      }
+
+      // Stop all LiveKit tracks
+      if (room && room.localParticipant) {
+        room.localParticipant.trackPublications.forEach((publication) => {
+          if (publication.track) {
+            publication.track.stop();
+            console.log("🛑 Cleanup: Stopped LiveKit track:", publication.kind);
+          }
+        });
+      }
+
       room.disconnect();
       // Cleanup all audio elements
       const audioElements = document.querySelectorAll('audio[id^="audio-"]');
@@ -660,6 +678,26 @@ export default function PatientMeetingRoom({
   }, [room]);
 
   const leaveRoom = () => {
+    // Stop all media tracks before disconnecting
+    if (localStream) {
+      localStream.getTracks().forEach((track) => {
+        track.stop();
+        console.log("🛑 Stopped local track:", track.kind);
+      });
+      setLocalStream(null);
+    }
+
+    // Stop all local tracks from LiveKit room
+    if (room && room.localParticipant) {
+      room.localParticipant.trackPublications.forEach((publication) => {
+        if (publication.track) {
+          publication.track.stop();
+          console.log("🛑 Stopped LiveKit track:", publication.kind);
+        }
+      });
+    }
+
+    // Disconnect from room
     room.disconnect();
     onLeave();
   };
@@ -839,7 +877,7 @@ export default function PatientMeetingRoom({
                   <div className="absolute bottom-4 left-4 bg-black bg-opacity-50 text-white px-3 py-1 rounded-full text-sm">
                     {isLocal
                       ? patientName + " (You)"
-                      : participantInfo.participant.identity}
+                      : doctorName || participantInfo.participant.identity}
                   </div>
 
                   {/* Muted Indicators */}

@@ -1119,10 +1119,13 @@ export default function EnhancedConsultationPage({
       console.warn("stopStreaming error:", e);
     }
 
+    // End video call first, before generating summary
     if (videoTileRef.current) {
       try {
-        console.log("📞 Ending video call automatically...");
+        console.log("📞 Ending video call...");
         videoTileRef.current.endCall();
+        // Wait a moment for the call to fully disconnect
+        await new Promise((resolve) => setTimeout(resolve, 500));
       } catch (e) {
         console.warn("endCall error:", e);
       }
@@ -1279,10 +1282,86 @@ export default function EnhancedConsultationPage({
           );
         }
 
-        // Clear the message after 3 seconds
+        // Email PDF to patient
+        try {
+          setPdfGenerationMessage("Sending report to patient via email...");
+          
+          // Get presigned URL for the PDF
+          const presignedUrlResponse = await fetch("/api/files/get-presigned-url", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              uuid: uploadData.file.uuid,
+              expiresIn: 3600, // 1 hour
+            }),
+          });
+
+          const presignedUrlData = await presignedUrlResponse.json();
+
+          if (presignedUrlData.success && presignedUrlData.presignedUrl) {
+            // Fetch appointment to get patient email
+            const appointmentResponse = await fetch(`/api/appointments/${resolvedAppointmentId}`);
+            if (appointmentResponse.ok) {
+              const appointmentData = await appointmentResponse.json();
+              const patientEmail = appointmentData.patient?.email || appointmentData.patientEmail;
+
+              if (patientEmail) {
+                // Send email to patient
+                const emailResponse = await fetch("/api/mail-to-patient", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    patientName: appointment?.patientName || "Patient",
+                    patientEmail: patientEmail,
+                    toEmail: patientEmail,
+                    presignedUrl: presignedUrlData.presignedUrl,
+                    subject: `Your Consultation Report - ${appointment?.patientName || "Patient"}`,
+                  }),
+                });
+
+                const emailData = await emailResponse.json();
+                if (emailData.success) {
+                  setPdfGenerationMessage(
+                    "Report generated, uploaded, and emailed to patient successfully!"
+                  );
+                  toast.success("📧 Email Sent!", {
+                    description: "The consultation report has been sent to the patient's email.",
+                    duration: 5000,
+                  });
+                } else {
+                  console.error("Failed to send email:", emailData.error);
+                  setPdfGenerationMessage(
+                    "Report generated and uploaded. Email sending failed - patient can download the report."
+                  );
+                }
+              } else {
+                console.warn("Patient email not found, skipping email send");
+                setPdfGenerationMessage(
+                  "Report generated and uploaded. Patient email not found - patient can download the report."
+                );
+              }
+            } else {
+              console.error("Failed to fetch appointment data for email");
+            }
+          } else {
+            console.error("Failed to get presigned URL for email");
+          }
+        } catch (emailError) {
+          console.error("Error sending email to patient:", emailError);
+          // Don't fail the whole process if email fails
+          setPdfGenerationMessage(
+            "Report generated and uploaded. Email sending encountered an error - patient can download the report."
+          );
+        }
+
+        // Clear the message after 5 seconds
         setTimeout(() => {
           setPdfGenerationMessage("");
-        }, 3000);
+        }, 5000);
       } catch (error) {
         console.error("❌ Error generating/uploading PDF:", error);
         setPdfGenerationMessage("Error generating report. Please try again.");
@@ -2212,16 +2291,6 @@ export default function EnhancedConsultationPage({
             </div>
           </div>
 
-          {/* Title Section - Mobile */}
-          <div className="space-y-1">
-            <h1 className="text-lg md:text-xl xl:text-2xl font-bold leading-tight">
-              Consultation with {appointment.patientName}
-            </h1>
-            <p className="text-gray-600 text-sm">
-              {appointment.date} at {appointment.time}
-            </p>
-          </div>
-
           {/* Stats Row - Mobile */}
           <div className="flex items-center justify-between gap-2 md:gap-4 p-2 md:p-3 bg-gray-50 rounded-lg">
             {/* Connection Status */}
@@ -2278,7 +2347,7 @@ export default function EnhancedConsultationPage({
               ref={videoTileRef}
               appointmentId={appointment.id}
               patientName={appointment.patientName}
-              doctorName="Dr. Smith"
+              doctorName={doctor?.name || "Dr. Unknown"}
               isConsultationCompleted={
                 isConsultationCompleted() || isCancellationInProgress
               }

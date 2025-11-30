@@ -70,13 +70,14 @@ const PatientsPage: React.FC = () => {
           <CardTitle>Patients</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Input
               placeholder="Filter by name, email, or phone"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
+              className="flex-1"
             />
-            <Button onClick={() => setFilter("")} variant="secondary" disabled={!filter}>
+            <Button onClick={() => setFilter("")} variant="secondary" disabled={!filter} className="min-h-[44px]">
               Clear
             </Button>
           </div>

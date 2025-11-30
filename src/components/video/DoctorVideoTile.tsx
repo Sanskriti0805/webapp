@@ -124,6 +124,16 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
       },
       endCall: () => {
         if (room) {
+          // Stop all local tracks before disconnecting
+          if (room.localParticipant) {
+            room.localParticipant.trackPublications.forEach((publication) => {
+              if (publication.track) {
+                publication.track.stop();
+                console.log("🛑 Stopped doctor track:", publication.kind);
+              }
+            });
+          }
+          
           room.disconnect();
           setRoom(null);
           setConnectionState(ConnectionState.Disconnected);
@@ -205,6 +215,8 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
           reconnectPolicy: {
             nextRetryDelayInMs: () => -1, // disable reconnects after manual end
           },
+          // Stop local tracks when disconnecting
+          stopLocalTrackOnUnpublish: true,
         });
 
         setRoom(newRoom);
@@ -872,7 +884,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                         <div className="absolute bottom-1 left-1 md:bottom-2 md:left-2 bg-black bg-opacity-50 text-white px-1 py-0.5 md:px-2 md:py-1 rounded text-xs">
                           {isLocal
                             ? `Dr. ${doctorName} (You)`
-                            : participantInfo.participant.identity}
+                            : patientName || participantInfo.participant.identity}
                         </div>
 
                         {/* Status Indicators */}
@@ -1005,7 +1017,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                             <span className="text-gray-700">
                               {isLocal
                                 ? `Dr. ${doctorName} (You)`
-                                : participantInfo.participant.identity}
+                                : patientName || participantInfo.participant.identity}
                             </span>
                             <div className="flex gap-1">
                               {participantInfo.videoTrack && (
