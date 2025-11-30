@@ -37,6 +37,7 @@ import {
   Calendar as CalendarIcon2,
   Info,
   Trash2,
+  Globe,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -46,6 +47,16 @@ import {
   updateDoctorAvailability,
 } from "../../../../store/api/doctorApi";
 import { useAppSelector } from "@/store/hooks";
+import { 
+  COMMON_TIMEZONES, 
+  convertTimeRangeDoctorToClinic,
+  convertTimeRangeClinicToDoctor,
+  validateTimeRangeConversion,
+  getTimezoneRelationship
+} from "@/lib/utils/timezoneHelpers";
+import { TimeRangeConverter, TimezoneInfoBox } from "@/components/TimezoneConverter";
+import { DSTWarningBanner } from "@/components/DSTWarningBanner";
+import { CLINIC_TIMEZONE, CLINIC_TIMEZONE_LABEL } from "@/lib/config/timezone";
 
 const DAYS_OF_WEEK = [
   { value: 1, label: "Mon", fullLabel: "Monday" },
@@ -195,6 +206,9 @@ export default function AvailabilityPage() {
   const [saving, setSaving] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  
+  const [doctorTimezone, setDoctorTimezone] = useState<string>(CLINIC_TIMEZONE);
+  
   const [currentSlot, setCurrentSlot] = useState<IAvailabilitySlotForm>({
     daysOfWeek: [],
     isRecurring: true, // Default to recurring
@@ -333,6 +347,19 @@ export default function AvailabilityPage() {
       return;
     }
 
+    for (const range of currentSlot.timeRanges) {
+      const tzValidation = validateTimeRangeConversion(
+        range.startTime,
+        range.endTime,
+        doctorTimezone
+      );
+      
+      if (!tzValidation.isValid) {
+        tzValidation.errors.forEach((error) => toast.error(error));
+        return;
+      }
+    }
+
     // For recurring slots, require days of week
     if (
       currentSlot.isRecurring &&
@@ -360,10 +387,24 @@ export default function AvailabilityPage() {
       return `${year}-${month}-${day}`;
     };
 
+    const convertedTimeRanges = currentSlot.timeRanges.map((range) => {
+      return convertTimeRangeDoctorToClinic(
+        { startTime: range.startTime, endTime: range.endTime },
+        doctorTimezone
+      );
+    });
+
+    console.log('[TIMEZONE] Converting availability:', {
+      doctorTimezone,
+      clinicTimezone: CLINIC_TIMEZONE,
+      originalTimes: currentSlot.timeRanges,
+      convertedTimes: convertedTimeRanges
+    });
+
     const newSlot: IAvailabilitySlot = {
       id: `slot-${Date.now()}`,
       startDate: currentSlot.startDate!,
-      timeRanges: currentSlot.timeRanges,
+      timeRanges: convertedTimeRanges, // Store in clinic timezone
       daysOfWeek: currentSlot.isRecurring
         ? currentSlot.daysOfWeek
         : [
@@ -374,7 +415,7 @@ export default function AvailabilityPage() {
       isRecurring: currentSlot.isRecurring,
       frequency: currentSlot.frequency,
       repeatUntil: currentSlot.repeatUntil,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timeZone: CLINIC_TIMEZONE, // Always store clinic timezone
     };
 
     // Create updated settings with the new slot
@@ -398,7 +439,7 @@ export default function AvailabilityPage() {
     // Close modal
     setIsAddModalOpen(false);
 
-    toast.success("Availability slot added");
+    toast.success("Availability slot added successfully");
   };
 
   const removeAvailabilitySlot = async (slotId: string) => {
@@ -850,6 +891,15 @@ export default function AvailabilityPage() {
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
+                {/* DST Warning */}
+                {currentSlot.startDate && (
+                  <DSTWarningBanner
+                    startDate={currentSlot.startDate}
+                    endDate={currentSlot.repeatUntil}
+                    timezone={doctorTimezone}
+                  />
+                )}
+
                 {/* Time Ranges */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
@@ -858,7 +908,7 @@ export default function AvailabilityPage() {
                         Time Ranges
                       </Label>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Add multiple time blocks for your availability
+                        Set times in your timezone - they'll be converted to clinic time
                       </p>
                     </div>
                     <Button
@@ -972,6 +1022,16 @@ export default function AvailabilityPage() {
                       </div>
                     ))}
                   </div>
+
+                  {/* Timezone Conversion Preview */}
+                  {currentSlot.timeRanges.length > 0 && currentSlot.timeRanges[0].startTime && currentSlot.timeRanges[0].endTime && (
+                    <TimeRangeConverter
+                      startTime={currentSlot.timeRanges[0].startTime}
+                      endTime={currentSlot.timeRanges[0].endTime}
+                      doctorTimezone={doctorTimezone}
+                      showWarnings={true}
+                    />
+                  )}
 
                   {/* Validation Messages */}
                   {(() => {
@@ -1121,9 +1181,44 @@ export default function AvailabilityPage() {
           {/* General Settings */}
           <Card>
             <CardHeader>
-              <CardTitle>General Settings</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                General Settings
+              </CardTitle>
+              <CardDescription>
+                Configure your working timezone and session preferences
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Timezone Selector */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Globe className="h-4 w-4" />
+                  Your Working Timezone
+                </Label>
+                <Select
+                  value={doctorTimezone}
+                  onValueChange={(value) => setDoctorTimezone(value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COMMON_TIMEZONES.map((tz) => (
+                      <SelectItem key={tz.value} value={tz.value}>
+                        {tz.label} ({tz.offset})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {getTimezoneRelationship(doctorTimezone)}
+                </p>
+              </div>
+
+              {/* Info Box */}
+              <TimezoneInfoBox doctorTimezone={doctorTimezone} />
+
               <div className="space-y-2">
                 <Label>Default Session Duration (minutes)</Label>
                 <Select
@@ -1197,7 +1292,7 @@ export default function AvailabilityPage() {
                   Current Availability Slots
                 </CardTitle>
                 <CardDescription>
-                  Manage your existing availability configurations
+                  All times displayed in clinic timezone ({CLINIC_TIMEZONE_LABEL})
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -1215,12 +1310,14 @@ export default function AvailabilityPage() {
                             <div className="flex flex-col gap-1">
                               {slot?.timeRanges?.map(
                                 (timeRange, rangeIndex) => (
-                                  <span
-                                    key={rangeIndex}
-                                    className="font-semibold text-lg"
-                                  >
-                                    {timeRange.startTime} - {timeRange.endTime}
-                                  </span>
+                                  <div key={rangeIndex} className="flex items-center gap-2">
+                                    <span className="font-semibold text-lg">
+                                      {timeRange.startTime} - {timeRange.endTime}
+                                    </span>
+                                    <Badge variant="outline" className="text-xs">
+                                      {CLINIC_TIMEZONE_LABEL}
+                                    </Badge>
+                                  </div>
                                 )
                               )}
                             </div>
