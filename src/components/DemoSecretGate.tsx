@@ -12,7 +12,7 @@ import { Logo } from "@/components/ui/logo";
 const DEMO_SECRET_KEY = "clinix_demo_authenticated";
 
 // Routes that bypass the demo secret gate
-const PUBLIC_ROUTES = ["/why-clinix", "/privacy-policy"];
+const PUBLIC_ROUTES = ["/why-clinix", "/privacy-policy", "/book"];
 
 interface DemoSecretGateProps {
   children: React.ReactNode;
@@ -26,8 +26,11 @@ export default function DemoSecretGate({ children }: DemoSecretGateProps) {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
-  // Check if current route is public
-  const isPublicRoute = PUBLIC_ROUTES.includes(pathname || "");
+  // Check if current route is public (exact match or starts with public route)
+  const isPublicRoute = PUBLIC_ROUTES.some(route => {
+    const currentPath = pathname || "";
+    return currentPath === route || currentPath.startsWith(route + "/");
+  });
 
   useEffect(() => {
     // Check if user is already authenticated in this session

@@ -3,10 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 const isProtectedRoute = (req: NextRequest) => {
   const url = req.nextUrl.pathname
-  // Protect booking routes (requires authentication)
-  if (url.startsWith('/book')) {
-    return true
-  }
+  // Note: /book is NOT protected here - it handles authentication internally
   // Protect doctor, patient, and staff dashboard routes
   return url.startsWith('/doctor/dashboard') || 
          url.startsWith('/patient/dashboard') || 
