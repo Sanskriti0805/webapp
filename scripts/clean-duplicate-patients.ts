@@ -5,7 +5,15 @@ const prisma = new PrismaClient()
 async function cleanDuplicatePatients() {
   console.log('🔍 Checking for duplicate patients...\n')
 
-  // Find duplicate phones with raw query
+  // Find duplicate emails first
+  const emailDuplicates = await prisma.$queryRaw<Array<{ email: string; count: number }>>`
+    SELECT email, COUNT(*) as count 
+    FROM patients 
+    GROUP BY email 
+    HAVING COUNT(*) > 1
+  `
+
+  // Find duplicate phones
   const phoneDuplicates = await prisma.$queryRaw<Array<{ phone: string; count: number }>>`
     SELECT phone, COUNT(*) as count 
     FROM patients 
@@ -13,11 +21,45 @@ async function cleanDuplicatePatients() {
     HAVING COUNT(*) > 1
   `
 
+  console.log(`Found ${emailDuplicates.length} duplicate emails`)
   console.log(`Found ${phoneDuplicates.length} duplicate phone numbers\n`)
 
-  if (phoneDuplicates.length === 0) {
+  if (emailDuplicates.length === 0 && phoneDuplicates.length === 0) {
     console.log('✅ No duplicates found!')
     return
+  }
+
+  // Handle email duplicates first
+  for (const dup of emailDuplicates) {
+    console.log(`📧 Processing duplicate email: ${dup.email}`)
+    
+    const patients = await prisma.patient.findMany({
+      where: { email: dup.email },
+      orderBy: { createdAt: 'asc' }
+    })
+
+    console.log(`   Found ${patients.length} patients with this email`)
+    console.log(`   Keeping: ${patients[0].name} (${patients[0].phone}) - ID: ${patients[0].id}`)
+
+    for (let i = 1; i < patients.length; i++) {
+      const patient = patients[i]
+      const newEmail = `${patient.email}_dup${i}`
+      const newPhone = `${patient.phone}_dup${i}`
+      
+      console.log(`   Updating: ${patient.name}`)
+      console.log(`     Email: ${patient.email} → ${newEmail}`)
+      console.log(`     Phone: ${patient.phone} → ${newPhone}`)
+      
+      await prisma.patient.update({
+        where: { id: patient.id },
+        data: { 
+          email: newEmail,
+          phone: newPhone
+        }
+      })
+      
+      console.log(`   ✓ Updated patient ID: ${patient.id}\n`)
+    }
   }
 
   // Handle each duplicate phone
@@ -55,48 +97,6 @@ async function cleanDuplicatePatients() {
     }
   }
 
-  // Also check for duplicate emails
-  const emailDuplicates = await prisma.$queryRaw<Array<{ email: string; count: number }>>`
-    SELECT email, COUNT(*) as count 
-    FROM patients 
-    WHERE email NOT LIKE '%_dup%'
-    GROUP BY email 
-    HAVING COUNT(*) > 1
-  `
-
-  console.log(`\n📧 Found ${emailDuplicates.length} duplicate emails\n`)
-
-  for (const dup of emailDuplicates) {
-    console.log(`Processing duplicate email: ${dup.email}`)
-    
-    const patients = await prisma.patient.findMany({
-      where: { email: dup.email },
-      orderBy: { createdAt: 'asc' }
-    })
-
-    console.log(`   Found ${patients.length} patients with this email`)
-    console.log(`   Keeping: ${patients[0].name} - ID: ${patients[0].id}`)
-
-    for (let i = 1; i < patients.length; i++) {
-      const patient = patients[i]
-      const newEmail = `${patient.email}_dup${i}`
-      const newPhone = patient.phone.includes('_dup') ? patient.phone : `${patient.phone}_dup${i}`
-      
-      console.log(`   Updating: ${patient.name}`)
-      console.log(`     Email: ${patient.email} → ${newEmail}`)
-      console.log(`     Phone: ${patient.phone} → ${newPhone}`)
-      
-      await prisma.patient.update({
-        where: { id: patient.id },
-        data: { 
-          email: newEmail,
-          phone: newPhone
-        }
-      })
-      
-      console.log(`   ✓ Updated patient ID: ${patient.id}\n`)
-    }
-  }
 
   console.log('\n✅ Cleanup complete!')
   console.log('\nNow you can run: npx prisma db push')

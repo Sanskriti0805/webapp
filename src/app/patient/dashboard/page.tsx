@@ -115,9 +115,18 @@ export default function PatientDashboard() {
     }
   };
 
+  useEffect(() => {
+    if (!user) {
+      router.push("/patient/sign-in");
+    }
+  }, [user, router]);
+
   if (!user) {
-    router.push("/patient/sign-in");
-    return null;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+      </div>
+    );
   }
 
   if (checkingSubmission) {
