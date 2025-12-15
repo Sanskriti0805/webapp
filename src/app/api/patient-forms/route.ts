@@ -73,9 +73,8 @@ const validateFormData = (data: any): { valid: boolean; errors: string[] } => {
     }
   }
 
-  if (!data.phone || typeof data.phone !== 'string') {
-    errors.push('Valid phone number is required')
-  }
+  // Phone is optional - patients can choose not to provide it
+  // Just email is required for primary identification
 
   if (!data.dateOfBirth) {
     errors.push('Date of birth is required')
@@ -148,7 +147,7 @@ export async function POST(request: NextRequest) {
             data: {
               name: formData.name.trim(),
               email: formData.email.trim().toLowerCase(),
-              phone: formData.phone.trim(),
+              phone: formData.phone?.trim() || patient.phone,
               dateOfBirth: new Date(formData.dateOfBirth),
               gender: formData.gender,
               street: formData.street || patient.street,
@@ -184,12 +183,17 @@ export async function POST(request: NextRequest) {
       console.log('[PATIENT-FORM] Processing as guest user')
       
       // Check if patient exists with this email or phone
+      const orConditions: Array<{ email: string } | { phone: string }> = [
+        { email: formData.email.trim().toLowerCase() },
+      ]
+      // Only search by phone if provided
+      if (formData.phone?.trim()) {
+        orConditions.push({ phone: formData.phone.trim() })
+      }
+      
       const existingPatient = await prisma.patient.findFirst({
         where: {
-          OR: [
-            { email: formData.email.trim().toLowerCase() },
-            { phone: formData.phone.trim() },
-          ],
+          OR: orConditions,
         },
       })
 
@@ -225,7 +229,7 @@ export async function POST(request: NextRequest) {
             data: {
               name: formData.name.trim(),
               email: formData.email.trim().toLowerCase(),
-              phone: formData.phone.trim(),
+              phone: formData.phone?.trim() || null,
               dateOfBirth: formData.dateOfBirth ? new Date(formData.dateOfBirth) : null,
               gender: formData.gender || null,
               street: formData.street || null,
@@ -256,7 +260,7 @@ export async function POST(request: NextRequest) {
       data: {
         name: formData.name.trim(),
         email: formData.email.trim().toLowerCase(),
-        phone: formData.phone.trim(),
+        phone: formData.phone?.trim() || null,
         dateOfBirth: new Date(formData.dateOfBirth),
         gender: formData.gender,
         street: formData.street?.trim() || null,

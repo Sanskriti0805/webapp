@@ -31,10 +31,10 @@ export default clerkMiddleware(async (auth, req) => {
   const patientSession = req.cookies.get('patient_session')
   const hasPatientSession = !!patientSession
   
-  // If patient is logged in and tries to access doctor/staff routes, redirect to /book
+  // If patient is logged in and tries to access doctor/staff routes, redirect to patient dashboard
   if (hasPatientSession && (isDoctorRoute(req) || req.nextUrl.pathname.startsWith('/staff/'))) {
-    console.log('Patient trying to access doctor/staff route, redirecting to /book')
-    return NextResponse.redirect(new URL('/book', req.url))
+    console.log('Patient trying to access doctor/staff route, redirecting to patient dashboard')
+    return NextResponse.redirect(new URL('/patient/dashboard', req.url))
   }
   
   // Protect doctor/staff dashboard routes with Clerk authentication

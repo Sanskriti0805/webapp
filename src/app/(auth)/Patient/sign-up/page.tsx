@@ -10,13 +10,15 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LogIn, Loader2, User, Mail, Phone, Lock, Calendar } from "lucide-react";
+import PhoneInput from "react-phone-number-input";
+import "react-phone-number-input/style.css";
 import { Logo } from "@/components/ui/logo";
 import { toast } from "sonner";
 
 function PatientSignUpForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect_url') || '/book';
+  const redirectUrl = searchParams?.get('redirect_url') || '/patient/dashboard';
   
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -30,6 +32,9 @@ function PatientSignUpForm() {
     consentToAlerts: false,
     acceptPrivacyPolicy: false,
   });
+
+  // Phone is optional - disable SMS consent checkbox if no phone provided
+  const hasPhoneNumber = formData.phone && formData.phone.trim().length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,8 +54,9 @@ function PatientSignUpForm() {
       return;
     }
 
-    if (!formData.consentToAlerts) {
-      toast.error("Please consent to receive appointment details and alerts");
+    // Only require SMS consent if phone number is provided
+    if (hasPhoneNumber && !formData.consentToAlerts) {
+      toast.error("Please consent to receive appointment details and alerts on your phone number");
       return;
     }
 
@@ -68,11 +74,11 @@ function PatientSignUpForm() {
         body: JSON.stringify({
           name: formData.name,
           email: formData.email,
-          phone: formData.phone,
+          phone: formData.phone || null,
           dateOfBirth: formData.dateOfBirth,
           gender: formData.gender,
           password: formData.password,
-          consentToAlerts: formData.consentToAlerts,
+          consentToAlerts: hasPhoneNumber ? formData.consentToAlerts : false,
         }),
       });
 
@@ -137,18 +143,73 @@ function PatientSignUpForm() {
             </div>
 
             <div>
-              <Label htmlFor="phone">Phone Number *</Label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <Input
-                  id="phone"
-                  type="tel"
+              <Label htmlFor="phone">Phone Number <span className="text-gray-400 text-xs font-normal">(Optional)</span></Label>
+              <div className="phone-input-wrapper">
+                <PhoneInput
+                  international
+                  defaultCountry="US"
                   value={formData.phone}
-                  onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                  className="pl-10"
-                  required
+                  onChange={(value: string | undefined) => setFormData(prev => ({ ...prev, phone: value || "" }))}
+                  className="phone-input"
+                  placeholder="For SMS appointment reminders"
                 />
               </div>
+              <style jsx global>{`
+                .phone-input-wrapper {
+                  width: 100%;
+                }
+                .phone-input-wrapper .PhoneInput {
+                  display: flex;
+                  align-items: center;
+                  gap: 0.5rem;
+                  width: 100%;
+                }
+                .phone-input-wrapper .PhoneInputCountry {
+                  display: flex;
+                  align-items: center;
+                  margin-right: 0.5rem;
+                }
+                .phone-input-wrapper .PhoneInputCountryIcon {
+                  width: 1.5rem;
+                  height: 1.5rem;
+                  border-radius: 0.25rem;
+                  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1);
+                }
+                .phone-input-wrapper .PhoneInputCountrySelect {
+                  padding: 0.5rem;
+                  border-radius: 0.375rem;
+                  border: 1px solid #d1d5db;
+                  background: white;
+                  cursor: pointer;
+                  font-size: 0.875rem;
+                  margin-right: 0.5rem;
+                }
+                .phone-input-wrapper .PhoneInputCountrySelect:focus {
+                  outline: none;
+                  border-color: #3b82f6;
+                  ring: 2px;
+                  ring-color: #3b82f6;
+                }
+                .phone-input-wrapper .PhoneInputInput {
+                  flex: 1;
+                  height: 2.5rem;
+                    border-radius: 0.375rem;
+                    border: 1px solid #d1d5db;
+                    padding: 0 0.75rem;
+                    font-size: 0.875rem;
+                    outline: none;
+                    transition: all 0.2s;
+                    background: white;
+                }
+                .phone-input-wrapper .PhoneInputInput:focus {
+                  border-color: #3b82f6;
+                  ring: 2px;
+                  ring-color: #3b82f6;
+                }
+                .phone-input-wrapper .PhoneInputInput::placeholder {
+                  color: #9ca3af;
+                }
+              `}</style>
             </div>
 
             <div>
@@ -214,19 +275,24 @@ function PatientSignUpForm() {
             </div>
 
             <div className="space-y-3 pt-2">
-              <div className="flex items-start space-x-2">
-                <Checkbox
-                  id="consentToAlerts"
-                  checked={formData.consentToAlerts}
-                  onCheckedChange={(checked) => setFormData(prev => ({ ...prev, consentToAlerts: checked as boolean }))}
-                />
-                <label
-                  htmlFor="consentToAlerts"
-                  className="text-sm text-gray-600 leading-tight cursor-pointer"
-                >
-                  I consent to receive appointment details and alerts for consultation on this number *
-                </label>
-              </div>
+              {hasPhoneNumber && (
+                <div className="flex items-start space-x-2 p-3 rounded-lg border bg-blue-50/50 border-blue-200 transition-all">
+                  <Checkbox
+                    id="consentToAlerts"
+                    checked={formData.consentToAlerts}
+                    onCheckedChange={(checked) => setFormData(prev => ({ ...prev, consentToAlerts: checked as boolean }))}
+                  />
+                  <label
+                    htmlFor="consentToAlerts"
+                    className="text-sm leading-tight text-gray-700 cursor-pointer"
+                  >
+                    I consent to receive appointment details and alerts for consultation on this number *
+                    <span className="block text-xs text-gray-400 mt-1">
+                      Message & data rates may apply
+                    </span>
+                  </label>
+                </div>
+              )}
 
               <div className="flex items-start space-x-2">
                 <Checkbox
@@ -258,7 +324,7 @@ function PatientSignUpForm() {
                   Creating Account...
                 </>
               ) : (
-                "Continue to Book Appointment"
+                "Create Account"
               )}
             </Button>
           </form>

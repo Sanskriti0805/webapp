@@ -8,43 +8,57 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, email, phone, dateOfBirth, gender, password, consentToAlerts } = body;
 
-    if (!name || !email || !phone || !dateOfBirth || !gender || !password) {
+    // Phone is optional - only email is required as primary identifier
+    if (!name || !email || !dateOfBirth || !gender || !password) {
       return NextResponse.json(
-        { success: false, error: 'All fields are required' },
+        { success: false, error: 'Name, email, date of birth, gender and password are required' },
         { status: 400 }
       );
+    }
+
+    // Build the OR conditions for existing patient check
+    const orConditions: Array<{ email: string } | { phone: string }> = [{ email }];
+    
+    // Only check for phone conflict if phone is provided
+    if (phone && phone.trim()) {
+      orConditions.push({ phone: phone.trim() });
     }
 
     // Check if patient already exists
     const existingPatient = await prisma.patient.findFirst({
       where: {
-        OR: [
-          { email },
-          { phone },
-        ],
+        OR: orConditions,
       },
     });
 
     if (existingPatient) {
-      return NextResponse.json(
-        { success: false, error: 'An account with this email or phone already exists' },
-        { status: 409 }
-      );
+      if (existingPatient.email === email) {
+        return NextResponse.json(
+          { success: false, error: 'An account with this email already exists' },
+          { status: 409 }
+        );
+      }
+      if (phone && phone.trim() && existingPatient.phone === phone.trim()) {
+        return NextResponse.json(
+          { success: false, error: 'An account with this phone number already exists' },
+          { status: 409 }
+        );
+      }
     }
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create patient
+    // Create patient - phone is optional
     const patient = await prisma.patient.create({
       data: {
         name,
         email,
-        phone,
+        phone: phone?.trim() || null,
         dateOfBirth: new Date(dateOfBirth),
         gender,
         password: hashedPassword,
-        consentToAlerts: consentToAlerts || false,
+        consentToAlerts: phone?.trim() ? (consentToAlerts || false) : false,
         medicalHistory: [],
         allergies: [],
         currentMedications: [],
