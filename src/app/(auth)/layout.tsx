@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Logo } from "@/components/ui/logo";
 
 export const metadata: Metadata = {
   title: "Authentication - Clinic",
@@ -28,11 +27,6 @@ export default function AuthLayout({
         <div className="absolute -top-40 -right-32 w-80 h-80 bg-gradient-to-br from-blue-400/20 to-indigo-600/20 rounded-full blur-3xl animate-pulse" />
         <div className="absolute -bottom-40 -left-32 w-80 h-80 bg-gradient-to-br from-purple-400/20 to-pink-600/20 rounded-full blur-3xl animate-pulse delay-1000" />
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-emerald-400/10 to-teal-600/10 rounded-full blur-3xl animate-pulse delay-500" />
-      </div>
-
-      {/* Logo in top left corner */}
-      <div className="absolute top-6 left-6 z-20">
-        <Logo size="md" />
       </div>
 
       {/* Main Content */}

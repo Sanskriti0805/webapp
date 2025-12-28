@@ -7,7 +7,7 @@ export default function PrivacyPolicy() {
       {/* Header/Navigation */}
       <header className="border-b border-gray-200 bg-white">
         <div className="max-w-4xl mx-auto px-6 py-4">
-          <Link href="/why-clinix" className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900">
+          <Link href="/home" className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Home
           </Link>

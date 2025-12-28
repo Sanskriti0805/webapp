@@ -100,8 +100,10 @@ function PatientSignUpForm() {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[80vh] space-y-6 p-4">
-      <div className="text-center space-y-2">
-        <Logo size="lg" className="mx-auto mb-4" />
+      <div className="text-center space-y-2 w-full">
+        <div className="flex justify-center mb-4">
+          <Logo size="lg" />
+        </div>
         <h1 className="text-3xl font-bold text-gray-900">Book Your Appointment</h1>
         <p className="text-gray-600">Create an account to continue</p>
       </div>
