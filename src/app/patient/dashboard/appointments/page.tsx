@@ -156,7 +156,7 @@ export default function PatientAppointmentsPage() {
   };
 
   const handleJoinVideoCall = (appointment: Appointment) => {
-    const roomId = `appointment-${appointment.id}`;
+    const roomId = `${appointment.id}`;
     const params = new URLSearchParams({
       patientName: patient?.name || "Patient",
       doctorName: appointment.doctor.name,
