@@ -2,21 +2,63 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { prisma } from '@/lib/db/prisma';
 import { otpStore } from '@/lib/otp-store';
+import { 
+  validateAndSanitize,
+  logSecurityEvent
+} from '@/lib/security/input-sanitizer';
+import { 
+  withRateLimit, 
+  RATE_LIMIT_CONFIGS,
+  getClientIdentifier,
+  resetRateLimit
+} from '@/lib/security/rate-limiter';
 
 export async function POST(request: NextRequest) {
+  const clientId = getClientIdentifier(request);
+  
   try {
+    const rateLimitResult = await withRateLimit(
+      request,
+      '/api/patient/otp/verify',
+      RATE_LIMIT_CONFIGS.otp
+    );
+    
+    if (!rateLimitResult.allowed) {
+      logSecurityEvent('rate_limit', {
+        ip: clientId,
+        endpoint: '/api/patient/otp/verify',
+      });
+      return rateLimitResult.response!;
+    }
+
     const body = await request.json();
     const { email, otp } = body;
 
     if (!email || !otp) {
       return NextResponse.json(
         { success: false, error: 'Email and OTP are required' },
-        { status: 400 }
+        { status: 400, headers: rateLimitResult.headers }
+      );
+    }
+
+    const sanitizedEmail = validateAndSanitize(email, { type: 'email' });
+    if (!sanitizedEmail) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid email format' },
+        { status: 400, headers: rateLimitResult.headers }
+      );
+    }
+
+    // Validate OTP format (6 digits only)
+    if (!/^\d{6}$/.test(otp)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid OTP format' },
+        { status: 400, headers: rateLimitResult.headers }
       );
     }
 
     // Get stored OTP
-    const otpKey = email.toLowerCase().trim();
+    const otpKey = sanitizedEmail;
     const storedOtp = otpStore.get(otpKey);
 
     if (!storedOtp) {
@@ -58,15 +100,20 @@ export async function POST(request: NextRequest) {
 
     // Delete used OTP
     otpStore.delete(otpKey);
+    
+    resetRateLimit(clientId, '/api/patient/otp/verify');
+    resetRateLimit(clientId, '/api/patient/otp/send');
 
-    // Create session cookie
     const cookieStore = await cookies();
     cookieStore.set('patient_session', patient.id, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      httpOnly: true,                                    // Prevent XSS access
+      secure: process.env.NODE_ENV === 'production',    // HTTPS only in production
+      sameSite: 'lax',                                  // CSRF protection
+      maxAge: 60 * 60 * 24 * 7,                        // 7 days
+      path: '/',
     });
+
+    console.log(`[OTP] Successful verification for patient: ${patient.id}`);
 
     return NextResponse.json({
       success: true,
@@ -76,7 +123,7 @@ export async function POST(request: NextRequest) {
         email: patient.email,
         phone: patient.phone,
       },
-    });
+    }, { headers: rateLimitResult.headers });
   } catch (error) {
     console.error('Error verifying OTP:', error);
     return NextResponse.json(

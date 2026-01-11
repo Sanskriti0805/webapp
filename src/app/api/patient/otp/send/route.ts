@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import nodemailer from 'nodemailer';
 import { otpStore } from '@/lib/otp-store';
+import { 
+  validateAndSanitize,
+  detectSqlInjection,
+  logSecurityEvent
+} from '@/lib/security/input-sanitizer';
+import { 
+  withRateLimit, 
+  RATE_LIMIT_CONFIGS,
+  getClientIdentifier
+} from '@/lib/security/rate-limiter';
 
 export const runtime = 'nodejs';
 
@@ -11,20 +21,56 @@ function getEnv(name: string, fallback?: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const clientId = getClientIdentifier(request);
+  
   try {
+    const rateLimitResult = await withRateLimit(
+      request,
+      '/api/patient/otp/send',
+      RATE_LIMIT_CONFIGS.otp
+    );
+    
+    if (!rateLimitResult.allowed) {
+      logSecurityEvent('rate_limit', {
+        ip: clientId,
+        endpoint: '/api/patient/otp/send',
+      });
+      return rateLimitResult.response!;
+    }
+
     const body = await request.json();
     const { email } = body;
 
     if (!email) {
       return NextResponse.json(
         { success: false, error: 'Email is required' },
-        { status: 400 }
+        { status: 400, headers: rateLimitResult.headers }
+      );
+    }
+
+    const sanitizedEmail = validateAndSanitize(email, { type: 'email' });
+    if (!sanitizedEmail) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid email format' },
+        { status: 400, headers: rateLimitResult.headers }
+      );
+    }
+
+    if (detectSqlInjection(email).isSuspicious) {
+      logSecurityEvent('sql_injection', {
+        ip: clientId,
+        endpoint: '/api/patient/otp/send',
+        input: email,
+      });
+      return NextResponse.json(
+        { success: false, error: 'Invalid email format' },
+        { status: 400, headers: rateLimitResult.headers }
       );
     }
 
     // Check if patient exists
     const patient = await prisma.patient.findUnique({
-      where: { email: email.toLowerCase().trim() },
+      where: { email: sanitizedEmail },
     });
 
     if (!patient) {

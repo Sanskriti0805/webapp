@@ -11,7 +11,7 @@ The application has been successfully migrated from MongoDB to MySQL with the fo
 - **From**: MongoDB with Mongoose ODM
 - **To**: MySQL with Prisma ORM
 - **Database**: AWS RDS MySQL instance
-- **Connection**: `mysql://admin:pk291120@database-1.cm7e4ya0czsv.us-east-1.rds.amazonaws.com:3306/clinic_app`
+- **Connection**: `mysql://admin:YOUR_PASSWORD@your-rds-instance.rds.amazonaws.com:3306/clinic_app`
 
 ### Key Components Migrated
 
@@ -193,10 +193,8 @@ npm run seed:mysql
 
 ```env
 # Database Configuration
-DATABASE_URL="mysql://admin:pk291120@database-1.cm7e4ya0czsv.us-east-1.rds.amazonaws.com:3306/clinic_app"
 
-# Legacy (for reference)
-# MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/clinic-app?retryWrites=true&w=majority
+DATABASE_URL="mysql://admin:YOUR_PASSWORD@your-rds-instance.rds.amazonaws.com:3306/clinic_app"
 ```
 
 ## Available Scripts

@@ -3,12 +3,15 @@ import { cookies } from 'next/headers';
 import { prisma } from '@/lib/db/prisma';
 import AWS from 'aws-sdk';
 
-// AWS S3 Configuration
 const s3Config = {
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'AKIAWFIPSVCNIHZE2T3M',
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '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',
+  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
   region: process.env.AWS_REGION || 'ap-south-1',
 };
+
+if (!s3Config.accessKeyId || !s3Config.secretAccessKey) {
+  console.error('❌ AWS credentials not configured! Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables.')
+}
 
 const s3 = new AWS.S3(s3Config);
 

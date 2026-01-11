@@ -7,13 +7,26 @@ import { sendAppointmentConfirmationEmail } from '@/lib/email'
 import { randomUUID } from 'crypto'
 import { prisma } from '@/lib/db/prisma'
 import { CLINIC_TIMEZONE } from '@/lib/config/timezone'
+import { 
+  withRateLimit, 
+  RATE_LIMIT_CONFIGS 
+} from '@/lib/security/rate-limiter'
 // Global types are now available without imports
 
 export async function GET(request: NextRequest) {
   try {
+    const rateLimitResult = await withRateLimit(
+      request,
+      '/api/appointments',
+      RATE_LIMIT_CONFIGS.api
+    )
+    
+    if (!rateLimitResult.allowed) {
+      return rateLimitResult.response!
+    }
+
     const { searchParams } = new URL(request.url)
     
-    // Server-side validation of query parameters
     const queryData = {
       patientId: searchParams.get('patientId'),
       doctorId: searchParams.get('doctorId'),
@@ -28,7 +41,7 @@ export async function GET(request: NextRequest) {
           error: 'Invalid query parameters',
           details: validationResult.error.errors 
         },
-        { status: 400 }
+        { status: 400, headers: rateLimitResult.headers }
       )
     }
 
@@ -69,8 +82,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     
-    // Determine if this is a guest or regular appointment
-    const isGuestAppointment = body.guestName && body.guestEmail && body.guestPhone
+    const isGuestAppointment = body.guestName && body.guestEmail
     
     // Server-side validation
     let validationResult
@@ -112,10 +124,10 @@ export async function POST(request: NextRequest) {
     let guestPhone: string | undefined
 
     if (isGuestAppointment && 'guestName' in validatedData) {
-      const guestData = validatedData as typeof validatedData & { guestName: string; guestEmail: string; guestPhone: string }
+      const guestData = validatedData as typeof validatedData & { guestName: string; guestEmail: string; guestPhone?: string }
       guestName = guestData.guestName
       guestEmail = guestData.guestEmail
-      guestPhone = guestData.guestPhone
+      guestPhone = guestData.guestPhone || undefined
     }
 
     // If guest appointment, resolve or create guest patient record
@@ -145,13 +157,15 @@ export async function POST(request: NextRequest) {
         console.log(`[APPOINTMENT] Found existing patient by email: ${existingByEmail.id}`)
         resolvedPatientId = existingByEmail.id
       } else {
-        // STEP 2: Try composite unique key (name + email + phone)
-        console.log(`[APPOINTMENT] Attempting composite key lookup`)
-        const existingByComposite = await DatabaseService.getPatientByNameEmailPhone(
-          guestName!.trim(), 
-          guestEmail!.trim().toLowerCase(), 
-          guestPhone!.trim()
-        )
+        let existingByComposite = null
+        if (guestPhone) {
+          console.log(`[APPOINTMENT] Attempting composite key lookup`)
+          existingByComposite = await DatabaseService.getPatientByNameEmailPhone(
+            guestName!.trim(), 
+            guestEmail!.trim().toLowerCase(), 
+            guestPhone.trim()
+          )
+        }
         
         if (existingByComposite) {
           console.log(`[APPOINTMENT] Found existing patient by composite key: ${(existingByComposite as any).id}`)
@@ -164,7 +178,7 @@ export async function POST(request: NextRequest) {
             clerkUserId: `guest_${Date.now()}_${randomUUID()}`,
             name: guestName!.trim(),
             email: guestEmail!.trim().toLowerCase(),
-            phone: guestPhone!.trim(),
+            phone: guestPhone?.trim() || '',
             dateOfBirth: new Date('1990-01-01'),
             gender: 'other' as const,
             street: 'N/A',
