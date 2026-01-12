@@ -981,39 +981,38 @@ export default function EnhancedConsultationPage({
   ]);
 
   // Auto-start transcription (and video if needed) once per session
-  // DISABLED: Transcription now starts only when Start button is clicked
-  // useEffect(() => {
-  //   const autoStart = async () => {
-  //     try {
-  //       if (
-  //         hasAutoStartedRef.current ||
-  //         isCancellationInProgress ||
-  //         appointment?.status === "completed"
-  //       ) {
-  //         return;
-  //       }
-  //       // Only auto-start for video mode; physical should be manual
-  //       if (
-  //         appointment?.mode === "video" &&
-  //         !isRecording &&
-  //         recordingState === "stopped"
-  //       ) {
-  //         hasAutoStartedRef.current = true;
-  //         await startConsultation();
-  //       }
-  //     } catch (err) {
-  //       console.error("Auto-start failed:", err);
-  //     }
-  //   };
-  //   autoStart();
-  // }, [
-  //   startConsultation,
-  //   isRecording,
-  //   recordingState,
-  //   isCancellationInProgress,
-  //   appointment?.status,
-  //   appointment?.mode,
-  // ]);
+  useEffect(() => {
+    const autoStart = async () => {
+      try {
+        if (
+          hasAutoStartedRef.current ||
+          isCancellationInProgress ||
+          appointment?.status === "completed"
+        ) {
+          return;
+        }
+        // Only auto-start for video mode; physical should be manual
+        if (
+          appointment?.mode === "video" &&
+          !isRecording &&
+          recordingState === "stopped"
+        ) {
+          hasAutoStartedRef.current = true;
+          await startConsultation();
+        }
+      } catch (err) {
+        console.error("Auto-start failed:", err);
+      }
+    };
+    autoStart();
+  }, [
+    startConsultation,
+    isRecording,
+    recordingState,
+    isCancellationInProgress,
+    appointment?.status,
+    appointment?.mode,
+  ]);
 
   // Pause/stop made redundant; single End handles full termination
   const pauseRecording = () => {
