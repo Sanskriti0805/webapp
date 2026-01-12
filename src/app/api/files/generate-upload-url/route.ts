@@ -6,11 +6,11 @@ import AWS from 'aws-sdk'
 
 // 🔐 AWS S3 Configuration - CREDENTIALS ARE SET HERE
 const s3Config = {
-  // accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'AKIAWFIPSVCNIHZE2T3M',
-  accessKeyId: 'AKIAWFIPSVCNIHZE2T3M',
+  accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'AKIAWFIPSVCNIHZE2T3M',
+  // accessKeyId: 'AKIAWFIPSVCNIHZE2T3M',
 
-  // secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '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',
-  secretAccessKey: 's+qhrHaBy+JcTlHvfWp7rw6fnMVo+gGI4EHlDZT6',
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || 's+qhrHaBy+JcTlHvfWp7rw6fnMVo+gGI4EHlDZT6',
+  // secretAccessKey: 's+qhrHaBy+JcTlHvfWp7rw6fnMVo+gGI4EHlDZT6',
 
   region: process.env.AWS_REGION || 'ap-south-1',
 }
