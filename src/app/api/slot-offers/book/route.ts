@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/db/prisma';
 import { sendBookingConfirmation, SlotOption } from '@/lib/twilio-client';
+import { sanitizeId } from '@/lib/security/input-sanitizer';
+import { withRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/security/rate-limiter';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,19 +16,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const rateLimitResult = await withRateLimit(
+      request,
+      '/api/slot-offers/book',
+      RATE_LIMIT_CONFIGS.api,
+      { userId: user.id }
+    );
+    
+    if (!rateLimitResult.allowed) {
+      return rateLimitResult.response!;
+    }
+
     const body = await request.json();
     const { slotOfferId } = body;
 
     if (!slotOfferId) {
       return NextResponse.json(
         { error: 'slotOfferId is required' },
-        { status: 400 }
+        { status: 400, headers: rateLimitResult.headers }
       );
     }
 
-    // Fetch slot offer with related data
+    const sanitizedId = sanitizeId(slotOfferId);
+    if (!sanitizedId) {
+      return NextResponse.json(
+        { error: 'Invalid slotOfferId format' },
+        { status: 400, headers: rateLimitResult.headers }
+      );
+    }
+
     const slotOffer = await prisma.slotOffer.findUnique({
-      where: { id: slotOfferId },
+      where: { id: sanitizedId },
       include: {
         patientForm: true,
         doctor: true,
@@ -54,7 +74,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const confirmedSlot = slotOffer.patientConfirmedSlot as SlotOption;
+    const confirmedSlot = slotOffer.patientConfirmedSlot as unknown as SlotOption;
 
     // Calculate end time (30 minutes after start time)
     const [hours, minutes] = confirmedSlot.startTime.split(':').map(Number);
@@ -114,13 +134,15 @@ export async function POST(request: NextRequest) {
     const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
     const appointmentTime = `${displayHour}:${m} ${ampm}`;
 
-    await sendBookingConfirmation(
-      slotOffer.patientForm.phone,
-      slotOffer.patientForm.name,
-      slotOffer.doctor.name,
-      appointmentDate,
-      appointmentTime
-    );
+    if (slotOffer.patientForm.phone) {
+      await sendBookingConfirmation(
+        slotOffer.patientForm.phone,
+        slotOffer.patientForm.name,
+        slotOffer.doctor.name,
+        appointmentDate,
+        appointmentTime
+      );
+    }
 
     return NextResponse.json({
       success: true,

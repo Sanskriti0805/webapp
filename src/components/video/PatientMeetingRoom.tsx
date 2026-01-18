@@ -119,7 +119,11 @@ export default function PatientMeetingRoom({
     const connectToRoom = async () => {
       try {
         console.log("🔗 Connecting to LiveKit room:", room.name);
+        try{
         await room.connect(wsUrl, token);
+        }catch(error){
+          console.error("❌ Failed to connect to room:", error);
+        }
         setLocalParticipant(room.localParticipant);
 
         // Enable camera and microphone by default

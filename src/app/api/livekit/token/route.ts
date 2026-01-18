@@ -11,6 +11,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    console.log('Generating token for room ',roomName,' ',participantName,' ',participantRole);
 
     const apiKey = process.env.LIVEKIT_API_KEY;
     const apiSecret = process.env.LIVEKIT_API_SECRET;

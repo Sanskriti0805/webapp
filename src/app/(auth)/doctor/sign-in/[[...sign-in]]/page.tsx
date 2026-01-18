@@ -2,11 +2,17 @@ import { SignIn } from '@clerk/nextjs'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { UserPlus } from 'lucide-react'
+import { Logo } from '@/components/ui/logo'
 
 export default function DoctorSignInPage() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[80vh] space-y-6">
-      <div className="text-center space-y-2">
+    <div className="flex flex-col items-center justify-center min-h-[80vh] space-y-6 p-4">
+      <div className="text-center space-y-2 w-full">
+        <div className="mb-4">
+          <div className="inline-block">
+            <Logo size="lg" />
+          </div>
+        </div>
         <h1 className="text-3xl font-bold text-gray-900">Provider Portal</h1>
         <p className="text-gray-600">Access your practice management dashboard</p>
       </div>

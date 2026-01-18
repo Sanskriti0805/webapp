@@ -5,7 +5,6 @@ import "./globals.css";
 import ReduxProvider from "@/components/ReduxProvider";
 import { AppointmentProvider } from "@/context/AppointmentContext";
 import { Toaster } from "@/components/ui/sonner";
-import DemoSecretGate from "@/components/DemoSecretGate";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -71,9 +70,7 @@ export default function RootLayout({
               className={`${geistSans.variable} ${geistMono.variable} antialiased`}
               suppressHydrationWarning
             >
-              <DemoSecretGate>
-                {children}
-              </DemoSecretGate>
+              {children}
               <Toaster />
             </body>
           </html>

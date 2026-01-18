@@ -102,7 +102,7 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
   };
 
   const handleDetailsSubmit = () => {
-    if (!guestName || !guestEmail || !guestPhone || !reason) {
+    if (!guestName || !guestEmail || !reason) {
       setError("Please fill in all required fields");
       return;
     }
@@ -114,11 +114,12 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
       return;
     }
 
-    // Basic phone validation
-    const phoneRegex = /^\d{10,15}$/;
-    if (!phoneRegex.test(guestPhone.replace(/\D/g, ''))) {
-      setError("Please enter a valid phone number (10-15 digits)");
-      return;
+    if (guestPhone) {
+      const phoneRegex = /^\d{10,15}$/;
+      if (!phoneRegex.test(guestPhone.replace(/\D/g, ''))) {
+        setError("Please enter a valid phone number (10-15 digits)");
+        return;
+      }
     }
 
     handleCreateAppointment(); // Create appointment without payment
@@ -388,12 +389,12 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
               </div>
               
               <div>
-                <Label htmlFor="guestPhone">Phone *</Label>
+                <Label htmlFor="guestPhone">Phone</Label>
                 <Input
                   id="guestPhone"
                   value={guestPhone}
                   onChange={(e) => setGuestPhone(e.target.value)}
-                  placeholder="Enter phone number"
+                  placeholder="Enter phone number (optional)"
                 />
               </div>
               

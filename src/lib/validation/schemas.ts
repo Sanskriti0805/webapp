@@ -1,20 +1,95 @@
 import * as z from 'zod'
 
+// ============================================================================
+// SECURITY VALIDATION HELPERS
+// ============================================================================
+
+/**
+ * SQL injection pattern detector for validation
+ * Only detects actual attack patterns, not just keywords
+ * (e.g., "Please update the records" is allowed, but "'; DROP TABLE --" is not)
+ */
+const containsSqlInjection = (value: string): boolean => {
+  const patterns = [
+    // Classic injection with quotes
+    /['"`]\s*(OR|AND)\s+['"`\d]/i,
+    // Union-based injection
+    /\bUNION\s+(ALL\s+)?SELECT\b/i,
+    // Comment after quote (attack pattern)
+    /['"`]\s*(--|#|\/\*)/,
+    // Stacked dangerous commands
+    /;\s*(DROP|DELETE|TRUNCATE)\s/i,
+    // Boolean tautologies
+    /\bOR\s+1\s*=\s*1\b/i,
+    /'\s*OR\s*'[^']*'\s*=\s*'/i,
+  ]
+  return patterns.some(pattern => pattern.test(value))
+}
+
+/**
+ * XSS pattern detector for validation
+ */
+const containsXss = (value: string): boolean => {
+  const patterns = [
+    /<script/i,
+    /javascript:/i,
+    /on\w+\s*=/i,
+    /<iframe/i,
+  ]
+  return patterns.some(pattern => pattern.test(value))
+}
+
+/**
+ * Safe string validator - blocks SQL injection and XSS
+ */
+const safeString = z.string().refine(
+  (val) => !containsSqlInjection(val) && !containsXss(val),
+  { message: 'Input contains invalid characters' }
+)
+
+/**
+ * Safe ID validator - only alphanumeric, hyphen, underscore
+ */
+const safeId = z.string()
+  .min(1, 'ID is required')
+  .max(50, 'ID is too long')
+  .regex(/^[a-zA-Z0-9_-]+$/, 'Invalid ID format')
+
+// ============================================================================
+// USER REGISTRATION SCHEMAS
+// ============================================================================
+
 // User registration schemas
 export const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  email: z.string()
+    .email('Please enter a valid email address')
+    .max(255, 'Email is too long')
+    .refine((val) => !containsSqlInjection(val), { message: 'Invalid email' }),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password is too long'),
   rememberMe: z.boolean().optional(),
 })
 
 export const registerSchema = z
   .object({
-    firstName: z.string().min(2, 'First name must be at least 2 characters'),
-    lastName: z.string().min(2, 'Last name must be at least 2 characters'),
-    email: z.string().email('Please enter a valid email address'),
-    phone: z.string().min(10, 'Please enter a valid phone number'),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
-    confirmPassword: z.string().min(8, 'Please confirm your password'),
+    firstName: safeString.pipe(z.string().min(2, 'First name must be at least 2 characters').max(100)),
+    lastName: safeString.pipe(z.string().min(2, 'Last name must be at least 2 characters').max(100)),
+    email: z.string()
+      .email('Please enter a valid email address')
+      .max(255)
+      .refine((val) => !containsSqlInjection(val), { message: 'Invalid email' }),
+    phone: z.string()
+      .min(10, 'Please enter a valid phone number')
+      .max(20)
+      .regex(/^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]*$/, 'Invalid phone format'),
+    password: z.string()
+      .min(8, 'Password must be at least 8 characters')
+      .max(128)
+      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
+      .regex(/[0-9]/, 'Password must contain at least one number'),
+    confirmPassword: z.string().min(8, 'Please confirm your password').max(128),
     terms: z.boolean().refine((val) => val === true, {
       message: 'You must agree to the terms and conditions',
     }),
@@ -79,17 +154,17 @@ export const doctorRegistrationSchema = z.object({
 
 // Appointment booking schema
 export const appointmentBookingSchema = z.object({
-  patientId: z.string().optional(),
-  doctorId: z.string().min(1, 'Doctor ID is required'),
+  patientId: safeId.optional(),
+  doctorId: safeId,
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format'),
   startTime: z.string().regex(/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid time format'),
   endTime: z.string().regex(/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid time format'),
-  reason: z.string().min(1, 'Reason is required'),
-  symptoms: z.string().optional(),
+  reason: safeString.pipe(z.string().min(1, 'Reason is required').max(1000)),
+  symptoms: safeString.pipe(z.string().max(2000)).optional(),
   type: z.enum(['consultation', 'follow-up', 'emergency']).default('consultation'),
-  paymentAmount: z.number().optional(),
-  stripeSessionId: z.string().optional(),
-  stripePaymentIntentId: z.string().optional(),
+  paymentAmount: z.number().min(0).max(100000).optional(),
+  stripeSessionId: z.string().max(500).optional(),
+  stripePaymentIntentId: z.string().max(500).optional(),
   mode: z.enum(['physical', 'video']).default('physical'),
 })
 
@@ -97,7 +172,7 @@ export const appointmentBookingSchema = z.object({
 export const guestAppointmentSchema = appointmentBookingSchema.extend({
   guestName: z.string().min(2, 'Guest name is required'),
   guestEmail: z.string().email('Please enter a valid email address'),
-  guestPhone: z.string().min(10, 'Please enter a valid phone number'),
+  guestPhone: z.string().min(10, 'Please enter a valid phone number').optional().or(z.literal('')),
 })
 
 // Payment schema
@@ -116,19 +191,24 @@ export const paymentSchema = z.object({
   mode: z.enum(['physical', 'video']).default('physical'),
 })
 
-// API query schemas
+// API query schemas - with security validation
 export const doctorQuerySchema = z.object({
-  specialty: z.string().optional(),
+  specialty: safeString.pipe(z.string().max(100)).optional(),
   limit: z.number().min(1).max(100).optional(),
-  offset: z.number().min(0).optional(),
+  offset: z.number().min(0).max(10000).optional(),
 })
 
 export const appointmentQuerySchema = z.object({
-  patientId: z.string().nullable().optional(),
-  doctorId: z.string().nullable().optional(),
+  patientId: safeId.nullable().optional(),
+  doctorId: safeId.nullable().optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format').nullable().optional(),
   status: z.enum(['scheduled', 'completed', 'cancelled', 'no-show']).nullable().optional(),
 })
+
+// ============================================================================
+// EXPORTED SECURITY HELPERS
+// ============================================================================
+export { containsSqlInjection, containsXss, safeString, safeId }
 
 // Role selection schema
 export const roleSelectionSchema = z.object({

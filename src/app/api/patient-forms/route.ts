@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { currentUser } from '@clerk/nextjs/server'
+import { cookies } from 'next/headers'
 import { prisma } from '@/lib/db/prisma'
+import { currentUser } from '@clerk/nextjs/server'
 
 // Set timeout to 30 seconds to prevent data loss
 export const maxDuration = 30
@@ -19,19 +20,6 @@ export async function GET(request: NextRequest) {
 
     // TODO: Re-enable proper staff role validation once staff records are finalized.
     // TEMPORARY: Allow all Clerk-authenticated users to access patient forms
-    /* ORIGINAL CODE - COMMENTED OUT FOR TEMPORARY ACCESS
-    // Check if user is staff
-    const staff = await prisma.staff.findUnique({
-      where: { clerkUserId: user.id }
-    })
-
-    if (!staff) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Staff only' },
-        { status: 403 }
-      )
-    }
-    */
 
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status')
@@ -85,9 +73,8 @@ const validateFormData = (data: any): { valid: boolean; errors: string[] } => {
     }
   }
 
-  if (!data.phone || typeof data.phone !== 'string') {
-    errors.push('Valid phone number is required')
-  }
+  // Phone is optional - patients can choose not to provide it
+  // Just email is required for primary identification
 
   if (!data.dateOfBirth) {
     errors.push('Date of birth is required')
@@ -102,26 +89,15 @@ const validateFormData = (data: any): { valid: boolean; errors: string[] } => {
 
 /**
  * Submit patient form
- * REQUIRES AUTHENTICATION - No guest users allowed
- * Patient profile must exist (created in basic profile step)
+ * Supports both authenticated patients and guest users
  */
 export async function POST(request: NextRequest) {
   try {
-    // Check authentication FIRST
-    const user = await currentUser()
-    if (!user) {
-      console.warn('[PATIENT-FORM] Unauthenticated user attempted to submit form')
-      return NextResponse.json(
-        { 
-          success: false,
-          error: 'Authentication required. Please sign in to submit a patient form.',
-          requiresAuth: true 
-        },
-        { status: 401 }
-      )
-    }
+    // Check for patient session (custom auth)
+    const cookieStore = await cookies()
+    const patientSessionId = cookieStore.get('patient_session')?.value
 
-    console.log(`[PATIENT-FORM] Processing form for authenticated user: ${user.id}`)
+    console.log(`[PATIENT-FORM] Processing form submission (Patient Session: ${patientSessionId ? 'Yes' : 'No'})`)
 
     // Parse request body
     let formData: any
@@ -152,71 +128,139 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Patient profile MUST exist
-    const patient = await prisma.patient.findUnique({
-      where: { clerkUserId: user.id }
-    })
-    
-    if (!patient) {
-      console.warn(`[PATIENT-FORM] Patient profile not found for user: ${user.id}`)
-      return NextResponse.json(
-        { 
-          success: false,
-          error: 'Patient profile not found. Please complete your basic profile first.',
-          requiresProfileCreation: true 
-        },
-        { status: 400 }
-      )
-    }
-    
-    const patientId = patient.id
-    console.log(`[PATIENT-FORM] Form linked to patient: ${patientId}`)
-    
-    // Update patient record with latest form data (keeps info current)
-    try {
-      await prisma.patient.update({
-        where: { id: patient.id },
-        data: {
-          // Update contact info if changed
-          name: formData.name.trim(),
-          email: formData.email.trim().toLowerCase(),
-          phone: formData.phone.trim(),
-          // Update extended fields
-          street: formData.street || patient.street,
-          city: formData.city || patient.city,
-          state: formData.state || patient.state,
-          zipCode: formData.zipCode || patient.zipCode,
-          emergencyContactName: formData.emergencyContactName || patient.emergencyContactName,
-          emergencyContactPhone: formData.emergencyContactPhone || patient.emergencyContactPhone,
-          emergencyContactRelationship: formData.emergencyContactRelationship || patient.emergencyContactRelationship,
-          // Update arrays if provided
-          medicalHistory: formData.medicalHistory && formData.medicalHistory.length > 0 
-            ? formData.medicalHistory 
-            : patient.medicalHistory,
-          allergies: formData.allergies && formData.allergies.length > 0 
-            ? formData.allergies 
-            : patient.allergies,
-          currentMedications: formData.currentMedications && formData.currentMedications.length > 0 
-            ? formData.currentMedications 
-            : patient.currentMedications,
-          insuranceProvider: formData.insuranceProvider || patient.insuranceProvider,
-          insurancePolicyNumber: formData.insurancePolicyNumber || patient.insurancePolicyNumber,
-          insuranceGroupNumber: formData.insuranceGroupNumber || patient.insuranceGroupNumber,
-        }
+    let patientId: string | null = null
+
+    // If patient is authenticated, link to their account
+    if (patientSessionId) {
+      const patient = await prisma.patient.findUnique({
+        where: { id: patientSessionId }
       })
       
-      console.log(`[PATIENT-FORM] Patient record updated: ${patient.id}`)
-    } catch (updateError) {
-      console.error('[PATIENT-FORM] Failed to update patient record:', updateError)
-      // Continue with form submission even if update fails
+      if (patient) {
+        patientId = patient.id
+        console.log(`[PATIENT-FORM] Form linked to authenticated patient: ${patientId}`)
+        
+        // Update patient record with latest form data
+        try {
+          await prisma.patient.update({
+            where: { id: patient.id },
+            data: {
+              name: formData.name.trim(),
+              email: formData.email.trim().toLowerCase(),
+              phone: formData.phone?.trim() || patient.phone,
+              dateOfBirth: new Date(formData.dateOfBirth),
+              gender: formData.gender,
+              street: formData.street || patient.street,
+              city: formData.city || patient.city,
+              state: formData.state || patient.state,
+              zipCode: formData.zipCode || patient.zipCode,
+              emergencyContactName: formData.emergencyContactName || patient.emergencyContactName,
+              emergencyContactPhone: formData.emergencyContactPhone || patient.emergencyContactPhone,
+              emergencyContactRelationship: formData.emergencyContactRelationship || patient.emergencyContactRelationship,
+              medicalHistory: formData.medicalHistory && formData.medicalHistory.length > 0 
+                ? formData.medicalHistory 
+                : patient.medicalHistory,
+              allergies: formData.allergies && formData.allergies.length > 0 
+                ? formData.allergies 
+                : patient.allergies,
+              currentMedications: formData.currentMedications && formData.currentMedications.length > 0 
+                ? formData.currentMedications 
+                : patient.currentMedications,
+              insuranceProvider: formData.insuranceProvider || patient.insuranceProvider,
+              insurancePolicyNumber: formData.insurancePolicyNumber || patient.insurancePolicyNumber,
+              insuranceGroupNumber: formData.insuranceGroupNumber || patient.insuranceGroupNumber,
+              consentToAlerts: formData.consentToAlerts !== undefined ? formData.consentToAlerts : patient.consentToAlerts,
+            }
+          })
+          
+          console.log(`[PATIENT-FORM] Patient record updated: ${patient.id}`)
+        } catch (updateError) {
+          console.error('[PATIENT-FORM] Failed to update patient record:', updateError)
+        }
+      }
+    } else {
+      // Guest user - try to find or create patient record
+      console.log('[PATIENT-FORM] Processing as guest user')
+      
+      // Check if patient exists with this email or phone
+      const orConditions: Array<{ email: string } | { phone: string }> = [
+        { email: formData.email.trim().toLowerCase() },
+      ]
+      // Only search by phone if provided
+      if (formData.phone?.trim()) {
+        orConditions.push({ phone: formData.phone.trim() })
+      }
+      
+      const existingPatient = await prisma.patient.findFirst({
+        where: {
+          OR: orConditions,
+        },
+      })
+
+      if (existingPatient) {
+        patientId = existingPatient.id
+        console.log(`[PATIENT-FORM] Found existing patient record: ${patientId}`)
+        
+        // Update existing patient record
+        try {
+          await prisma.patient.update({
+            where: { id: existingPatient.id },
+            data: {
+              name: formData.name.trim(),
+              dateOfBirth: formData.dateOfBirth ? new Date(formData.dateOfBirth) : existingPatient.dateOfBirth,
+              gender: formData.gender || existingPatient.gender,
+              street: formData.street || existingPatient.street,
+              city: formData.city || existingPatient.city,
+              state: formData.state || existingPatient.state,
+              zipCode: formData.zipCode || existingPatient.zipCode,
+              emergencyContactName: formData.emergencyContactName || existingPatient.emergencyContactName,
+              emergencyContactPhone: formData.emergencyContactPhone || existingPatient.emergencyContactPhone,
+              emergencyContactRelationship: formData.emergencyContactRelationship || existingPatient.emergencyContactRelationship,
+              consentToAlerts: formData.consentToAlerts !== undefined ? formData.consentToAlerts : existingPatient.consentToAlerts,
+            }
+          })
+        } catch (updateError) {
+          console.error('[PATIENT-FORM] Failed to update existing patient:', updateError)
+        }
+      } else {
+        // Create new patient record for guest
+        try {
+          const newPatient = await prisma.patient.create({
+            data: {
+              name: formData.name.trim(),
+              email: formData.email.trim().toLowerCase(),
+              phone: formData.phone?.trim() || null,
+              dateOfBirth: formData.dateOfBirth ? new Date(formData.dateOfBirth) : null,
+              gender: formData.gender || null,
+              street: formData.street || null,
+              city: formData.city || null,
+              state: formData.state || null,
+              zipCode: formData.zipCode || null,
+              emergencyContactName: formData.emergencyContactName || null,
+              emergencyContactPhone: formData.emergencyContactPhone || null,
+              emergencyContactRelationship: formData.emergencyContactRelationship || null,
+              consentToAlerts: formData.consentToAlerts || false,
+              medicalHistory: [],
+              allergies: [],
+              currentMedications: [],
+              type: 'guest',
+            },
+          })
+          
+          patientId = newPatient.id
+          console.log(`[PATIENT-FORM] Created new patient record: ${patientId}`)
+        } catch (createError) {
+          console.error('[PATIENT-FORM] Failed to create patient record:', createError)
+        }
+      }
     }
     
-    // Create form submission (snapshot of current state)
+    // Create form submission
     const submission = await prisma.patientFormSubmission.create({
       data: {
         name: formData.name.trim(),
         email: formData.email.trim().toLowerCase(),
-        phone: formData.phone.trim(),
+        phone: formData.phone?.trim() || null,
         dateOfBirth: new Date(formData.dateOfBirth),
         gender: formData.gender,
         street: formData.street?.trim() || null,
@@ -233,24 +277,23 @@ export async function POST(request: NextRequest) {
         insurancePolicyNumber: formData.insurancePolicyNumber?.trim() || null,
         insuranceGroupNumber: formData.insuranceGroupNumber?.trim() || null,
         status: 'pending',
-        // Link to patient record (always exists for authenticated users)
-        patient: {
+        patient: patientId ? {
           connect: { id: patientId }
-        }
+        } : undefined
       },
       include: {
-        patient: {
+        patient: patientId ? {
           select: {
             id: true,
             name: true,
             email: true,
             type: true
           }
-        }
+        } : false
       }
     })
 
-    console.log(`[PATIENT-FORM] Form submission created: ${submission.id} (linked to patient: ${patientId})`)
+    console.log(`[PATIENT-FORM] Form submission created: ${submission.id}${patientId ? ` (linked to patient: ${patientId})` : ' (no patient link)'}`)
 
     return NextResponse.json({
       success: true,
@@ -281,4 +324,3 @@ export async function POST(request: NextRequest) {
     )
   }
 }
-

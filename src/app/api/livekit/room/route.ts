@@ -13,8 +13,9 @@ function getRoomClient(): RoomServiceClient | null {
 
 export async function POST(request: NextRequest) {
   try {
+   
     const { roomName, appointmentId, maxParticipants = 10 } = await request.json();
-
+    console.log('Creating room ',roomName,appointmentId,maxParticipants);
     if (!roomName) {
       return NextResponse.json(
         { error: 'roomName is required' },
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const roomName = searchParams.get('roomName');
+    console.log('Fetching room ',roomName,' ',searchParams);
 
     if (!roomName) {
       // List all rooms
