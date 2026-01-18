@@ -59,6 +59,7 @@ const categoryOptions = [
   { value: "lab_result", label: "Lab Result", icon: FileText },
   { value: "prescription", label: "Prescription", icon: FileText },
   { value: "imaging", label: "Imaging (X-ray, MRI, etc.)", icon: FileImage },
+  { value: "dicom", label: "DICOM Image", icon: FileImage },
   { value: "insurance", label: "Insurance Document", icon: File },
   { value: "other", label: "Other", icon: File },
 ];
@@ -140,21 +141,30 @@ export default function PatientDocumentsPage() {
       'image/webp',
       'text/plain',
       'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/dicom',
+      'application/octet-stream', 
     ];
 
-    if (!allowedTypes.includes(file.type)) {
-      toast.error("File type not allowed. Please upload PDF, images, or documents.");
+    const fileExtension = file.name.split('.').pop()?.toLowerCase();
+    const isDicomFile = fileExtension === 'dcm' || fileExtension === 'dicom';
+
+    if (!allowedTypes.includes(file.type) && !isDicomFile) {
+      toast.error("File type not allowed. Please upload PDF, images, documents, or DICOM files.");
       return;
     }
 
-    const maxSize = 50 * 1024 * 1024; // 50MB
+    const maxSize = isDicomFile ? 100 * 1024 * 1024 : 50 * 1024 * 1024;
     if (file.size > maxSize) {
-      toast.error("File too large. Maximum size is 50MB.");
+      toast.error(`File too large. Maximum size is ${isDicomFile ? '100MB' : '50MB'}.`);
       return;
     }
 
-    setUploadData(prev => ({ ...prev, file }));
+    if (isDicomFile) {
+      setUploadData(prev => ({ ...prev, file, category: 'dicom' }));
+    } else {
+      setUploadData(prev => ({ ...prev, file }));
+    }
   };
 
   const handleUpload = async () => {
@@ -166,6 +176,11 @@ export default function PatientDocumentsPage() {
     setUploading(true);
 
     try {
+      // Determine MIME type - browsers may not recognize DICOM files
+      const fileExtension = uploadData.file.name.split('.').pop()?.toLowerCase();
+      const isDicom = fileExtension === 'dcm' || fileExtension === 'dicom';
+      const mimeType = uploadData.file.type || (isDicom ? 'application/dicom' : 'application/octet-stream');
+
       // Step 1: Get presigned URL
       const metadataResponse = await fetch("/api/patient/documents", {
         method: "POST",
@@ -173,7 +188,7 @@ export default function PatientDocumentsPage() {
         body: JSON.stringify({
           fileName: uploadData.file.name,
           fileSize: uploadData.file.size,
-          mimeType: uploadData.file.type,
+          mimeType: mimeType,
           category: uploadData.category,
           description: uploadData.description,
         }),
@@ -190,7 +205,7 @@ export default function PatientDocumentsPage() {
         method: "PUT",
         body: uploadData.file,
         headers: {
-          "Content-Type": uploadData.file.type,
+          "Content-Type": mimeType,
         },
       });
 
@@ -354,7 +369,7 @@ export default function PatientDocumentsPage() {
                   ref={fileInputRef}
                   type="file"
                   className="hidden"
-                  accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx,.dcm,.dicom"
                   onChange={(e) => {
                     if (e.target.files?.[0]) {
                       handleFileSelect(e.target.files[0]);
@@ -383,7 +398,7 @@ export default function PatientDocumentsPage() {
                   <div className="space-y-2">
                     <Upload className="h-10 w-10 text-gray-400 mx-auto" />
                     <p className="font-medium text-gray-700">Drop your file here or click to browse</p>
-                    <p className="text-sm text-gray-500">PDF, Images, Documents up to 50MB</p>
+                    <p className="text-sm text-gray-500">PDF, Images, Documents up to 50MB • DICOM files up to 100MB</p>
                   </div>
                 )}
               </div>

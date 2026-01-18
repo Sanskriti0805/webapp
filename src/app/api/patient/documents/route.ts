@@ -113,18 +113,22 @@ export async function POST(request: NextRequest) {
       'image/webp',
       'text/plain',
       'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/dicom',
+      'application/octet-stream', 
     ];
 
-    if (!allowedTypes.includes(mimeType)) {
+    const fileExt = fileName.split('.').pop()?.toLowerCase();
+    const isDicomFile = fileExt === 'dcm' || fileExt === 'dicom';
+
+    if (!allowedTypes.includes(mimeType) && !isDicomFile) {
       return NextResponse.json(
-        { success: false, error: `File type not allowed. Allowed types: PDF, JPEG, PNG, WEBP, TXT, DOC, DOCX` },
+        { success: false, error: `File type not allowed. Allowed types: PDF, JPEG, PNG, WEBP, TXT, DOC, DOCX, DICOM` },
         { status: 400 }
       );
     }
 
-    // Validate file size (50MB limit)
-    const maxSize = 50 * 1024 * 1024;
+    const maxSize = isDicomFile ? 100 * 1024 * 1024 : 50 * 1024 * 1024;
     if (fileSize > maxSize) {
       return NextResponse.json(
         { success: false, error: `File too large. Maximum size: 50MB` },
