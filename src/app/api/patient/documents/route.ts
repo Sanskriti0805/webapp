@@ -5,9 +5,9 @@ import AWS from 'aws-sdk';
 
 // AWS S3 Configuration
 const s3Config = {
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'AKIAWFIPSVCNIHZE2T3M',
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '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',
-  region: process.env.AWS_REGION || 'ap-south-1',
+  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+  region: process.env.AWS_REGION,
 };
 
 const s3 = new AWS.S3(s3Config);
