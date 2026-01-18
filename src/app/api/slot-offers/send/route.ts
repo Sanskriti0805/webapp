@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/db/prisma';
-import { sendSlotOptionsMessage, SlotOption } from '@/lib/twilio-client';
+import { sendSlotOptionsMessage, SlotOption } from '@/lib/whatsapp-client';
 
 export async function POST(request: NextRequest) {
   try {
@@ -37,6 +37,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!patientForm.phone || !patientForm.name) {
+      return NextResponse.json(
+        { error: 'Patient form is missing phone number or name' },
+        { status: 400 }
+      );
+    }
+
     // Fetch doctor
     const doctor = await prisma.doctor.findUnique({
       where: { id: doctorId },
@@ -65,7 +72,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Send SMS via Twilio
+    // Send WhatsApp message
     const smsResult = await sendSlotOptionsMessage(
       patientForm.phone,
       patientForm.name,
@@ -75,22 +82,22 @@ export async function POST(request: NextRequest) {
     );
 
     if (!smsResult.success) {
-      // If SMS fails, delete the slot offer and return error
+      // If WhatsApp message fails, delete the slot offer and return error
       await prisma.slotOffer.delete({
         where: { id: slotOffer.id },
       });
 
       return NextResponse.json(
-        { error: smsResult.error || 'Failed to send SMS' },
+        { error: smsResult.error || 'Failed to send WhatsApp message' },
         { status: 500 }
       );
     }
 
-    // Update slot offer with Twilio message SID
+    // Update slot offer with WhatsApp message ID
     await prisma.slotOffer.update({
       where: { id: slotOffer.id },
       data: {
-        twilioMessageSid: smsResult.messageSid,
+        messageId: smsResult.messageSid,
       },
     });
 

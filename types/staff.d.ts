@@ -58,7 +58,7 @@ interface SlotOffer {
   slots: SlotOption[]
   status: 'pending' | 'confirmed' | 'expired' | 'booked'
   patientConfirmedSlot: SlotOption | null
-  twilioMessageSid?: string | null
+  messageId?: string | null
   sentAt: Date
   confirmedAt: Date | null
   expiresAt: Date

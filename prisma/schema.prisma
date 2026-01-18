@@ -53,7 +53,7 @@ model Patient {
   clerkUserId                  String?                 @unique
   name                         String
   email                        String                  @unique
-  phone                        String?                  @unique
+  phone                        String?                 @unique
   dateOfBirth                  DateTime?
   gender                       String?
   street                       String?
@@ -271,12 +271,12 @@ model SlotOffer {
   slots                Json
   status               String                @default("pending")
   patientConfirmedSlot Json?
-  twilioMessageSid     String?
   sentAt               DateTime              @default(now())
   confirmedAt          DateTime?
   expiresAt            DateTime
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
+  messageId            String?
   doctor               Doctor                @relation(fields: [doctorId], references: [id])
   patientForm          PatientFormSubmission @relation(fields: [patientFormId], references: [id], onDelete: Cascade)
 

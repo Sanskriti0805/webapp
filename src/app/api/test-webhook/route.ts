@@ -1,27 +1,69 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// Test endpoint to simulate Twilio webhook
+// Test endpoint to simulate WhatsApp webhook for local testing
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { phone, message } = body;
 
-    // Simulate Twilio webhook format
-    const formData = new FormData();
-    formData.append('Body', message || '1');
-    formData.append('From', phone || '+13604043153');
+    // Simulate WhatsApp webhook format (Meta Cloud API structure)
+    const whatsappPayload = {
+      object: 'whatsapp_business_account',
+      entry: [
+        {
+          id: 'BUSINESS_ACCOUNT_ID',
+          changes: [
+            {
+              value: {
+                messaging_product: 'whatsapp',
+                metadata: {
+                  display_phone_number: '15551234567',
+                  phone_number_id: 'PHONE_NUMBER_ID',
+                },
+                contacts: [
+                  {
+                    profile: {
+                      name: 'Test User',
+                    },
+                    wa_id: (phone || '+13604043153').replace(/[^\d]/g, ''),
+                  },
+                ],
+                messages: [
+                  {
+                    from: (phone || '+13604043153').replace(/[^\d]/g, ''),
+                    id: 'wamid.TEST' + Date.now(),
+                    timestamp: Math.floor(Date.now() / 1000).toString(),
+                    type: 'text',
+                    text: {
+                      body: message || '1',
+                    },
+                  },
+                ],
+              },
+              field: 'messages',
+            },
+          ],
+        },
+      ],
+    };
 
-    // Call the actual webhook
-    const webhookResponse = await fetch('http://localhost:3000/api/sms-webhook', {
+    // Get the base URL from the request
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+    // Call the actual WhatsApp webhook
+    const webhookResponse = await fetch(`${baseUrl}/api/whatsapp-webhook`, {
       method: 'POST',
-      body: formData,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(whatsappPayload),
     });
 
-    const responseText = await webhookResponse.text();
+    const responseJson = await webhookResponse.json();
 
     return NextResponse.json({
       success: true,
-      webhookResponse: responseText,
+      webhookResponse: responseJson,
       status: webhookResponse.status,
     });
 
@@ -36,4 +78,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-
