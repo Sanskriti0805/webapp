@@ -22,8 +22,8 @@ const isDoctorRoute = (req: NextRequest) => {
 }
 
 export default clerkMiddleware(async (auth, req) => {
-  // Allow Twilio webhook without authentication
-  if (req.nextUrl.pathname.startsWith('/api/webhooks/twilio')) {
+  // Allow WhatsApp webhook without authentication
+  if (req.nextUrl.pathname.startsWith('/api/whatsapp-webhook')) {
     return NextResponse.next()
   }
   

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/db/prisma';
-import { sendBookingConfirmation, SlotOption } from '@/lib/twilio-client';
+import { sendBookingConfirmation, SlotOption } from '@/lib/whatsapp-client';
 import { sanitizeId } from '@/lib/security/input-sanitizer';
 import { withRateLimit, RATE_LIMIT_CONFIGS } from '@/lib/security/rate-limiter';
 
