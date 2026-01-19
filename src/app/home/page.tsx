@@ -32,54 +32,54 @@ const features = [
     title: "Voice-to-Text Documentation",
     description:
       "Speech recognition technology converts spoken consultations into written notes, allowing doctors to focus on patient care.",
-    gradient: "from-blue-500 via-indigo-500 to-purple-600",
-    bgGradient: "from-blue-50 to-indigo-100",
-    iconColor: "from-blue-600 to-indigo-600",
+    bgColor: "bg-blue-600",
+    iconColor: "bg-blue-600",
+    textColor: "text-slate-800",
   },
   {
     icon: Calendar,
     title: "Appointment Management",
     description:
       "Streamlined scheduling system with automated SMS reminders to help reduce missed appointments and optimize clinic capacity.",
-    gradient: "from-emerald-500 via-teal-500 to-cyan-600",
-    bgGradient: "from-emerald-50 to-teal-100",
-    iconColor: "from-emerald-600 to-teal-600",
+    bgColor: "bg-teal-600",
+    iconColor: "bg-teal-600",
+    textColor: "text-slate-800",
   },
   {
     icon: BarChart3,
     title: "Analytics Dashboard",
     description:
       "Comprehensive dashboard providing insights into patient flow, appointments, and clinic operations for informed decision-making.",
-    gradient: "from-orange-500 via-amber-500 to-yellow-500",
-    bgGradient: "from-orange-50 to-amber-100",
-    iconColor: "from-orange-600 to-amber-600",
+    bgColor: "bg-orange-600",
+    iconColor: "bg-orange-600",
+    textColor: "text-slate-800",
   },
   {
     icon: Video,
     title: "Video Consultations",
     description:
       "Integrated telemedicine capabilities enabling remote patient consultations with secure, high-quality video communication.",
-    gradient: "from-indigo-500 via-blue-500 to-cyan-500",
-    bgGradient: "from-indigo-50 to-blue-100",
-    iconColor: "from-indigo-600 to-blue-600",
+    bgColor: "bg-indigo-600",
+    iconColor: "bg-indigo-600",
+    textColor: "text-slate-800",
   },
   {
     icon: FileText,
     title: "Secure Medical Records",
     description:
       "HIPAA-compliant digital record management with encrypted storage and organized patient information access.",
-    gradient: "from-pink-500 via-rose-500 to-red-500",
-    bgGradient: "from-pink-50 to-rose-100",
-    iconColor: "from-pink-600 to-rose-600",
+    bgColor: "bg-rose-600",
+    iconColor: "bg-rose-600",
+    textColor: "text-slate-800",
   },
   {
     icon: Users,
     title: "Patient Portal",
     description:
       "Easy-to-use patient interface for appointment booking, SMS communication, and accessing medical information.",
-    gradient: "from-purple-500 via-violet-500 to-fuchsia-600",
-    bgGradient: "from-purple-50 to-violet-100",
-    iconColor: "from-purple-600 to-violet-600",
+    bgColor: "bg-purple-600",
+    iconColor: "bg-purple-600",
+    textColor: "text-slate-800",
   },
 ];
 
@@ -159,14 +159,9 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
             <Link href="/home" className="flex items-center space-x-3 group">
-              <motion.div
-                whileHover={{ scale: 1.1, rotate: 360 }}
-                transition={{ duration: 0.6 }}
-                className="relative"
-              >
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full blur-lg opacity-50 group-hover:opacity-75 transition-opacity" />
+              <div className="relative">
                 <Logo size="sm" />
-              </motion.div>
+              </div>
             </Link>
             <div className="flex items-center space-x-4">
               <Link href="/privacy-policy">
@@ -175,20 +170,17 @@ export default function LandingPage() {
                 </Button>
               </Link>
               <Link href="/book">
-                <Button variant="outline" size="sm" className="hidden md:inline-flex border-2 border-blue-500/50 text-blue-600 hover:bg-blue-50 hover:border-blue-600 shadow-lg shadow-blue-100/50">
+                <Button variant="outline" size="sm" className="hidden md:inline-flex border-2 border-blue-500 text-blue-600 hover:bg-blue-50">
                   Book Appointment
                 </Button>
               </Link>
               <Link href="/doctor/sign-in">
                 <Button
                   size="sm"
-                  className="relative group bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:shadow-2xl hover:shadow-blue-500/50 transition-all duration-300 border-0"
+                  className="bg-blue-600 hover:bg-blue-700 text-white"
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-500 opacity-0 group-hover:opacity-100 blur-lg transition-opacity" />
-                  <div className="relative flex items-center">
-                    <Stethoscope className="h-4 w-4 mr-2" />
-                    Provider Portal
-                  </div>
+                  <Stethoscope className="h-4 w-4 mr-2" />
+                  Provider Portal
                 </Button>
               </Link>
             </div>
@@ -210,17 +202,12 @@ export default function LandingPage() {
               transition={{ duration: 0.8 }}
               className="flex justify-center"
             >
-              <div className="group relative inline-flex items-center space-x-3 px-8 py-4 rounded-full border-2 border-blue-300/50 bg-gradient-to-r from-white/80 to-blue-50/80 backdrop-blur-xl hover:border-blue-400/70 hover:shadow-xl hover:shadow-blue-200/50 transition-all duration-300">
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/10 to-indigo-500/10 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
-                <motion.div animate={{ rotate: 360 }} transition={{ duration: 3, repeat: Infinity, ease: "linear" }}>
-                  <Sparkles className="h-5 w-5 text-blue-600" />
-                </motion.div>
+              <div className="inline-flex items-center space-x-3 px-8 py-4 rounded-full border-2 border-blue-300/50 bg-gradient-to-r from-white/80 to-blue-50/80 backdrop-blur-xl">
+                <Sparkles className="h-5 w-5 text-blue-600" />
                 <span className="text-sm font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent">
                   Modern Healthcare Management Platform
                 </span>
-                <motion.div animate={{ scale: [1, 1.2, 1] }} transition={{ duration: 2, repeat: Infinity }}>
-                  <Zap className="h-5 w-5 text-indigo-600" />
-                </motion.div>
+                <Zap className="h-5 w-5 text-indigo-600" />
               </div>
             </motion.div>
 
@@ -246,11 +233,8 @@ export default function LandingPage() {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.8, delay: 0.5 }}
                 >
-                  <span className="relative inline-block">
-                    <span className="absolute inset-0 bg-gradient-to-r from-blue-500 via-indigo-600 to-purple-600 blur-2xl opacity-30" />
-                    <span className="relative bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                      Clinical Care
-                    </span>
+                  <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                    Clinical Care
                   </span>
                 </motion.span>
               </h1>
@@ -275,25 +259,17 @@ export default function LandingPage() {
               <Link href="/book">
                 <Button
                   size="lg"
-                  className="group relative px-12 py-8 text-xl font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:shadow-2xl hover:shadow-blue-500/50 transition-all duration-300 border-0"
+                  className="px-12 py-8 text-xl font-bold bg-blue-600 hover:bg-blue-700 text-white"
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-500 opacity-0 group-hover:opacity-100 blur-xl transition-opacity" />
-                  <div className="relative flex items-center">
-                    Book an Appointment
-                    <motion.div
-                      animate={{ x: [0, 5, 0] }}
-                      transition={{ duration: 1.5, repeat: Infinity }}
-                    >
-                      <ArrowRight className="ml-2 h-6 w-6" />
-                    </motion.div>
-                  </div>
+                  Book an Appointment
+                  <ArrowRight className="ml-2 h-6 w-6" />
                 </Button>
               </Link>
               <Link href="/doctor/sign-up">
                 <Button
                   size="lg"
                   variant="outline"
-                  className="px-12 py-8 text-xl border-2 border-blue-500/50 text-blue-600 hover:bg-blue-50 hover:border-blue-600 backdrop-blur-xl shadow-xl shadow-blue-100/50"
+                  className="px-12 py-8 text-xl border-2 border-blue-500 text-blue-600 hover:bg-blue-50"
                 >
                   Join as Provider
                   <ChevronRight className="ml-2 h-6 w-6" />
@@ -346,43 +322,24 @@ export default function LandingPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1, duration: 0.8 }}
-                whileHover={{ y: -12, rotateX: 5, rotateY: 5 }}
+                whileHover={{ y: -8 }}
                 className="group relative"
-                style={{ perspective: "1000px" }}
               >
-                {/* Glow Effect */}
-                <div className={`absolute -inset-1 bg-gradient-to-r ${feature.gradient} opacity-0 group-hover:opacity-30 blur-2xl transition-opacity duration-500 rounded-3xl`} />
-                
                 {/* Card */}
-                <div className={`relative h-full bg-gradient-to-br ${feature.bgGradient} backdrop-blur-xl rounded-3xl p-8 border-2 border-white/50 group-hover:border-white/80 transition-all duration-300 shadow-xl group-hover:shadow-2xl`}>
-                  {/* Animated Icon */}
-                  <div className="relative mb-8">
-                    <div className={`absolute inset-0 bg-gradient-to-r ${feature.gradient} blur-xl opacity-50 rounded-2xl`} />
-                    <motion.div
-                      whileHover={{ scale: 1.1, rotate: 360 }}
-                      transition={{ duration: 0.6 }}
-                      className={`relative w-20 h-20 rounded-2xl bg-gradient-to-br ${feature.iconColor} flex items-center justify-center shadow-xl`}
-                    >
-                      <feature.icon className="h-10 w-10 text-white" />
-                    </motion.div>
+                <div className="relative h-full bg-white rounded-2xl p-8 border border-slate-200 group-hover:border-slate-300 transition-all duration-300 shadow-md group-hover:shadow-xl">
+                  {/* Icon */}
+                  <div className="mb-6">
+                    <div className={`w-16 h-16 rounded-xl ${feature.iconColor} flex items-center justify-center shadow-sm`}>
+                      <feature.icon className="h-8 w-8 text-white" />
+                    </div>
                   </div>
                   
-                  <h3 className={`text-2xl font-bold mb-4 bg-gradient-to-r ${feature.gradient} bg-clip-text text-transparent`}>
+                  <h3 className={`text-2xl font-bold mb-4 ${feature.textColor}`}>
                     {feature.title}
                   </h3>
-                  <p className="text-slate-700 leading-relaxed">
+                  <p className="text-slate-600 leading-relaxed">
                     {feature.description}
                   </p>
-
-                  {/* Hover Indicator */}
-                  <motion.div
-                    className="mt-6 flex items-center text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity font-semibold"
-                    animate={{ x: [0, 5, 0] }}
-                    transition={{ duration: 1.5, repeat: Infinity }}
-                  >
-                    <span className="text-sm mr-2">Learn More</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </motion.div>
                 </div>
               </motion.div>
             ))}
@@ -536,20 +493,17 @@ export default function LandingPage() {
                 <Link href="/doctor/sign-up">
                   <Button
                     size="lg"
-                    className="group relative px-12 py-8 text-xl font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:shadow-2xl hover:shadow-blue-500/50 transition-all duration-300 border-0"
+                    className="px-12 py-8 text-xl font-bold bg-blue-600 hover:bg-blue-700 text-white"
                   >
-                    <div className="absolute inset-0 bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-500 opacity-0 group-hover:opacity-100 blur-xl transition-opacity" />
-                    <div className="relative flex items-center">
-                      Join as Provider
-                      <Zap className="ml-2 h-6 w-6" />
-                    </div>
+                    Join as Provider
+                    <Zap className="ml-2 h-6 w-6" />
                   </Button>
                 </Link>
                 <Link href="/book">
                   <Button
                     size="lg"
                     variant="outline"
-                    className="px-12 py-8 text-xl border-2 border-purple-500/50 text-purple-600 hover:bg-purple-50 hover:border-purple-600 backdrop-blur-xl shadow-xl shadow-purple-100/50"
+                    className="px-12 py-8 text-xl border-2 border-purple-500 text-purple-600 hover:bg-purple-50"
                   >
                     Book Appointment
                   </Button>
