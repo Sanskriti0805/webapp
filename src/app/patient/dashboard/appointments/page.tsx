@@ -19,7 +19,21 @@ import {
   Stethoscope,
   Building2,
   ExternalLink,
+  Loader2,
 } from "lucide-react";
+import { DateTime } from "luxon";
+import { CLINIC_TIMEZONE } from "@/lib/config/timezone";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
 
 interface Doctor {
   id: string;
@@ -67,6 +81,9 @@ export default function PatientAppointmentsPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("upcoming");
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [appointmentToCancel, setAppointmentToCancel] = useState<Appointment | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -147,12 +164,63 @@ export default function PatientAppointmentsPage() {
     return `${hour12}:${minutes} ${ampm}`;
   };
 
-  const isUpcoming = (date: string, status: string) => {
-    return new Date(date) >= new Date() && status !== "cancelled" && status !== "completed";
+  const isUpcoming = (date: string, status: string, endTime?: string) => {
+    if (status === "cancelled" || status === "completed") return false;
+    
+    // Extract just the date portion (YYYY-MM-DD)
+    const appointmentDateStr = date.split('T')[0]; // "2026-01-22"
+    
+    // Get current date/time in clinic timezone (ET)
+    const nowInET = DateTime.now().setZone(CLINIC_TIMEZONE);
+    const todayStr = nowInET.toFormat('yyyy-MM-dd');
+    
+    // If appointment is in the future, it's upcoming
+    if (appointmentDateStr > todayStr) return true;
+    
+    // If appointment is in the past, it's not upcoming
+    if (appointmentDateStr < todayStr) return false;
+    
+    // Appointment is today - check if the end time has passed
+    if (endTime) {
+      const [endHours, endMinutes] = endTime.split(':').map(Number);
+      const appointmentEndMinutes = endHours * 60 + endMinutes;
+      const currentMinutes = nowInET.hour * 60 + nowInET.minute;
+      
+      // If end time has passed, it's not upcoming
+      if (currentMinutes >= appointmentEndMinutes) return false;
+    }
+    
+    return true;
   };
 
-  const isPast = (date: string, status: string) => {
-    return new Date(date) < new Date() || status === "completed";
+  const isPast = (date: string, status: string, endTime?: string) => {
+    if (status === "completed") return true;
+    if (status === "cancelled") return false; // Cancelled goes to cancelled tab, not past
+    
+    // Extract just the date portion (YYYY-MM-DD)
+    const appointmentDateStr = date.split('T')[0]; // "2026-01-22"
+    
+    // Get current date/time in clinic timezone (ET)
+    const nowInET = DateTime.now().setZone(CLINIC_TIMEZONE);
+    const todayStr = nowInET.toFormat('yyyy-MM-dd');
+    
+    // If appointment date is in the past, it's past
+    if (appointmentDateStr < todayStr) return true;
+    
+    // If appointment date is in the future, it's not past
+    if (appointmentDateStr > todayStr) return false;
+    
+    // Appointment is today - check if the end time has passed
+    if (endTime) {
+      const [endHours, endMinutes] = endTime.split(':').map(Number);
+      const appointmentEndMinutes = endHours * 60 + endMinutes;
+      const currentMinutes = nowInET.hour * 60 + nowInET.minute;
+      
+      // If end time has passed, it's past
+      if (currentMinutes >= appointmentEndMinutes) return true;
+    }
+    
+    return false;
   };
 
   const handleJoinVideoCall = (appointment: Appointment) => {
@@ -183,6 +251,45 @@ export default function PatientAppointmentsPage() {
     return now >= fifteenMinutesBefore && now <= oneHourAfter;
   };
 
+  const handleCancelClick = (appointment: Appointment) => {
+    setAppointmentToCancel(appointment);
+    setCancelDialogOpen(true);
+  };
+
+  const handleCancelConfirm = async () => {
+    if (!appointmentToCancel) return;
+
+    setCancelling(true);
+    try {
+      const response = await fetch(`/api/patient/appointments/${appointmentToCancel.id}/cancel`, {
+        method: "POST",
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success("Appointment cancelled successfully");
+        // Update the local state to reflect the cancellation
+        setAppointments((prev) =>
+          prev.map((apt) =>
+            apt.id === appointmentToCancel.id
+              ? { ...apt, status: "cancelled" }
+              : apt
+          )
+        );
+        setCancelDialogOpen(false);
+        setAppointmentToCancel(null);
+      } else {
+        toast.error(data.error || "Failed to cancel appointment");
+      }
+    } catch (error) {
+      console.error("Error cancelling appointment:", error);
+      toast.error("Failed to cancel appointment");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const filteredAppointments = appointments.filter((apt) => {
     const matchesSearch =
       apt.doctor.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -191,15 +298,15 @@ export default function PatientAppointmentsPage() {
 
     const matchesTab =
       activeTab === "all" ||
-      (activeTab === "upcoming" && isUpcoming(apt.date, apt.status)) ||
-      (activeTab === "past" && isPast(apt.date, apt.status)) ||
+      (activeTab === "upcoming" && isUpcoming(apt.date, apt.status, apt.endTime)) ||
+      (activeTab === "past" && isPast(apt.date, apt.status, apt.endTime)) ||
       (activeTab === "cancelled" && apt.status === "cancelled");
 
     return matchesSearch && matchesTab;
   });
 
-  const upcomingCount = appointments.filter((apt) => isUpcoming(apt.date, apt.status)).length;
-  const pastCount = appointments.filter((apt) => isPast(apt.date, apt.status)).length;
+  const upcomingCount = appointments.filter((apt) => isUpcoming(apt.date, apt.status, apt.endTime)).length;
+  const pastCount = appointments.filter((apt) => isPast(apt.date, apt.status, apt.endTime)).length;
   const cancelledCount = appointments.filter((apt) => apt.status === "cancelled").length;
 
   if (loading) {
@@ -343,7 +450,7 @@ export default function PatientAppointmentsPage() {
                                     </div>
                                     <div>
                                       <p className="font-semibold text-gray-900">
-                                        Dr. {apt.doctor.name}
+                                        {apt.doctor.name}
                                       </p>
                                       <p className="text-sm text-gray-500 flex items-center gap-1">
                                         <Stethoscope className="h-3.5 w-3.5" />
@@ -398,7 +505,7 @@ export default function PatientAppointmentsPage() {
                                       Join Video Call
                                     </Button>
                                   )}
-                                  {apt.mode === "video" && !showJoinButton && isUpcoming(apt.date, apt.status) && (
+                                  {apt.mode === "video" && !showJoinButton && isUpcoming(apt.date, apt.status, apt.endTime) && (
                                     <Button
                                       variant="outline"
                                       className="border-emerald-200 text-emerald-600 hover:bg-emerald-50"
@@ -406,6 +513,17 @@ export default function PatientAppointmentsPage() {
                                     >
                                       <ExternalLink className="h-4 w-4 mr-2" />
                                       Open Waiting Room
+                                    </Button>
+                                  )}
+                                  {/* Cancel Button - only for upcoming appointments */}
+                                  {isUpcoming(apt.date, apt.status, apt.endTime) && apt.status !== "cancelled" && (
+                                    <Button
+                                      variant="outline"
+                                      className="border-red-200 text-red-600 hover:bg-red-50"
+                                      onClick={() => handleCancelClick(apt)}
+                                    >
+                                      <XCircle className="h-4 w-4 mr-2" />
+                                      Cancel
                                     </Button>
                                   )}
                                 </div>
@@ -441,6 +559,47 @@ export default function PatientAppointmentsPage() {
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* Cancel Confirmation Dialog */}
+      <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel Appointment?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {appointmentToCancel && (
+                <div className="space-y-2 mt-2">
+                  <p>Are you sure you want to cancel this appointment?</p>
+                  <div className="bg-gray-50 p-3 rounded-lg space-y-1 text-sm">
+                    <p><strong>Doctor:</strong> {appointmentToCancel.doctor.name}</p>
+                    <p><strong>Date:</strong> {formatDate(appointmentToCancel.date)}</p>
+                    <p><strong>Time:</strong> {formatTime(appointmentToCancel.startTime)}</p>
+                  </div>
+                  <p className="text-amber-600 text-sm">
+                    This action cannot be undone. The time slot will be freed up for other patients.
+                  </p>
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelling}>Keep Appointment</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleCancelConfirm}
+              disabled={cancelling}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {cancelling ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Cancelling...
+                </>
+              ) : (
+                "Yes, Cancel Appointment"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

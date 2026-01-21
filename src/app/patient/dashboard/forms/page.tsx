@@ -16,6 +16,8 @@ import {
   ChevronRight,
   Calendar,
   Filter,
+  CalendarPlus,
+  ArrowLeft,
 } from "lucide-react";
 import {
   Select,
@@ -62,6 +64,7 @@ export default function PatientFormsPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [instantBookingEnabled, setInstantBookingEnabled] = useState(false);
 
   const fetchForms = useCallback(async () => {
     try {
@@ -79,6 +82,7 @@ export default function PatientFormsPage() {
   }, []);
 
   useEffect(() => {
+    setInstantBookingEnabled(process.env.NEXT_PUBLIC_INSTANT_BOOKING === 'true');
     fetchForms();
   }, [fetchForms]);
 
@@ -136,6 +140,50 @@ export default function PatientFormsPage() {
           <div key={i} className="h-24 bg-gray-100 rounded-xl animate-pulse" />
         ))}
       </div>
+    );
+  }
+
+  // Show message when instant booking is enabled
+  if (instantBookingEnabled) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="space-y-6"
+      >
+        <Card className="bg-white border-gray-200 shadow-sm">
+          <CardContent className="py-16 text-center">
+            <div className="p-4 bg-emerald-100 rounded-full w-fit mx-auto mb-6">
+              <CalendarPlus className="h-12 w-12 text-emerald-600" />
+            </div>
+            <h3 className="text-xl font-semibold text-gray-900 mb-3">
+              Instant Booking Enabled
+            </h3>
+            <p className="text-gray-500 max-w-md mx-auto mb-6">
+              With instant booking, you can directly book appointments with available doctors 
+              without submitting intake forms. Your appointment history is available in the 
+              Appointments section.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Button
+                onClick={() => router.push("/patient/dashboard/forms/new")}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                <CalendarPlus className="h-4 w-4 mr-2" />
+                Book an Appointment
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => router.push("/patient/dashboard")}
+                className="border-gray-200"
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back to Dashboard
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
     );
   }
 

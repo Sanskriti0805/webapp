@@ -20,6 +20,8 @@ import {
   Stethoscope,
   Shield,
 } from "lucide-react";
+import { DateTime } from "luxon";
+import { CLINIC_TIMEZONE } from "@/lib/config/timezone";
 
 interface PatientSession {
   id: string;
@@ -81,6 +83,11 @@ export default function PatientDashboard() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [documents, setDocuments] = useState<MedicalDocument[]>([]);
   const [loading, setLoading] = useState(true);
+  const [instantBookingEnabled, setInstantBookingEnabled] = useState(false);
+
+  useEffect(() => {
+    setInstantBookingEnabled(process.env.NEXT_PUBLIC_INSTANT_BOOKING === 'true');
+  }, []);
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -151,9 +158,34 @@ export default function PatientDashboard() {
     return `${hour12}:${minutes} ${ampm}`;
   };
 
-  const upcomingAppointments = appointments.filter(
-    (apt) => new Date(apt.date) >= new Date() && apt.status !== "cancelled"
-  );
+  const upcomingAppointments = appointments.filter((apt) => {
+    if (apt.status === "cancelled" || apt.status === "completed") return false;
+    
+    // Extract just the date portion (YYYY-MM-DD)
+    const appointmentDateStr = apt.date.split('T')[0];
+    
+    // Get current date/time in clinic timezone (ET)
+    const nowInET = DateTime.now().setZone(CLINIC_TIMEZONE);
+    const todayStr = nowInET.toFormat('yyyy-MM-dd');
+    
+    // If appointment is in the future, it's upcoming
+    if (appointmentDateStr > todayStr) return true;
+    
+    // If appointment is in the past, it's not upcoming
+    if (appointmentDateStr < todayStr) return false;
+    
+    // Appointment is today - check if the end time has passed
+    if (apt.endTime) {
+      const [endHours, endMinutes] = apt.endTime.split(':').map(Number);
+      const appointmentEndMinutes = endHours * 60 + endMinutes;
+      const currentMinutes = nowInET.hour * 60 + nowInET.minute;
+      
+      // If end time has passed, it's not upcoming
+      if (currentMinutes >= appointmentEndMinutes) return false;
+    }
+    
+    return true;
+  });
 
   const handleJoinVideoCall = (appointment: Appointment) => {
     const roomId = `${appointment.id}`;
@@ -185,20 +217,22 @@ export default function PatientDashboard() {
       className="space-y-8"
     >
       {/* Quick Stats */}
-      <motion.div variants={itemVariants} className="grid gap-4 md:grid-cols-3">
-        <Card className="bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 hover:border-emerald-200 transition-colors shadow-sm">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Submitted Forms</p>
-                <p className="text-3xl font-bold text-emerald-600">{forms.length}</p>
+      <motion.div variants={itemVariants} className={`grid gap-4 ${instantBookingEnabled ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
+        {!instantBookingEnabled && (
+          <Card className="bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 hover:border-emerald-200 transition-colors shadow-sm">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Submitted Forms</p>
+                  <p className="text-3xl font-bold text-emerald-600">{forms.length}</p>
+                </div>
+                <div className="p-3 bg-emerald-100 rounded-xl">
+                  <FileText className="h-6 w-6 text-emerald-600" />
+                </div>
               </div>
-              <div className="p-3 bg-emerald-100 rounded-xl">
-                <FileText className="h-6 w-6 text-emerald-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
 
         <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 hover:border-blue-200 transition-colors shadow-sm">
           <CardContent className="p-6">
@@ -240,15 +274,15 @@ export default function PatientDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={`grid gap-4 sm:grid-cols-2 ${instantBookingEnabled ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
               <Button
                 variant="outline"
                 className="h-auto py-4 px-6 flex flex-col items-center gap-2 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-300 text-gray-700"
                 onClick={() => router.push("/patient/dashboard/forms/new")}
               >
                 <Plus className="h-5 w-5 text-emerald-600" />
-                <span className="font-medium">New Form</span>
-                <span className="text-xs text-gray-500">Submit intake form</span>
+                <span className="font-medium">{instantBookingEnabled ? 'Book Appointment' : 'New Form'}</span>
+                <span className="text-xs text-gray-500">{instantBookingEnabled ? 'Schedule a visit' : 'Submit intake form'}</span>
               </Button>
 
               <Button
@@ -271,21 +305,23 @@ export default function PatientDashboard() {
                 <span className="text-xs text-gray-500">Your schedule</span>
               </Button>
 
-              <Button
-                variant="outline"
-                className="h-auto py-4 px-6 flex flex-col items-center gap-2 border-amber-200 hover:bg-amber-50 hover:border-amber-300 text-gray-700"
-                onClick={() => router.push("/patient/dashboard/forms")}
-              >
-                <Eye className="h-5 w-5 text-amber-600" />
-                <span className="font-medium">View Forms</span>
-                <span className="text-xs text-gray-500">All submissions</span>
-              </Button>
+              {!instantBookingEnabled && (
+                <Button
+                  variant="outline"
+                  className="h-auto py-4 px-6 flex flex-col items-center gap-2 border-amber-200 hover:bg-amber-50 hover:border-amber-300 text-gray-700"
+                  onClick={() => router.push("/patient/dashboard/forms")}
+                >
+                  <Eye className="h-5 w-5 text-amber-600" />
+                  <span className="font-medium">View Forms</span>
+                  <span className="text-xs text-gray-500">All submissions</span>
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
       </motion.div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className={`grid gap-6 ${instantBookingEnabled ? '' : 'lg:grid-cols-2'}`}>
         {/* Upcoming Appointments */}
         <motion.div variants={itemVariants}>
           <Card className="bg-white border-gray-200 shadow-sm h-full">
@@ -320,7 +356,7 @@ export default function PatientDashboard() {
                     className="mt-4 border-blue-200 text-blue-600 hover:bg-blue-50"
                     onClick={() => router.push("/patient/dashboard/forms/new")}
                   >
-                    Submit Intake Form
+                    {instantBookingEnabled ? 'Book Appointment' : 'Submit Intake Form'}
                   </Button>
                 </div>
               ) : (
@@ -333,7 +369,7 @@ export default function PatientDashboard() {
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <p className="font-medium text-gray-900">
-                            Dr. {apt.doctor.name}
+                            {apt.doctor.name}
                           </p>
                           <Badge className={getStatusColor(apt.status)}>
                             {apt.status}
@@ -371,77 +407,79 @@ export default function PatientDashboard() {
           </Card>
         </motion.div>
 
-        {/* Recent Forms */}
-        <motion.div variants={itemVariants}>
-          <Card className="bg-white border-gray-200 shadow-sm h-full">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-gray-900 flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-emerald-600" />
-                  Recent Forms
-                </CardTitle>
-                <CardDescription className="text-gray-500">
-                  Your submitted intake forms
-                </CardDescription>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                onClick={() => router.push("/patient/dashboard/forms")}
-              >
-                View All
-                <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {forms.length === 0 ? (
-                <div className="text-center py-8">
-                  <FileText className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                  <p className="text-gray-500">No forms submitted yet</p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-4 border-emerald-200 text-emerald-600 hover:bg-emerald-50"
-                    onClick={() => router.push("/patient/dashboard/forms/new")}
-                  >
-                    Submit Form
-                  </Button>
+        {/* Recent Forms - Hidden in instant booking mode */}
+        {!instantBookingEnabled && (
+          <motion.div variants={itemVariants}>
+            <Card className="bg-white border-gray-200 shadow-sm h-full">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-gray-900 flex items-center gap-2">
+                    <FileText className="h-5 w-5 text-emerald-600" />
+                    Recent Forms
+                  </CardTitle>
+                  <CardDescription className="text-gray-500">
+                    Your submitted intake forms
+                  </CardDescription>
                 </div>
-              ) : (
-                forms.slice(0, 3).map((form, index) => {
-                  // Calculate form number (most recent = highest number)
-                  const formNumber = forms.length - index;
-                  return (
-                    <div
-                      key={form.id}
-                      className="p-4 bg-gray-50 rounded-xl border border-gray-100 hover:border-gray-200 transition-colors cursor-pointer"
-                      onClick={() => router.push(`/patient/dashboard/forms/${form.id}`)}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                  onClick={() => router.push("/patient/dashboard/forms")}
+                >
+                  View All
+                  <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {forms.length === 0 ? (
+                  <div className="text-center py-8">
+                    <FileText className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                    <p className="text-gray-500">No forms submitted yet</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-4 border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+                      onClick={() => router.push("/patient/dashboard/forms/new")}
                     >
-                      <div className="flex items-start justify-between">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium text-gray-900">Intake Form #{formNumber}</p>
-                            <Badge className={getStatusColor(form.status)}>
-                              {form.status}
-                            </Badge>
+                      Submit Form
+                    </Button>
+                  </div>
+                ) : (
+                  forms.slice(0, 3).map((form, index) => {
+                    // Calculate form number (most recent = highest number)
+                    const formNumber = forms.length - index;
+                    return (
+                      <div
+                        key={form.id}
+                        className="p-4 bg-gray-50 rounded-xl border border-gray-100 hover:border-gray-200 transition-colors cursor-pointer"
+                        onClick={() => router.push(`/patient/dashboard/forms/${form.id}`)}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium text-gray-900">Intake Form #{formNumber}</p>
+                              <Badge className={getStatusColor(form.status)}>
+                                {form.status}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-gray-500">
+                              Submitted on {formatDate(form.createdAt)}
+                            </p>
+                            {form.notes && (
+                              <p className="text-xs text-gray-400 line-clamp-1">{form.notes}</p>
+                            )}
                           </div>
-                          <p className="text-sm text-gray-500">
-                            Submitted on {formatDate(form.createdAt)}
-                          </p>
-                          {form.notes && (
-                            <p className="text-xs text-gray-400 line-clamp-1">{form.notes}</p>
-                          )}
+                          <Eye className="h-4 w-4 text-gray-400" />
                         </div>
-                        <Eye className="h-4 w-4 text-gray-400" />
                       </div>
-                    </div>
-                  );
-                })
-              )}
-            </CardContent>
-          </Card>
-        </motion.div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
       </div>
 
       {/* Medical Documents */}

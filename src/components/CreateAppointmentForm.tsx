@@ -389,12 +389,12 @@ export default function CreateAppointmentForm({ onSuccess, onCancel }: CreateApp
               </div>
               
               <div>
-                <Label htmlFor="guestPhone">Phone</Label>
+                <Label htmlFor="guestPhone">Phone *</Label>
                 <Input
                   id="guestPhone"
                   value={guestPhone}
                   onChange={(e) => setGuestPhone(e.target.value)}
-                  placeholder="Enter phone number (optional)"
+                  placeholder="Enter phone number"
                 />
               </div>
               

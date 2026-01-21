@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, ReactNode } from "react";
+import { useState, useEffect, ReactNode, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -26,6 +26,7 @@ import {
   ChevronRight,
   Shield,
   Plus,
+  CalendarPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -36,7 +37,15 @@ interface PatientSession {
   phone?: string | null;
 }
 
-const navItems = [
+interface NavItem {
+  title: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  description: string;
+  hideOnInstantBooking?: boolean;
+}
+
+const navItems: NavItem[] = [
   { 
     title: "Dashboard", 
     href: "/patient/dashboard", 
@@ -47,7 +56,8 @@ const navItems = [
     title: "My Forms", 
     href: "/patient/dashboard/forms", 
     icon: FileText,
-    description: "Submitted intake forms"
+    description: "Submitted intake forms",
+    hideOnInstantBooking: true
   },
   { 
     title: "Medical Documents", 
@@ -69,10 +79,20 @@ export default function PatientDashboardLayout({ children }: { children: ReactNo
   const [patient, setPatient] = useState<PatientSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [instantBookingEnabled, setInstantBookingEnabled] = useState(false);
 
   useEffect(() => {
     checkSession();
+    setInstantBookingEnabled(process.env.NEXT_PUBLIC_INSTANT_BOOKING === 'true');
   }, []);
+
+  // Filter nav items based on instant booking mode
+  const filteredNavItems = useMemo(() => {
+    if (instantBookingEnabled) {
+      return navItems.filter(item => !item.hideOnInstantBooking);
+    }
+    return navItems;
+  }, [instantBookingEnabled]);
 
   const checkSession = async () => {
     try {
@@ -170,7 +190,7 @@ export default function PatientDashboardLayout({ children }: { children: ReactNo
 
           {/* Navigation */}
           <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-            {navItems.map((item) => {
+            {filteredNavItems.map((item) => {
               const isActive = pathname === item.href;
               return (
                 <Link
@@ -275,9 +295,19 @@ export default function PatientDashboardLayout({ children }: { children: ReactNo
                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 onClick={() => router.push("/patient/dashboard/forms/new")}
               >
-                <Plus className="h-4 w-4 mr-2" />
-                <span className="hidden sm:inline">New Intake Form</span>
-                <span className="sm:hidden">New Form</span>
+                {instantBookingEnabled ? (
+                  <>
+                    <CalendarPlus className="h-4 w-4 mr-2" />
+                    <span className="hidden sm:inline">Book Appointment</span>
+                    <span className="sm:hidden">Book</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4 mr-2" />
+                    <span className="hidden sm:inline">New Intake Form</span>
+                    <span className="sm:hidden">New Form</span>
+                  </>
+                )}
               </Button>
             </div>
           </div>
