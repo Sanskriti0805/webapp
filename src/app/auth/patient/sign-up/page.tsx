@@ -16,7 +16,7 @@ import { toast } from "sonner";
 function PatientSignUpForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect_url') || '/book';
+  const redirectUrl = searchParams?.get('redirect_url') || '/book';
   
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({

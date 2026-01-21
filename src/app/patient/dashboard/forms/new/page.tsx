@@ -27,6 +27,10 @@ import {
   FileCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import InstantBookingForm from "@/components/InstantBookingForm";
+
+// Check if instant booking is enabled
+const INSTANT_BOOKING_ENABLED = process.env.NEXT_PUBLIC_INSTANT_BOOKING === 'true';
 
 interface PatientSession {
   id: string;
@@ -200,6 +204,11 @@ export default function NewPatientFormPage() {
         </div>
       </div>
     );
+  }
+
+  // Render instant booking form if enabled
+  if (INSTANT_BOOKING_ENABLED && patient) {
+    return <InstantBookingForm patient={patient} />;
   }
 
   return (

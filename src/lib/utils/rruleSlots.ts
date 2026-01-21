@@ -65,14 +65,46 @@ export class RRuleSlotManager {
         true // Include start date
       )
 
+      // Fetch appointments that should block slots (scheduled, confirmed, or completed)
+      // Only cancelled appointments should free up the slot
       const appointments = await DatabaseService.getAppointments({ doctorId });
-      const appointmentsMap = new Map();
-      appointments.forEach(appointment => {
+      const activeAppointments = appointments.filter(apt => 
+        apt.status === 'scheduled' || apt.status === 'confirmed' || apt.status === 'completed'
+      );
+      
+      // Group appointments by date for efficient lookup
+      const appointmentsByDate = new Map<string, Array<{ startTime: string; endTime: string }>>();
+      activeAppointments.forEach(appointment => {
         const appointmentInClinic = DateTime.fromJSDate(appointment.date).setZone(CLINIC_TIMEZONE);
         const dateStr = appointmentInClinic.toFormat('yyyy-MM-dd');
-        const appointmentKey = `${dateStr}-${appointment.startTime}-${appointment.endTime}`;
-        appointmentsMap.set(appointmentKey, appointment);
+        if (!appointmentsByDate.has(dateStr)) {
+          appointmentsByDate.set(dateStr, []);
+        }
+        appointmentsByDate.get(dateStr)!.push({
+          startTime: appointment.startTime,
+          endTime: appointment.endTime
+        });
       });
+      
+      // Helper function to check if a slot overlaps with any appointment
+      const isSlotBooked = (dateStr: string, slotStart: string, slotEnd: string): boolean => {
+        const dayAppointments = appointmentsByDate.get(dateStr) || [];
+        return dayAppointments.some(apt => {
+          // Convert times to minutes for easier comparison
+          const [slotStartH, slotStartM] = slotStart.split(':').map(Number);
+          const [slotEndH, slotEndM] = slotEnd.split(':').map(Number);
+          const [aptStartH, aptStartM] = apt.startTime.split(':').map(Number);
+          const [aptEndH, aptEndM] = apt.endTime.split(':').map(Number);
+          
+          const slotStartMin = slotStartH * 60 + slotStartM;
+          const slotEndMin = slotEndH * 60 + slotEndM;
+          const aptStartMin = aptStartH * 60 + aptStartM;
+          const aptEndMin = aptEndH * 60 + aptEndM;
+          
+          // Check for any overlap
+          return slotStartMin < aptEndMin && slotEndMin > aptStartMin;
+        });
+      };
 
       const availability: AvailabilitySlot[] = []
 
@@ -117,10 +149,11 @@ export class RRuleSlotManager {
                 continue;
               }
               
-              const appointmentKey = `${dateStr}-${currentTime}-${newCurrentTime}`;              
+              // Check if this slot overlaps with any existing appointment
+              const isBooked = isSlotBooked(dateStr, currentTime, newCurrentTime);
               slots.push({
                 time: currentTime,
-                isAvailable: appointmentsMap.has(appointmentKey) ? false : true,
+                isAvailable: !isBooked,
               })
             }
             
