@@ -2,12 +2,12 @@ import AWS from "aws-sdk";
 
 // AWS Config (credentials and region should be set in environment variables)
 AWS.config.update({
-  // accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  // secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+   accessKeyId: process.env.AWS_ACCESS_KEY_ID_med,
+   secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY_med,
   // region: process.env.AWS_REGION,
 
-  accessKeyId: 'AKIAWFIPSVCNB426XRZA',
-  secretAccessKey: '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',
+  //accessKeyId: 'AKIAWFIPSVCNB426XRZA',
+  //secretAccessKey: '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',
   region: 'us-east-1' // Default region if not set
 });
 
