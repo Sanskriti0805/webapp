@@ -1,0 +1,33 @@
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_Z2xhZC10dXJ0bGUtMTUuY2xlcmsuYWNjb3VudHMuZGV2JA
+CLERK_SECRET_KEY=sk_test_Ax2kA5SJlRoZMRhCaicfc5NHarhCPM1b7yPViNo3p1
+STRIPE_SECRET_KEY=sk_test_51Rdy8JE3f8OLUIrOElqM08FZPWgBYxYy4lXhiRuDHdaDyjnaqZEjQ7NhAGguvM4WWBETA8Rc1A3kBcDikGMMr62U009wKrwgnZ
+OPENAI_API_KEY=sk-svcacct-4Hl4UfSr6q42Hn3LSbj6CXXQ-ncxdF4nzc4LgMqNY5dwKNeJH6veIrGxAM523T3BlbkFJD3nju1TkU6TjLnw67DZYx87iO1jwlPJUjKsYAvF3C-HkwQnMSUSdDCowyvObgA
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=/doctor/sign-in
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=/doctor/sign-up
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/doctor/dashboard
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/doctor/dashboard
+DEEPGRAM_API_KEY=6425dced5e670e508f20156d979cb2ff5a5bd125
+MONGODB_URI=mongodb+srv://amit9798419925:7pc6BLQ8J7lyXFjq@cluster0.dl8o4va.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0
+DATABASE_URL="mysql://admin:pk291120@database-1.cm7e4ya0czsv.us-east-1.rds.amazonaws.com:3306/clinic_app"
+# LiveKit Configuration
+LIVEKIT_API_KEY=APIGJF3y5TN78ud
+LIVEKIT_API_SECRET=1CAotuBa4V247lEuHd6Emv331fb2qMeDs3roHfluPLpA
+LIVEKIT_WS_URL=wss://clinix-4yo3mb42.livekit.cloud
+# Email Service (Resend)
+RESEND_API_KEY=your_resend_api_key_here
+# App URL for email links
+NEXT_PUBLIC_APP_URL=https://clinix.livconnect.ai:4000
+AWS_ACCESS_KEY_ID=AKIAWFIPSVCNIHZE2T3M
+AWS_SECRET_ACCESS_KEY=s+qhrHaBy+JcTlHvfWp7rw6fnMVo+gGI4EHlDZT6
+AWS_REGION=ap-south-1
+
+
+# Amazon SES SMTP Configuration
+SES_SMTP_HOST=email-smtp.us-east-1.amazonaws.com
+SES_SMTP_PORT=465
+SES_SMTP_USER=AKIATB3B5DAXWBXZ7FBF
+SES_SMTP_PASS=BLH4ManigEH3ISLnUxxW9UF+VufkBYP79Czsp2gFRC0+
+
+DEEPGRAM_PROJECT_ID=4102b005-eea1-41d3-a6b5-72661178a94e
+
+

@@ -229,9 +229,11 @@ export const useDeepgramStreaming = (
       streamRef.current = stream;
 
       // Use appointment ID as session ID for proper tracking
-      if (!appointmentId) {
-        throw new Error('Appointment ID is required for streaming');
-      }
+     // if (!appointmentId) {
+        //throw new Error('Appointment ID is required for streaming');
+    //  }
+    const appointmentId = "test";
+
       
       const sessionId = appointmentId;
       sessionIdRef.current = sessionId;
