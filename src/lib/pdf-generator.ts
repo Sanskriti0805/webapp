@@ -302,7 +302,7 @@ export async function generateMedicalReportPDF(data: MedicalReportData, download
   yPosition += 15;
 
   // Doctor Details - Top right
-  const doctorName = data.doctor?.name || 'Dr. [Provider Name]';
+  const doctorName = data.doctor?.name || '[Provider Name]';
   const doctorPhone = data.doctor?.phone || '[Contact no]';
   const doctorEmail = data.doctor?.email || '[Email]';
   

@@ -302,7 +302,7 @@ export default function PatientFormsPage() {
                                     variant="outline"
                                     className="border-violet-200 text-violet-600"
                                   >
-                                    Dr. {offer.doctorName} • {offer.status}
+                                    {offer.doctorName} • {offer.status}
                                   </Badge>
                                 ))}
                               </div>

@@ -214,7 +214,7 @@ export default function ConsultationPage({ params }: ConsultationPageProps) {
           <CardContent className="text-center space-y-4">
             <p className="text-gray-600">
               Thank you for using our telemedicine platform. Your consultation
-              with Dr. {appointmentData.doctorName} has ended.
+              with {appointmentData.doctorName} has ended.
             </p>
             <div className="space-y-2">
               <p className="text-sm text-gray-500">

@@ -197,7 +197,7 @@ const MessageBubble: React.FC<{ message: Message }> = ({ message }) => {
         <div className="flex items-center space-x-2 mb-1">
           <User size={12} className={isDoctor ? 'text-blue-100' : 'text-gray-400'} />
           <span className={`text-xs font-medium ${isDoctor ? 'text-blue-100' : 'text-gray-500'}`}>
-            {isDoctor ? 'Dr. Johnson' : 'Patient'}
+            {isDoctor ? 'Doctor' : 'Patient'}
           </span>
         </div>
         <p className="text-sm leading-relaxed">{message.text}</p>
@@ -344,7 +344,7 @@ const PatientConsultationPage: React.FC = () => {
               </div>
               <div>
                 <h1 className="text-lg font-semibold">Patient Consultation</h1>
-                <p className="text-sm text-gray-300">Dr. Sarah Johnson & John Smith</p>
+                <p className="text-sm text-gray-300">Doctor & Patient</p>
               </div>
             </div>
           </div>
@@ -394,7 +394,7 @@ const PatientConsultationPage: React.FC = () => {
             {/* Main Doctor Video */}
             <div className="row-span-2">
               <VideoTile
-                name="Dr. Sarah Johnson"
+                name="Doctor"
                 role="doctor"
                 isActive={activeSpeaker === 'doctor'}
                 isMuted={isDoctorMuted}

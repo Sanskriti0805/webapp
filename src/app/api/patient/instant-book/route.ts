@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { DateTime } from 'luxon';
 import { CLINIC_TIMEZONE } from '@/lib/config/timezone';
 import { sendAppointmentConfirmationEmail } from '@/lib/email';
+import { sendBookingConfirmation } from '@/lib/whatsapp-client';
 
 // Validation schema for instant booking
 const instantBookingSchema = z.object({
@@ -155,7 +156,10 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    console.log(`[INSTANT_BOOKING] Appointment created: ${appointment.id} for patient: ${patientId}`);
+    const formattedDate = DateTime.fromISO(date, { zone: CLINIC_TIMEZONE }).toFormat('MMMM dd, yyyy'); 
+    const [timeHours, timeMins] = startTime.split(':').map(Number);
+    const formattedTime = DateTime.fromObject({ hour: timeHours, minute: timeMins }, { zone: CLINIC_TIMEZONE })
+      .toFormat('h:mm a');
 
     // Send confirmation email with meeting room link (for video consultations)
     if (mode === 'video' && patient.email) {
@@ -175,6 +179,20 @@ export async function POST(request: NextRequest) {
       } catch (emailError) {
         // Don't fail the booking if email fails
         console.error('[INSTANT_BOOKING] Failed to send confirmation email:', emailError);
+      }
+    }
+
+    if (patient.phone && !patient.phone.startsWith('+0')) {
+      try {
+        const whatsappResult = await sendBookingConfirmation(
+          patient.phone,
+          patient.name || 'Patient',
+          doctor.name,
+          formattedDate,
+          formattedTime
+        );
+      } catch (whatsappError) {
+        console.error('[INSTANT_BOOKING] Error sending WhatsApp confirmation:', whatsappError);
       }
     }
 

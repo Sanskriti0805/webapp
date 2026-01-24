@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LogIn, Loader2, User, Mail, Phone, Lock, Calendar } from "lucide-react";
-import PhoneInput from "react-phone-number-input";
+import PhoneInput, { getCountryCallingCode } from "react-phone-number-input";
+import type { Country } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import { Logo } from "@/components/ui/logo";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ function PatientSignUpForm() {
   const redirectUrl = searchParams?.get('redirect_url') || '/patient/dashboard';
   
   const [loading, setLoading] = useState(false);
+  const [selectedCountry, setSelectedCountry] = useState<Country>("US");
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -33,9 +35,11 @@ function PatientSignUpForm() {
     acceptPrivacyPolicy: false,
   });
 
-  // Phone is optional - disable SMS consent checkbox if no phone provided
-  const hasPhoneNumber = formData.phone && formData.phone.trim().length > 0;
-
+  // Phone is optional - check if phone number actually has digits beyond just the country code
+  const currentCountryCode = `+${getCountryCallingCode(selectedCountry)}`;
+  const hasPhoneNumber = formData.phone && 
+    formData.phone.trim().length > 0 && 
+    formData.phone.trim() !== currentCountryCode;
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -68,6 +72,7 @@ function PatientSignUpForm() {
     setLoading(true);
 
     try {
+      const countryCode = `+${getCountryCallingCode(selectedCountry)}`;
       const response = await fetch("/api/patient/sign-up", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -75,6 +80,7 @@ function PatientSignUpForm() {
           name: formData.name,
           email: formData.email,
           phone: formData.phone || null,
+          countryCode: countryCode,
           dateOfBirth: formData.dateOfBirth,
           gender: formData.gender,
           password: formData.password,
@@ -151,7 +157,13 @@ function PatientSignUpForm() {
                   international
                   defaultCountry="US"
                   value={formData.phone}
+                  country={selectedCountry}
                   onChange={(value: string | undefined) => setFormData(prev => ({ ...prev, phone: value || "" }))}
+                  onCountryChange={(country: Country | undefined) => {
+                    if (country) {
+                      setSelectedCountry(country);
+                    }
+                  }}
                   className="phone-input"
                   placeholder="For SMS appointment reminders"
                 />

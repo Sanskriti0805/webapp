@@ -231,7 +231,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
                 >
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-medium text-gray-900">Dr. {offer.doctorName}</p>
+                      <p className="font-medium text-gray-900">{offer.doctorName}</p>
                       <p className="text-sm text-gray-500 capitalize">{offer.status}</p>
                     </div>
                     {offer.patientConfirmedSlot && (

@@ -669,7 +669,7 @@ export default function PatientFormsPage() {
                         readOnly
                         rows={8}
                         className="bg-gray-50"
-                        value={`Hi ${selectedSubmission?.name},\n\nDr. ${selectedDoctor?.name} has these slots available for you:\n\n${selectedSlots.map((slot, i) => formatSlotForPreview(slot, i)).join("\n")}\n\nReply with the number (1-${selectedSlots.length}) to confirm your preferred slot.`}
+                        value={`Hi ${selectedSubmission?.name},\n\n${selectedDoctor?.name} has these slots available for you:\n\n${selectedSlots.map((slot, i) => formatSlotForPreview(slot, i)).join("\n")}\n\nReply with the number (1-${selectedSlots.length}) to confirm your preferred slot.`}
                       />
                     </div>
                   )}

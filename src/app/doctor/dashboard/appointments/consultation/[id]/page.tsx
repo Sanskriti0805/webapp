@@ -2277,7 +2277,7 @@ export default function EnhancedConsultationPage({
               ref={videoTileRef}
               appointmentId={appointment.id}
               patientName={appointment.patientName}
-              doctorName="Dr. Smith"
+              doctorName={doctor?.name || ""}
               isConsultationCompleted={
                 isConsultationCompleted() || isCancellationInProgress
               }

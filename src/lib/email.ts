@@ -50,7 +50,7 @@ export async function sendAppointmentConfirmationEmail(data: AppointmentEmailDat
               </div>
               <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0;">
                 <span style="font-weight: 600; color: #475569;">Doctor:</span>
-                <span style="color: #64748b;">Dr. ${doctorName}</span>
+                <span style="color: #64748b;">${doctorName}</span>
               </div>
               <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0;">
                 <span style="font-weight: 600; color: #475569;">Date:</span>
@@ -148,7 +148,7 @@ export async function sendAppointmentReminderEmail(data: AppointmentEmailData) {
           <div style="background-color: #fef3c7; padding: 20px; border-radius: 8px; border-left: 4px solid #f59e0b; margin-bottom: 30px;">
             <h2 style="color: #92400e; margin-bottom: 15px; font-size: 18px;">⏰ Reminder</h2>
             <p style="color: #b45309; font-size: 16px; margin-bottom: 10px;">
-              Hello ${patientName}, your appointment with Dr. ${doctorName} is scheduled for:
+              Hello ${patientName}, your appointment with  ${doctorName} is scheduled for:
             </p>
             <p style="color: #92400e; font-weight: 600; font-size: 18px;">
               ${appointmentDate} at ${appointmentTime}

@@ -435,7 +435,7 @@ export default function PatientPreJoin({
                   </div>
                   <div className="flex items-center gap-2">
                     <Stethoscope className="h-4 w-4 text-gray-500" />
-                    <span className="text-sm">Doctor: Dr. {doctorName}</span>
+                    <span className="text-sm">Doctor: {doctorName}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-gray-500" />

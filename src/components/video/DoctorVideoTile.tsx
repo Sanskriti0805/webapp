@@ -871,7 +871,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                         {/* Participant Info */}
                         <div className="absolute bottom-1 left-1 md:bottom-2 md:left-2 bg-black bg-opacity-50 text-white px-1 py-0.5 md:px-2 md:py-1 rounded text-xs">
                           {isLocal
-                            ? `Dr. ${doctorName} (You)`
+                            ? `${doctorName} (You)`
                             : participantInfo.participant.identity}
                         </div>
 
@@ -1004,7 +1004,7 @@ const DoctorVideoTile = forwardRef<DoctorVideoTileRef, DoctorVideoTileProps>(
                           >
                             <span className="text-gray-700">
                               {isLocal
-                                ? `Dr. ${doctorName} (You)`
+                                ? `${doctorName} (You)`
                                 : participantInfo.participant.identity}
                             </span>
                             <div className="flex gap-1">

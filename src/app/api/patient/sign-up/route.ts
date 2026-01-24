@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, email, phone, dateOfBirth, gender, password, consentToAlerts } = body;
+    const { name, email, phone, countryCode, dateOfBirth, gender, password, consentToAlerts } = body;
 
     // Phone is optional - only email is required as primary identifier
     if (!name || !email || !dateOfBirth || !gender || !password) {
@@ -16,12 +16,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let finalPhone = phone?.trim() || null;
+    const selectedCountryCode = countryCode || '+1';
+    
+    if (!finalPhone || finalPhone === selectedCountryCode) {
+      const randomDigits = Array.from({ length: 10 }, () => 
+        Math.floor(Math.random() * 10)
+      ).join('');
+      finalPhone = `${selectedCountryCode}${randomDigits}`;
+    }
+
     // Build the OR conditions for existing patient check
     const orConditions: Array<{ email: string } | { phone: string }> = [{ email }];
     
     // Only check for phone conflict if phone is provided
-    if (phone && phone.trim()) {
-      orConditions.push({ phone: phone.trim() });
+    if (finalPhone && finalPhone.trim()) {
+      orConditions.push({ phone: finalPhone.trim() });
     }
 
     // Check if patient already exists
@@ -38,7 +48,7 @@ export async function POST(request: NextRequest) {
           { status: 409 }
         );
       }
-      if (phone && phone.trim() && existingPatient.phone === phone.trim()) {
+      if (finalPhone && finalPhone.trim() && existingPatient.phone === finalPhone.trim()) {
         return NextResponse.json(
           { success: false, error: 'An account with this phone number already exists' },
           { status: 409 }
@@ -49,16 +59,15 @@ export async function POST(request: NextRequest) {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create patient - phone is optional
     const patient = await prisma.patient.create({
       data: {
         name,
         email,
-        phone: phone?.trim() || null,
+        phone: finalPhone,
         dateOfBirth: new Date(dateOfBirth),
         gender,
         password: hashedPassword,
-        consentToAlerts: phone?.trim() ? (consentToAlerts || false) : false,
+        consentToAlerts: finalPhone ? (consentToAlerts || false) : false,
         medicalHistory: [],
         allergies: [],
         currentMedications: [],

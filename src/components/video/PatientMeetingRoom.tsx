@@ -724,7 +724,7 @@ export default function PatientMeetingRoom({
             Connecting to consultation...
           </h2>
           <p className="text-gray-300">
-            Please wait while we connect you with Dr. {doctorName}
+            Please wait while we connect you with {doctorName}
           </p>
         </div>
       </div>
@@ -741,7 +741,7 @@ export default function PatientMeetingRoom({
               className={`w-3 h-3 rounded-full ${getConnectionStatusColor()}`}
             ></div>
             <span className="text-white font-medium">
-              Video Consultation with Dr. {doctorName}
+              Video Consultation with {doctorName}
             </span>
           </div>
           <Badge variant="outline" className="text-white border-white">
