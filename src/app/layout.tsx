@@ -17,24 +17,24 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Clinix - Healthcare Appointment Booking",
+  title: "CLINIX by livconnect - Healthcare Appointment Booking",
   description:
     "Quick and easy appointment booking with healthcare professionals",
   icons: {
     icon: [
       {
-        url: "/favicon.svg?v=2",
+        url: "/favicon.svg?v=3",
         type: "image/svg+xml",
       },
       {
-        url: "/favicon.ico?v=2",
+        url: "/favicon.ico?v=3",
         sizes: "any",
       },
     ],
     other: [
       {
         rel: "mask-icon",
-        url: "/favicon.svg?v=2",
+        url: "/favicon.svg?v=3",
         color: "#1A5FFC",
       },
     ],
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Clinix",
+    title: "CLINIX",
   },
 };
 
@@ -62,9 +62,9 @@ export default function RootLayout({
         <AppointmentProvider>
           <html lang="en" suppressHydrationWarning>
             <head>
-              <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
-              <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
-              <link rel="mask-icon" href="/favicon.svg?v=2" color="#1A5FFC" />
+              <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
+              <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3" />
+              <link rel="mask-icon" href="/favicon.svg?v=3" color="#1A5FFC" />
             </head>
             <body
               className={`${geistSans.variable} ${geistMono.variable} antialiased`}

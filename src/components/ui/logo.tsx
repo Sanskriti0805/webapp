@@ -17,17 +17,23 @@ export function Logo({
     lg: "h-12 w-12",
   };
 
-  const textSizes = {
-    sm: "text-lg",
-    md: "text-xl",
-    lg: "text-2xl",
+  const primaryTextSizes = {
+    sm: "text-xl",
+    md: "text-2xl",
+    lg: "text-3xl",
+  };
+
+  const secondaryTextSizes = {
+    sm: "text-[10px]",
+    md: "text-xs",
+    lg: "text-sm",
   };
 
   const icon = (
     <div className={sizeClasses[size]}>
       <Image
         src="/Logo1.svg"
-        alt="Clinix Logo"
+        alt="CLINIX by livconnect"
         width={size === "sm" ? 24 : size === "md" ? 32 : 48}
         height={size === "sm" ? 24 : size === "md" ? 32 : 48}
         className="w-full h-full"
@@ -36,7 +42,14 @@ export function Logo({
   );
 
   const text = (
-    <span className={`font-bold text-blue-600 ${textSizes[size]}`}>Clinix</span>
+    <div className="flex flex-col leading-none">
+      <span className={`font-black text-blue-600 tracking-tight ${primaryTextSizes[size]}`}>
+        CLINIX
+      </span>
+      <span className={`font-normal text-slate-500 tracking-wide ${secondaryTextSizes[size]} mt-0.5`}>
+        by livconnect
+      </span>
+    </div>
   );
 
   if (variant === "icon") {
@@ -48,7 +61,7 @@ export function Logo({
   }
 
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <div className={`flex items-center gap-3 ${className}`}>
       {icon}
       {text}
     </div>

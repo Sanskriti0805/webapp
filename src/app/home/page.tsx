@@ -21,15 +21,19 @@ import {
   Activity,
   ChevronRight,
   Star,
+  Mail,
+  Phone,
+  MapPin,
 } from "lucide-react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Logo } from "@/components/ui/logo";
 import { useRef } from "react";
+import Script from "next/script";
 
 const features = [
   {
     icon: Mic,
-    title: "Voice-to-Text Documentation",
+    title: "AI Scribe",
     description:
       "Speech recognition technology converts spoken consultations into written notes, allowing doctors to focus on patient care.",
     bgColor: "bg-blue-600",
@@ -94,6 +98,29 @@ export default function LandingPage() {
   const opacity = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
 
   return (
+    <>
+      {/* Calendly badge widget */}
+      <link href="https://assets.calendly.com/assets/external/widget.css" rel="stylesheet" />
+      <Script
+        src="https://assets.calendly.com/assets/external/widget.js"
+        strategy="afterInteractive"
+      />
+      <Script id="calendly-widget" strategy="afterInteractive">
+        {`
+          window.onload = function() {
+            if (window.Calendly) {
+              Calendly.initBadgeWidget({
+                url: 'https://calendly.com/ayush-agrawal-livconnect/30min',
+                text: 'Schedule time with us',
+                color: '#0069ff',
+                textColor: '#ffffff',
+                branding: true
+              });
+            }
+          }
+        `}
+      </Script>
+
     <div ref={containerRef} className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 overflow-hidden relative">
       {/* Futuristic Background Elements */}
       <div className="fixed inset-0 -z-10 overflow-hidden">
@@ -166,7 +193,7 @@ export default function LandingPage() {
             <div className="flex items-center space-x-4">
               <Link href="/privacy-policy">
                 <Button variant="ghost" size="sm" className="hidden sm:inline-flex text-slate-700 hover:text-blue-600 hover:bg-blue-50">
-                  Privacy
+                  Privacy Policy
                 </Button>
               </Link>
               <Link href="/book">
@@ -456,6 +483,97 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Contact Us Section */}
+      <section id="contact" className="relative py-32 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-slate-900 to-blue-900">
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0, y: 40 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center mb-16"
+          >
+            <h2 className="text-4xl lg:text-5xl font-black text-white mb-6">
+              Get in Touch
+            </h2>
+            <p className="text-xl text-blue-200 max-w-3xl mx-auto">
+              Ready to streamline your practice? Contact us to learn more.
+            </p>
+          </motion.div>
+
+          <div className="grid md:grid-cols-3 gap-8">
+            <motion.a
+              href="mailto:sales@livconnect.ai"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              whileHover={{ y: -8 }}
+              className="group"
+            >
+              <div className="bg-white/10 backdrop-blur-xl border-2 border-white/20 rounded-2xl p-8 text-center hover:bg-white/20 transition-all duration-300 h-full">
+                <div className="w-16 h-16 rounded-full bg-blue-600 flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                  <Mail className="h-8 w-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-white mb-2">
+                  Email Us
+                </h3>
+                <p className="text-blue-200 mb-4">
+                  Get in touch with our team
+                </p>
+                <p className="text-blue-300 font-mono text-sm">
+                  sales@livconnect.ai
+                </p>
+              </div>
+            </motion.a>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.1 }}
+              whileHover={{ y: -8 }}
+              className="group cursor-pointer"
+            >
+              <div className="bg-white/10 backdrop-blur-xl border-2 border-white/20 rounded-2xl p-8 text-center hover:bg-white/20 transition-all duration-300 h-full">
+                <div className="w-16 h-16 rounded-full bg-indigo-600 flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                  <Calendar className="h-8 w-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-white mb-2">
+                  Schedule a Demo
+                </h3>
+                <p className="text-blue-200 mb-4">
+                  See our platform in action
+                </p>
+                <p className="text-blue-300 text-sm">
+                  Click the floating button to book
+                </p>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.2 }}
+              whileHover={{ y: -8 }}
+              className="group"
+            >
+              <div className="bg-white/10 backdrop-blur-xl border-2 border-white/20 rounded-2xl p-8 text-center hover:bg-white/20 transition-all duration-300 h-full">
+                <div className="w-16 h-16 rounded-full bg-purple-600 flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                  <MapPin className="h-8 w-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-white mb-2">Visit Us</h3>
+                <p className="text-blue-200 mb-4">
+                  Connect with our team
+                </p>
+                <p className="text-blue-300 text-sm">
+                  United States
+                </p>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
       {/* CTA Section */}
       <section className="relative py-32 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto">
@@ -515,82 +633,160 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="relative border-t border-indigo-200/50 bg-white/60 backdrop-blur-xl py-16 px-4 sm:px-6 lg:px-8">
+      <footer className="relative border-t-2 border-slate-300/50 bg-gradient-to-br from-slate-50 to-slate-100 py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
-          <div className="grid md:grid-cols-4 gap-12 mb-12">
-            <div className="space-y-4">
-              <div className="flex items-center space-x-3">
-                <Logo size="sm" />
-              </div>
-              <p className="text-slate-600 leading-relaxed">
+          <div className="grid md:grid-cols-5 gap-12 mb-16">
+            {/* Company Info */}
+            <div className="md:col-span-2 space-y-6">
+              <Logo size="md" />
+              <p className="text-slate-600 leading-relaxed max-w-md">
                 Modern healthcare management platform for streamlined medical practices.
               </p>
+              <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-2 text-sm text-slate-600">
+                  <Shield className="h-4 w-4 text-blue-600" />
+                  <span className="font-semibold">HIPAA Compliant</span>
+                </div>
+                <div className="flex items-center space-x-2 text-sm text-slate-600">
+                  <Lock className="h-4 w-4 text-blue-600" />
+                  <span className="font-semibold">Encrypted</span>
+                </div>
+              </div>
             </div>
+
+            {/* Product */}
             <div>
-              <h4 className="font-bold text-slate-800 mb-4 text-lg">Product</h4>
-              <ul className="space-y-3">
+              <h4 className="font-bold text-slate-900 mb-6 text-lg">
+                Product
+              </h4>
+              <ul className="space-y-4">
                 {["Features", "Security", "Book Appointment"].map((item, i) => (
                   <li key={i}>
-                    <Link href="#" className="text-slate-600 hover:text-blue-600 transition-colors">
-                      {item}
+                    <Link
+                      href="#"
+                      className="text-slate-600 hover:text-blue-600 transition-colors flex items-center space-x-2 group"
+                    >
+                      <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                      <span>{item}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             </div>
+
+            {/* Company */}
             <div>
-              <h4 className="font-bold text-slate-800 mb-4 text-lg">Company</h4>
-              <ul className="space-y-3">
+              <h4 className="font-bold text-slate-900 mb-6 text-lg">
+                Company
+              </h4>
+              <ul className="space-y-4">
                 {[
+                  { label: "About Us", href: "#" },
                   { label: "Privacy Policy", href: "/privacy-policy" },
                   { label: "Terms of Service", href: "#" },
-                  { label: "Contact Us", href: "#" },
+                  { label: "Contact", href: "#contact" },
                 ].map((item, i) => (
                   <li key={i}>
-                    <Link href={item.href} className="text-slate-600 hover:text-blue-600 transition-colors">
-                      {item.label}
+                    <Link
+                      href={item.href}
+                      className="text-slate-600 hover:text-blue-600 transition-colors flex items-center space-x-2 group"
+                    >
+                      <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                      <span>{item.label}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             </div>
+
+            {/* For Providers */}
             <div>
-              <h4 className="font-bold text-slate-800 mb-4 text-lg">For Providers</h4>
-              <ul className="space-y-3">
+              <h4 className="font-bold text-slate-900 mb-6 text-lg">For Providers</h4>
+              <ul className="space-y-4">
                 {[
                   { label: "Provider Login", href: "/doctor/sign-in" },
                   { label: "Join as Provider", href: "/doctor/sign-up" },
                 ].map((item, i) => (
                   <li key={i}>
-                    <Link href={item.href} className="text-slate-600 hover:text-blue-600 transition-colors">
-                      {item.label}
+                    <Link
+                      href={item.href}
+                      className="text-slate-600 hover:text-blue-600 transition-colors flex items-center space-x-2 group"
+                    >
+                      <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                      <span>{item.label}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             </div>
           </div>
-          <div className="border-t border-indigo-200/50 pt-8">
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-              <p className="text-slate-500 text-sm">
-                © 2025 Clinix by LivConnect. All rights reserved.
-              </p>
-              <div className="flex items-center space-x-6 text-sm">
-                {[
-                  { icon: Shield, label: "HIPAA Compliant" },
-                  { icon: Lock, label: "Encrypted" },
-                  { icon: CheckCircle2, label: "Secure" },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center space-x-2 text-slate-600">
-                    <item.icon className="h-4 w-4 text-blue-600" />
-                    <span>{item.label}</span>
+
+          {/* Contact Info Bar */}
+          <div className="border-t-2 border-slate-300/50 pt-12 mb-12">
+            <div className="grid md:grid-cols-2 gap-8">
+              <div className="flex items-start space-x-4">
+                <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center flex-shrink-0">
+                  <Mail className="h-6 w-6 text-white" />
+                </div>
+                <div>
+                  <div className="font-bold text-slate-900 mb-1">
+                    Contact Sales
                   </div>
-                ))}
+                  <a
+                    href="mailto:sales@livconnect.ai"
+                    className="text-blue-600 hover:text-blue-700 font-semibold text-lg"
+                  >
+                    sales@livconnect.ai
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-start space-x-4">
+                <div className="w-12 h-12 rounded-xl bg-purple-600 flex items-center justify-center flex-shrink-0">
+                  <MapPin className="h-6 w-6 text-white" />
+                </div>
+                <div>
+                  <div className="font-bold text-slate-900 mb-1">
+                    Location
+                  </div>
+                  <p className="text-slate-600">
+                    United States
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Bar */}
+          <div className="border-t-2 border-slate-300/50 pt-8">
+            <div className="flex flex-col md:flex-row justify-between items-center gap-6">
+              <p className="text-slate-600 text-sm">
+                © 2025 <span className="font-bold">CLINIX</span>{" "}
+                <span className="text-slate-500">by livconnect</span>. All
+                rights reserved.
+              </p>
+              <div className="flex items-center space-x-8">
+                <div className="flex items-center space-x-6 text-sm">
+                  {[
+                    { icon: Shield, label: "HIPAA" },
+                    { icon: Lock, label: "Encrypted" },
+                    { icon: CheckCircle2, label: "Secure" },
+                  ].map((item, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center space-x-2 text-slate-600"
+                    >
+                      <item.icon className="h-4 w-4 text-blue-600" />
+                      <span className="font-semibold">{item.label}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         </div>
       </footer>
     </div>
+    </>
   );
 }
